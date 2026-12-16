@@ -1,0 +1,20 @@
+# Native build products and downloaded dependencies
+/third_party/
+/build/
+/game/bin/*.so
+/game/bin/*.dll
+/game/bin/*.dylib
+/game/bin/*.a
+/game/.godot/
+*.o
+*.os
+*.obj
+.sconsign.dblite
+
+# Raw generated art (processed assets are under game/assets)
+/art/source/
+
+# Local tooling
+/.tools/
+/.venv/
+__pycache__/

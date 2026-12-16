@@ -1,1 +1,80 @@
-# Deck-of-doom
+# Deck of Doom
+
+A native **Godot 4 + C++17** dark tactical card-battler prototype. The current focus is original, working interfaces: an animated hub, a long campaign map, separate hero/unit collections, a scrollable shop, settings and a battle shell. **No GDScript, C# or JavaScript is used by the game.**
+
+## Current UI
+
+- **Home:** circular Campaign, Deck, Shop and Quick Battle destinations over an original illustrated environment; animated mist, embers, water glints and lantern flicker.
+- **Campaign:** one `1080 × 2880` map with four biomes and 12 stages in horizontal rows. Scroll sideways for stages and upward for higher biomes; the camera follows selection.
+- **Deck:** current six-unit loadout plus separate Heroes and Units collection sections. Both collections scroll; each rarity has its own frame and edge effect. Hero/unit artwork is deliberately deferred, so cards use faction symbols and dark backdrops.
+- **Shop:** Featured, Currencies and Gifts sections in a scrollable page. Purchases are local prototype interactions; no real payments.
+- **Settings:** audio sliders, VFX/particles, screen shake, reduced motion and fullscreen.
+- **Battle:** basic turn-based combat, terrain bonuses, one swap per turn, enemy AI and evolution choices that affect stats.
+
+Linux is the active test target. Windows and Android are intentionally deferred.
+
+## Requirements
+
+- Godot **4.3 or newer** (standard build, not .NET).
+- A C++17 compiler (`gcc` or `clang`), `scons`, `git`, `curl` and Python 3.
+- On CachyOS/Arch, the usual packages are `godot scons gcc git curl python`. Only install missing tools.
+
+The project pins `godot-cpp` to the Godot 4.3 API branch commit `d5cc777a89d899665fb61f1650ef0dc0cf6488c4`. Setup downloads it to ignored `third_party/`; builds generate its bindings automatically.
+
+## Run on Linux / Fish
+
+From the repository root:
+
+```fish
+./scripts/run.sh
+```
+
+If Godot is not on `PATH`:
+
+```fish
+./scripts/run.sh /path/to/godot
+```
+
+Open a specific screen:
+
+```fish
+./scripts/run.sh -- --screen=campaign
+./scripts/run.sh -- --screen=deck
+./scripts/run.sh -- --screen=shop
+```
+
+The script downloads `godot-cpp` if needed, builds the native extension, imports assets once and launches the game. You can also open `game/project.godot` in Godot after building. `JOBS=2` can be set if a machine has limited memory.
+
+## Build and tests
+
+```fish
+./scripts/build.sh
+./scripts/test.sh
+./scripts/smoke.sh
+```
+
+`smoke.sh` launches Godot headlessly and verifies navigation plus campaign/deck/shop scroll containers and rarity UI. Core tests use a standalone C++ executable and do not require Godot.
+
+## Art and design
+
+- `docs/UI_PLAN.md` — screenshot analysis, layout plan, scrolling, rarity and effects.
+- `docs/ART_DIRECTION.md` — palette, assets and implementation notes.
+- `game/assets/backgrounds/hub-world.webp` and `campaign-route.webp` — original environment and continuous biome map.
+- `game/assets/ui/` — new button, panel, circle, rarity frames, card backdrop, glow and vignette assets.
+- `art/reference/deck-of-doom-interface.png` — legacy battle reference, not the current menu reference.
+
+Raw generated sources are ignored under `art/source/`; processed assets are committed under `game/assets/`. `scripts/process_assets.py` regenerates the procedural kit and import metadata (Pillow only). Fonts are DejaVu; their license is included under `game/assets/fonts/`.
+
+## Project layout
+
+- `src/core/` — engine-independent C++ battle rules.
+- `src/` — native Godot UI, navigation, effects and extension registration.
+- `game/` — Godot project, scenes, assets and extension configuration.
+- `scripts/` — setup, build, run, test and asset processing helpers.
+- `docs/` — design and implementation plan.
+
+## Not implemented yet
+
+- Hero/unit artwork (explicitly deferred).
+- Full nine-card combat formation, complete campaign content, advanced AI, multiplayer and real monetization.
+- Windows and Android testing/export verification (deferred until requested).

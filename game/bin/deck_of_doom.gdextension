@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "deck_of_doom_init"
+compatibility_minimum = "4.3"
+
+[libraries]
+linux.debug.x86_64 = "res://bin/libdeck_of_doom.linux.template_debug.x86_64.so"
+linux.release.x86_64 = "res://bin/libdeck_of_doom.linux.template_release.x86_64.so"
+windows.debug.x86_64 = "res://bin/libdeck_of_doom.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://bin/libdeck_of_doom.windows.template_release.x86_64.dll"
+android.debug.arm64 = "res://bin/libdeck_of_doom.android.template_debug.arm64.so"
+android.release.arm64 = "res://bin/libdeck_of_doom.android.template_release.arm64.so"
