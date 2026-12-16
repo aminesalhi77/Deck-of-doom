@@ -43,7 +43,7 @@ void DoomButton::_ready() {
     add_theme_color_override("font_hover_color", Color(1, 0.97f, 0.83f, 1));
     add_theme_color_override("font_pressed_color", Color(0.55f, 0.88f, 0.95f, 1));
     add_theme_color_override("font_disabled_color", Color(0.42f, 0.46f, 0.5f, 1));
-    add_theme_font_size_override("font_size", get_size().x < 120 ? 16 : (get_size().x < 190 ? 18 : 21));
+    if (!has_theme_font_size_override("font_size")) add_theme_font_size_override("font_size", get_size().x < 120 ? 16 : (get_size().x < 190 ? 18 : 21));
     add_theme_font_override("font", ResourceLoader::get_singleton()->load("res://assets/fonts/ui-bold.ttf"));
     apply_style();
 }
@@ -74,6 +74,10 @@ void DoomButton::apply_style() {
             normal->set_texture_margin(SIDE_LEFT, horizontal); normal->set_texture_margin(SIDE_RIGHT, horizontal);
             normal->set_texture_margin(SIDE_TOP, vertical); normal->set_texture_margin(SIDE_BOTTOM, vertical);
             normal->set_content_margin_all(8);
+            if (get_size().y < 44) {
+                normal->set_content_margin(SIDE_TOP, 2); normal->set_content_margin(SIDE_BOTTOM, 2);
+                normal->set_content_margin(SIDE_LEFT, 6); normal->set_content_margin(SIDE_RIGHT, 6);
+            }
             normal->set_modulate(ornate ? Color(1,1,1,1) : Color(0.68f,0.78f,0.84f,1));
             Ref<StyleBoxTexture> hover = normal->duplicate(true); hover->set_modulate(ornate ? Color(1.14f,1.09f,0.94f,1) : Color(0.84f,0.93f,1,1));
             Ref<StyleBoxTexture> pressed = normal->duplicate(true); pressed->set_modulate(Color(0.65f,0.86f,0.96f,1));
@@ -157,24 +161,28 @@ void DoomAtmosphere::_draw() {
         Color c = i % 3 == 0 ? Color(0.22f,0.70f,0.82f,pulse) : Color(0.82f,0.38f,0.16f,pulse * 0.75f);
         draw_circle(Vector2(x,y), i % 4 == 0 ? 2.0f : 1.2f, c, true);
     }
-    if (mode == 0) {
-        const Vector2 lights[] = {Vector2(size.x*0.36f,size.y*0.76f), Vector2(size.x*0.84f,size.y*0.43f), Vector2(size.x*0.73f,size.y*0.45f)};
-        for (int i=0;i<3;i++) {
+    if (mode == 0 || mode == 3) {
+        const Vector2 portrait_lights[] = {Vector2(size.x*0.28f,size.y*0.62f), Vector2(size.x*0.69f,size.y*0.62f), Vector2(size.x*0.82f,size.y*0.62f)};
+        const Vector2 desktop_lights[] = {Vector2(size.x*0.815f,size.y*0.57f), Vector2(size.x*0.682f,size.y*0.59f), Vector2(size.x*0.638f,size.y*0.60f), Vector2(size.x*0.82f,size.y*0.85f)};
+        int lights = mode == 3 ? 4 : 3;
+        for (int i=0;i<lights;i++) {
+            Vector2 position = mode == 3 ? desktop_lights[i] : portrait_lights[i];
             float pulse = 0.08f + 0.05f * (std::sin(time*1.1f+i*2.0f)+1.0f)*0.5f;
-            draw_circle(lights[i], 18, Color(0.92f,0.45f,0.13f,pulse*0.30f), true);
-            draw_circle(lights[i], 8, Color(1.0f,0.62f,0.22f,pulse), true);
+            draw_circle(position, mode == 3 ? 22 : 18, Color(0.92f,0.45f,0.13f,pulse*0.30f), true);
+            draw_circle(position, mode == 3 ? 10 : 8, Color(1.0f,0.62f,0.22f,pulse), true);
         }
-        for (int i=0;i<6;i++) {
-            float x = size.x*(0.42f + i*0.055f) + std::sin(time*0.4f+i)*5.0f;
-            float y = size.y*(0.62f + i*0.045f);
+        for (int i=0;i<8;i++) {
+            float t = i / 7.0f;
+            float x = size.x * (mode == 3 ? 0.13f + t*0.40f : 0.42f + i*0.055f) + std::sin(time*0.4f+i)*5.0f;
+            float y = size.y * (mode == 3 ? 0.94f - t*0.30f : 0.62f + i*0.045f);
             Color c(0.28f,0.72f,0.82f,0.08f + 0.05f*(std::sin(time+i)+1.0f)*0.5f);
             draw_line(Vector2(x,y), Vector2(x+12+i*2,y), c, 2, true);
         }
     }
-    if (mode == 0 || mode == 1) {
+    if (mode == 0 || mode == 1 || mode == 3) {
         for (int band=0; band<3; ++band) {
             PackedVector2Array p;
-            float base = size.y * (mode == 0 ? 0.58f : 0.35f) + band * 36.0f;
+            float base = size.y * (mode == 3 ? 0.70f : (mode == 0 ? 0.58f : 0.35f)) + band * 36.0f;
             for (int x=0; x<=static_cast<int>(size.x); x+=32) {
                 float y = base + std::sin(x*0.012f + time*0.28f + band)*9.0f;
                 p.push_back(Vector2(x,y));

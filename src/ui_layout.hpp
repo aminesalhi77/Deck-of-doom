@@ -11,6 +11,10 @@ constexpr int CAMPAIGN_MAP_HEIGHT = 2880;
 constexpr int CAMPAIGN_VIEW_WIDTH = 672;
 constexpr int CAMPAIGN_VIEW_HEIGHT = 760;
 constexpr int CAMPAIGN_NODE_SIZE = 96;
+constexpr int DESKTOP_WIDTH = 1280;
+constexpr int DESKTOP_HEIGHT = 720;
+constexpr int PORTRAIT_WIDTH = 720;
+constexpr int PORTRAIT_HEIGHT = 1280;
 
 struct CampaignStage {
     const char *name;
@@ -50,20 +54,18 @@ inline constexpr std::array<CampaignStage, CAMPAIGN_STAGE_COUNT> stages{{
     {"BLACK CITADEL", 3, 170, 340},
 }};
 
-inline constexpr int campaign_scroll_x(int stage) {
-    return stage >= 0 && stage < CAMPAIGN_STAGE_COUNT
-        ? (stages[stage].x - CAMPAIGN_VIEW_WIDTH / 2 < 0 ? 0 :
-           (stages[stage].x - CAMPAIGN_VIEW_WIDTH / 2 > CAMPAIGN_MAP_WIDTH - CAMPAIGN_VIEW_WIDTH ?
-            CAMPAIGN_MAP_WIDTH - CAMPAIGN_VIEW_WIDTH : stages[stage].x - CAMPAIGN_VIEW_WIDTH / 2))
-        : 0;
+inline constexpr int campaign_scroll_x(int stage, int view_width = CAMPAIGN_VIEW_WIDTH) {
+    if (stage < 0 || stage >= CAMPAIGN_STAGE_COUNT || view_width <= 0) return 0;
+    int max_scroll = CAMPAIGN_MAP_WIDTH > view_width ? CAMPAIGN_MAP_WIDTH - view_width : 0;
+    int target = stages[stage].x - view_width / 2;
+    return target < 0 ? 0 : (target > max_scroll ? max_scroll : target);
 }
 
-inline constexpr int campaign_scroll_y(int stage) {
-    return stage >= 0 && stage < CAMPAIGN_STAGE_COUNT
-        ? (stages[stage].y - CAMPAIGN_VIEW_HEIGHT / 2 < 0 ? 0 :
-           (stages[stage].y - CAMPAIGN_VIEW_HEIGHT / 2 > CAMPAIGN_MAP_HEIGHT - CAMPAIGN_VIEW_HEIGHT ?
-            CAMPAIGN_MAP_HEIGHT - CAMPAIGN_VIEW_HEIGHT : stages[stage].y - CAMPAIGN_VIEW_HEIGHT / 2))
-        : 0;
+inline constexpr int campaign_scroll_y(int stage, int view_height = CAMPAIGN_VIEW_HEIGHT) {
+    if (stage < 0 || stage >= CAMPAIGN_STAGE_COUNT || view_height <= 0) return 0;
+    int max_scroll = CAMPAIGN_MAP_HEIGHT > view_height ? CAMPAIGN_MAP_HEIGHT - view_height : 0;
+    int target = stages[stage].y - view_height / 2;
+    return target < 0 ? 0 : (target > max_scroll ? max_scroll : target);
 }
 
 } // namespace ui_layout

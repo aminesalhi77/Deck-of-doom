@@ -11,7 +11,7 @@ A native **Godot 4 + C++17** dark tactical card-battler prototype. The current f
 - **Settings:** audio sliders, VFX/particles, screen shake, reduced motion and fullscreen.
 - **Battle:** basic turn-based combat, terrain bonuses, one swap per turn, enemy AI and evolution choices that affect stats.
 
-Linux is the active test target. Windows and Android are intentionally deferred.
+Linux (including CachyOS) is the active test target. The desktop layout is the default on PC; Android retains a separate portrait layout and defaults to portrait orientation. An Android export has not been built or device-tested in this sandbox.
 
 ## Requirements
 
@@ -43,7 +43,13 @@ Open a specific screen:
 ./scripts/run.sh -- --screen=shop
 ```
 
-The script downloads `godot-cpp` if needed, builds the native extension, imports assets once and launches the game. You can also open `game/project.godot` in Godot after building. `JOBS=2` can be set if a machine has limited memory.
+The script downloads `godot-cpp` if needed, builds the native extension, refreshes asset imports and **launches the game directly**; it does not open the Godot editor. The default PC layout uses a wide 16:9 design, a top navigation bar and side-by-side screens. It adapts to the window size without stretching a portrait layout. Android uses the portrait layout and bottom navigation. To preview the portrait layout in a phone-sized window on Linux:
+
+```fish
+./scripts/run.sh --resolution 720x1280 -- --portrait
+```
+
+The PC version starts maximized; use `./scripts/run.sh --windowed` if you prefer a window. Use `-- --desktop` to explicitly select the desktop layout. `JOBS=2` can be set if a machine has limited memory. Opening `game/project.godot` in Godot is optional and is not required to play.
 
 ## Build and tests
 
@@ -53,13 +59,13 @@ The script downloads `godot-cpp` if needed, builds the native extension, imports
 ./scripts/smoke.sh
 ```
 
-`smoke.sh` launches Godot headlessly and verifies navigation plus campaign/deck/shop scroll containers and rarity UI. Core tests use a standalone C++ executable and do not require Godot.
+`smoke.sh` launches Godot headlessly and verifies both desktop and portrait navigation, campaign/deck/shop scroll containers and rarity UI. Core tests use a standalone C++ executable and do not require Godot.
 
 ## Art and design
 
 - `docs/UI_PLAN.md` — screenshot analysis, layout plan, scrolling, rarity and effects.
 - `docs/ART_DIRECTION.md` — palette, assets and implementation notes.
-- `game/assets/backgrounds/hub-world.webp` and `campaign-route.webp` — original environment and continuous biome map.
+- `game/assets/backgrounds/hub-world-desktop.webp` and `hub-world.webp` — original wide PC and portrait hub environments; `campaign-route.webp` — continuous biome map.
 - `game/assets/ui/` — new button, panel, circle, rarity frames, card backdrop, glow and vignette assets.
 - `art/reference/deck-of-doom-interface.png` — legacy battle reference, not the current menu reference.
 
@@ -77,4 +83,4 @@ Raw generated sources are ignored under `art/source/`; processed assets are comm
 
 - Hero/unit artwork (explicitly deferred).
 - Full nine-card combat formation, complete campaign content, advanced AI, multiplayer and real monetization.
-- Windows and Android testing/export verification (deferred until requested).
+- Windows support and Android export/device verification (the portrait layout is implemented, but an Android build has not been tested here).

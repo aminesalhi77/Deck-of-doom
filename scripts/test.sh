@@ -4,6 +4,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "$ROOT/build"
 for asset in \
   "$ROOT/game/assets/backgrounds/hub-world.webp" \
+  "$ROOT/game/assets/backgrounds/hub-world-desktop.webp" \
   "$ROOT/game/assets/backgrounds/campaign-route.webp" \
   "$ROOT/game/assets/ui/button-ashen.png" \
   "$ROOT/game/assets/ui/panel-ashen.png" \

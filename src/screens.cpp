@@ -67,7 +67,7 @@ CardView DoomApp::make_card(Control *parent, int slot, bool enemy, int action, f
 
     view.rarity = ui::label(view.root, rarity_name(unit.rarity), 10, 8, w-20, 18, 10, rarity_color(unit.rarity), false, HORIZONTAL_ALIGNMENT_CENTER);
     view.rarity->set_z_index(5);
-    view.name = ui::label(view.root, String(unit.name.c_str()), 10, h-72, w-20, 28, 15, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
+    view.name = ui::label(view.root, String(unit.name.c_str()), 8, h-72, w-16, 28, w < 150 ? 12 : 15, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
     view.name->set_z_index(5);
     view.attack = ui::label(view.root, unit.hero ? "HERO" : String::num_int64(unit.attack), 14, h-40, 62, 30, unit.hero ? 14 : 22, ui::GOLD, true, HORIZONTAL_ALIGNMENT_LEFT);
     view.attack->set_z_index(5);
@@ -84,6 +84,7 @@ CardView DoomApp::make_card(Control *parent, int slot, bool enemy, int action, f
 }
 
 void DoomApp::build_main() {
+    if (desktop_layout) { build_main_desktop(); return; }
     Control *s = screens[HOME];
     ui::label(s, "DECK OF DOOM", 40, 116, 640, 78, 58, ui::GOLD, true, HORIZONTAL_ALIGNMENT_CENTER);
     ui::label(s, "THE ASHEN COVENANT", 80, 198, 560, 34, 21, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
@@ -106,21 +107,28 @@ void DoomApp::build_main() {
 
     make_circle(s, 6, 610, 92, 64, 4, ui::MUTED);
     ui::label(s, "SETTINGS", 584, 160, 116, 24, 12, ui::MUTED, false, HORIZONTAL_ALIGNMENT_CENTER);
-    ui::label(s, "OFFLINE • LINUX PROTOTYPE • v0.1", 80, 1110, 560, 28, 14, ui::MUTED, false, HORIZONTAL_ALIGNMENT_CENTER);
+    ui::label(s, "OFFLINE • ANDROID / LINUX • v0.1", 80, 1110, 560, 28, 14, ui::MUTED, false, HORIZONTAL_ALIGNMENT_CENTER);
 }
 
 void DoomApp::build_campaign() {
+    if (desktop_layout) { build_campaign_desktop(); return; }
     Control *s = screens[CAMPAIGN];
     make_header(s, "CAMPAIGN", "ONE MAP • FOUR BIOMES • 12 LEVELS");
     const char *biome_tabs[] = {"ASHEN", "CINDER", "FROST", "VOID"};
     for (int i=0;i<4;i++) make_button(s, biome_tabs[i], 32+i*168, 192, 152, 52, 120+i, false);
     ui::label(s, "SWIPE / SCROLL • LEVELS RUN SIDEWAYS • BIOMES GO UP", 30, 250, 660, 24, 13, ui::MUTED, false, HORIZONTAL_ALIGNMENT_CENTER);
+    build_campaign_map(s, 24, 282, ui_layout::CAMPAIGN_VIEW_WIDTH, ui_layout::CAMPAIGN_VIEW_HEIGHT);
+    ui::panel(s, 24, 1048, 672, 96, Color(0.02f,0.04f,0.06f,0.92f), ui::GOLD, 16, false);
+    campaign_detail = ui::label(s, "ASHEN GATE\nReward: 150 gold", 46, 1058, 420, 72, 20, ui::TEXT, false, HORIZONTAL_ALIGNMENT_LEFT);
+    make_button(s, "ENTER", 510, 1064, 160, 64, 150, true);
+}
 
-    campaign_scroll = ui::scroll(s, 24, 282, ui_layout::CAMPAIGN_VIEW_WIDTH, ui_layout::CAMPAIGN_VIEW_HEIGHT, true, true);
+void DoomApp::build_campaign_map(Control *parent, float x, float y, float w, float h) {
+    campaign_scroll = ui::scroll(parent, x, y, w, h, true, true);
     campaign_content = ui::scroll_content(campaign_scroll, ui_layout::CAMPAIGN_MAP_WIDTH, ui_layout::CAMPAIGN_MAP_HEIGHT);
     ui::image(campaign_content, "res://assets/backgrounds/campaign-route.webp", 0, 0, ui_layout::CAMPAIGN_MAP_WIDTH, ui_layout::CAMPAIGN_MAP_HEIGHT);
     ColorRect *map_shade = memnew(ColorRect);
-    map_shade->set_color(Color(0.015f,0.025f,0.04f,0.16f));
+    map_shade->set_color(Color(0.015f,0.025f,0.04f,0.24f));
     ui::place(map_shade, 0, 0, ui_layout::CAMPAIGN_MAP_WIDTH, ui_layout::CAMPAIGN_MAP_HEIGHT);
     map_shade->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
     campaign_content->add_child(map_shade);
@@ -163,16 +171,12 @@ void DoomApp::build_campaign() {
         campaign_locks[i] = ui::icon(campaign_content, 13, stage.x+38, stage.y-58, 28, ui::MUTED);
         campaign_locks[i]->set_z_index(4);
     }
-
-    ui::panel(s, 24, 1048, 672, 96, Color(0.02f,0.04f,0.06f,0.92f), ui::GOLD, 16, false);
-    campaign_detail = ui::label(s, "ASHEN GATE\nReward: 150 gold", 46, 1058, 420, 72, 20, ui::TEXT, false, HORIZONTAL_ALIGNMENT_LEFT);
-    make_button(s, "ENTER", 510, 1064, 160, 64, 150, true);
 }
 
 void DoomApp::refresh_campaign() {
     if (selected_campaign < 0 || selected_campaign >= ui_layout::CAMPAIGN_STAGE_COUNT) selected_campaign = 0;
     const auto &stage = ui_layout::stages[selected_campaign];
-    if (campaign_detail) campaign_detail->set_text(String(stage.name) + "\nReward: 150 gold • " + ui_layout::biomes[stage.biome].name);
+    if (campaign_detail) campaign_detail->set_text(desktop_layout ? String(stage.name) + "\n150 GOLD\n" + ui_layout::biomes[stage.biome].name : String(stage.name) + "\nReward: 150 gold • " + ui_layout::biomes[stage.biome].name);
     for (int i=0;i<ui_layout::CAMPAIGN_STAGE_COUNT;i++) {
         if (campaign_nodes[i]) campaign_nodes[i]->set_modulate(i == selected_campaign ? Color(1.12f,1.08f,0.9f,1) : (i < campaign_unlocked ? Color(0.82f,0.88f,0.92f,1) : Color(0.35f,0.4f,0.45f,1)));
         if (campaign_locks[i]) campaign_locks[i]->set_visible(i >= campaign_unlocked);
@@ -180,6 +184,7 @@ void DoomApp::refresh_campaign() {
 }
 
 void DoomApp::build_deck() {
+    if (desktop_layout) { build_deck_desktop(); return; }
     Control *s = screens[DECK];
     make_header(s, "DECK", "BUILD YOUR FORMATION");
     make_button(s, "LOADOUT", 48, 192, 290, 54, 200, false);
@@ -245,6 +250,7 @@ void DoomApp::refresh_deck() {
 }
 
 void DoomApp::build_shop() {
+    if (desktop_layout) { build_shop_desktop(); return; }
     Control *s = screens[SHOP];
     make_header(s, "SHOP", "THE EMBER MARKET");
     const char *tabs[] = {"FEATURED", "CURRENCIES", "GIFTS"};
@@ -313,6 +319,7 @@ static CheckButton *toggle(Control *parent, float x, float y, bool value) {
 }
 
 void DoomApp::build_settings() {
+    if (desktop_layout) { build_settings_desktop(); return; }
     Control *s = screens[SETTINGS];
     make_header(s, "SETTINGS", "MAKE IT YOURS");
     ui::panel(s, 40, 210, 640, 238, Color(0.02f,0.04f,0.06f,0.94f), ui::GOLD, 16);
@@ -337,11 +344,12 @@ void DoomApp::build_settings() {
     ui::label(s, "DISPLAY", 64, 764, 590, 36, 24, ui::GOLD, true, HORIZONTAL_ALIGNMENT_LEFT);
     ui::label(s, "Fullscreen", 64, 820, 420, 34, 20, ui::TEXT);
     fullscreen_toggle = toggle(s, 560, 816, false); fullscreen_toggle->connect("toggled", callable_mp(this, &DoomApp::on_fullscreen));
-    ui::label(s, "720 x 1280 • Linux • Godot 4.3+", 64, 872, 590, 28, 16, ui::MUTED);
+    ui::label(s, "ADAPTIVE • PC / ANDROID • GODOT 4.3+", 64, 872, 590, 28, 16, ui::MUTED);
     make_button(s, "RESET DEFAULTS", 190, 1020, 340, 72, 600, true);
 }
 
 void DoomApp::build_battle() {
+    if (desktop_layout) { build_battle_desktop(); return; }
     Control *s = screens[BATTLE];
     DoomButton *back = make_button(s, "", 24, 24, 64, 64, 0, false); ui::icon(back, 7, 14, 14, 36, ui::GOLD);
     enemy_hp = ui::label(s, "WRAITH LORD • 30 HP", 110, 28, 500, 42, 24, ui::EMBER, true, HORIZONTAL_ALIGNMENT_CENTER);

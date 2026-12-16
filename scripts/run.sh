@@ -16,7 +16,6 @@ if [ -z "$GODOT" ]; then
   exit 1
 fi
 "$ROOT/scripts/build.sh"
-if [ ! -d "$ROOT/game/.godot" ]; then
-  "$GODOT" --headless --editor --path "$ROOT/game" --import
-fi
+# Always refresh imports so a pull that adds assets also works in an existing checkout.
+"$GODOT" --headless --editor --path "$ROOT/game" --import
 exec "$GODOT" --path "$ROOT/game" "$@"

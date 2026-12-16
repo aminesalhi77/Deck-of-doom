@@ -57,21 +57,13 @@ void DoomApp::_ready() {
         {102, "Hero Slot 03", 0, 0, 0, false, 2, deck::Rarity::Rare, true},
         {103, "Hero Slot 04", 0, 0, 0, false, 3, deck::Rarity::Uncommon, true},
     }};
-    build_global();
-    for (int i = 0; i < SCREEN_COUNT; ++i) {
-        Control *screen = memnew(Control);
-        ui::fill(screen);
-        add_child(screen);
-        screens[i] = screen;
+    PackedStringArray args = OS::get_singleton()->get_cmdline_user_args();
+    for (int i = 0; i < args.size(); ++i) {
+        if (args[i] == "--portrait") requested_layout = 0;
+        if (args[i] == "--desktop") requested_layout = 1;
     }
-    build_main();
-    build_campaign();
-    build_deck();
-    build_shop();
-    build_settings();
-    build_battle();
-    build_nav();
-    build_toast();
+    build_global();
+    layout();
     load_settings();
     load_progress();
     refresh_currency();
@@ -79,7 +71,6 @@ void DoomApp::_ready() {
     refresh_battle();
     show_screen(HOME);
 
-    PackedStringArray args = OS::get_singleton()->get_cmdline_user_args();
     for (int i = 0; i < args.size(); ++i) {
         String arg = args[i];
         if (arg == "--smoke") { smoke_test(); return; }
@@ -95,16 +86,17 @@ void DoomApp::_ready() {
 }
 
 void DoomApp::_process(double delta) {
+    if (canvas && get_size() != last_root_size) layout();
     if (campaign_focus_pending >= 0 && current == CAMPAIGN && campaign_scroll) {
-        campaign_scroll->set_h_scroll(ui_layout::campaign_scroll_x(campaign_focus_pending));
-        campaign_scroll->set_v_scroll(ui_layout::campaign_scroll_y(campaign_focus_pending));
+        campaign_scroll->set_h_scroll(ui_layout::campaign_scroll_x(campaign_focus_pending, static_cast<int>(campaign_scroll->get_size().x)));
+        campaign_scroll->set_v_scroll(ui_layout::campaign_scroll_y(campaign_focus_pending, static_cast<int>(campaign_scroll->get_size().y)));
         campaign_focus_pending = -1;
     }
     if (shake_time > 0) {
         shake_time -= delta;
         shake_phase += delta * 60.0;
-        if (shake_time > 0) set_position(Vector2(std::sin(shake_phase * 2.0) * 3.0, std::cos(shake_phase * 3.0) * 2.0));
-        else set_position(Vector2(0, 0));
+        if (shake_time > 0 && canvas) canvas->set_position(canvas_offset + Vector2(std::sin(shake_phase * 2.0) * 3.0, std::cos(shake_phase * 3.0) * 2.0));
+        else if (canvas) canvas->set_position(canvas_offset);
     }
     if (toast_time > 0) {
         toast_time -= delta;
@@ -124,23 +116,29 @@ void DoomApp::_process(double delta) {
 }
 
 void DoomApp::build_global() {
-    background = ui::image(this, "res://assets/backgrounds/hub-world.webp", 0, 0, 720, 1280, true);
+    background = ui::image(this, "res://assets/backgrounds/hub-world-desktop.webp", 0, 0, 1280, 720, true);
     ui::fill(background);
     shade = memnew(ColorRect);
     shade->set_color(Color(0.015f, 0.025f, 0.04f, 0.28f));
     ui::fill(shade);
     add_child(shade);
-    vignette = ui::image(this, "res://assets/ui/vignette.png", 0, 0, 720, 1280);
+    vignette = ui::image(this, "res://assets/ui/vignette.png", 0, 0, 1280, 720);
     ui::fill(vignette);
     atmosphere = memnew(DoomAtmosphere);
-    atmosphere->set_mode(0);
+    atmosphere->set_mode(3);
     ui::fill(atmosphere);
     add_child(atmosphere);
 
+    canvas = memnew(Control);
+    canvas->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    ui::place(canvas, 0, 0, 1280, 720);
+    add_child(canvas);
+
     currency_bar = memnew(Control);
     ui::place(currency_bar, 24, 24, 260, 48);
+    currency_bar->set_z_index(12);
     currency_bar->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    add_child(currency_bar);
+    canvas->add_child(currency_bar);
     ui::panel(currency_bar, 0, 0, 126, 48, Color(0.02f,0.04f,0.06f,0.8f), ui::GOLD, 12, false);
     ui::icon(currency_bar, 8, 8, 8, 30, ui::GOLD);
     gold_label = ui::label(currency_bar, "1,240", 44, 0, 74, 48, 20, ui::TEXT, false, HORIZONTAL_ALIGNMENT_LEFT);
@@ -153,38 +151,126 @@ void DoomApp::build_global() {
     add_child(fx);
 }
 
+void DoomApp::clear_screens() {
+    auto discard = [&](Control *node) { if (node) { canvas->remove_child(node); node->queue_free(); } };
+    for (Control *screen : screens) discard(screen);
+    discard(nav); discard(toast_panel);
+    screens.fill(nullptr); nav_buttons.fill(nullptr); nav_markers.fill(nullptr);
+    campaign_nodes.fill(nullptr); campaign_locks.fill(nullptr); shop_tabs.fill(nullptr);
+    deck_cards.fill(CardView{}); player_cards.fill(CardView{}); enemy_cards.fill(CardView{});
+    hero_cards.fill(CardView{}); unit_cards.fill(CardView{}); rarity_effects.clear();
+    nav = nullptr; toast_panel = nullptr; toast_label = nullptr;
+    campaign_scroll = nullptr; deck_scroll = nullptr; hero_scroll = nullptr; unit_scroll = nullptr; shop_scroll = nullptr;
+    campaign_content = nullptr; deck_content = nullptr; hero_section = nullptr; unit_section = nullptr;
+    shop_content = nullptr; shop_featured = nullptr; shop_currency = nullptr; shop_gifts = nullptr;
+    campaign_detail = nullptr; deck_detail = nullptr; evolution_label = nullptr; deck_tab_label = nullptr;
+    turn_label = nullptr; battle_status = nullptr; player_hp = nullptr; enemy_hp = nullptr;
+    master_slider = nullptr; music_slider = nullptr; sfx_slider = nullptr;
+    vfx_toggle = nullptr; shake_toggle = nullptr; reduced_toggle = nullptr; fullscreen_toggle = nullptr;
+    vanguard_button = nullptr; hunter_button = nullptr; campaign_atmosphere = nullptr;
+    campaign_focus_pending = -1; toast_time = 0;
+}
+
+void DoomApp::layout() {
+    if (!canvas) return;
+    Vector2 root_size = get_size();
+    if (root_size.x < 1 || root_size.y < 1) root_size = get_viewport_rect().get_size();
+    if (root_size.x < 1 || root_size.y < 1) root_size = Vector2(1280, 720);
+    last_root_size = get_size();
+    bool desired = requested_layout >= 0 ? requested_layout == 1 :
+        (OS::get_singleton()->has_feature("android") ? false : root_size.x / root_size.y >= 1.15f);
+    float base_w = desired ? ui_layout::DESKTOP_WIDTH : ui_layout::PORTRAIT_WIDTH;
+    float base_h = desired ? ui_layout::DESKTOP_HEIGHT : ui_layout::PORTRAIT_HEIGHT;
+    float scale = std::min(root_size.x / base_w, root_size.y / base_h);
+    Vector2 logical(root_size.x / scale, root_size.y / scale);
+    Vector2 old_canvas_size = canvas->get_size();
+    canvas->set_scale(Vector2(scale, scale));
+    canvas->set_position(canvas_offset);
+    canvas->set_size(logical);
+    if (layout_initialized && desktop_layout == desired && std::abs(old_canvas_size.x - logical.x) < 0.5f && std::abs(old_canvas_size.y - logical.y) < 0.5f) return;
+    bool first = !layout_initialized;
+    if (!first) clear_screens();
+    desktop_layout = desired;
+    layout_initialized = true;
+    float portrait_x = (logical.x - ui_layout::PORTRAIT_WIDTH) * 0.5f;
+    float portrait_y = (logical.y - ui_layout::PORTRAIT_HEIGHT) * 0.5f;
+    for (int i = 0; i < SCREEN_COUNT; ++i) {
+        Control *screen = memnew(Control);
+        screen->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+        if (desktop_layout) ui::place(screen, 0, 0, logical.x, logical.y);
+        else ui::place(screen, portrait_x, portrait_y, ui_layout::PORTRAIT_WIDTH, ui_layout::PORTRAIT_HEIGHT);
+        canvas->add_child(screen);
+        screens[i] = screen;
+    }
+    build_main(); build_campaign(); build_deck(); build_shop(); build_settings(); build_battle();
+    build_nav(); build_toast();
+    if (currency_bar) ui::place(currency_bar, desktop_layout ? logical.x - 284 : 24 + portrait_x, desktop_layout ? 15 : 24, 260, 48);
+    if (master_slider) master_slider->set_value_no_signal(master * 100);
+    if (music_slider) music_slider->set_value_no_signal(music * 100);
+    if (sfx_slider) sfx_slider->set_value_no_signal(sfx * 100);
+    if (vfx_toggle) vfx_toggle->set_pressed_no_signal(vfx);
+    if (shake_toggle) shake_toggle->set_pressed_no_signal(shake);
+    if (reduced_toggle) reduced_toggle->set_pressed_no_signal(reduced_motion);
+    if (fullscreen_toggle) fullscreen_toggle->set_pressed_no_signal(fullscreen);
+    if (!first) { refresh_deck(); refresh_battle(); show_screen(current); }
+}
+
 void DoomApp::build_nav() {
+    Vector2 size = canvas->get_size();
     nav = memnew(Control);
-    ui::place(nav, 0, 1158, 720, 122);
+    ui::place(nav, 0, desktop_layout ? 0 : size.y - 122, size.x, desktop_layout ? 78 : 122);
+    nav->set_z_index(10);
     nav->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    add_child(nav);
-    ui::panel(nav, 0, 0, 720, 122, Color(0.015f,0.025f,0.04f,0.98f), Color(0.45f,0.34f,0.18f,0.75f), 0, false);
-    ui::divider(nav, 0, 0, 720, ui::GOLD);
+    canvas->add_child(nav);
+    ui::panel(nav, 0, 0, size.x, desktop_layout ? 78 : 122, Color(0.015f,0.025f,0.04f,0.95f), Color(0.45f,0.34f,0.18f,0.75f), 0, false);
+    ui::divider(nav, 0, desktop_layout ? 76 : 0, size.x, ui::GOLD);
     const char *names[] = {"HOME", "CAMPAIGN", "DECK", "SHOP", "SETTINGS"};
     int icons[] = {0,3,4,5,6};
+    if (desktop_layout) {
+        ui::image(nav, "res://assets/ui/emblem-ashen.png", 28, 15, 48, 48);
+        ui::label(nav, "DECK OF DOOM", 88, 12, 220, 30, 21, ui::GOLD, true, HORIZONTAL_ALIGNMENT_LEFT);
+        ui::label(nav, "THE ASHEN COVENANT", 89, 43, 220, 20, 10, ui::MUTED, false, HORIZONTAL_ALIGNMENT_LEFT);
+    }
+    float start = desktop_layout ? std::max(320.0f, (size.x - 660.0f) * 0.5f) : (size.x - 720.0f) * 0.5f + 18.0f;
     for (int i=0;i<5;i++) {
-        DoomButton *button = make_button(nav, "", 18+i*140, 14, 124, 92, i, false);
+        float x = start + i * (desktop_layout ? 132 : 140);
+        DoomButton *button = make_button(nav, "", x, desktop_layout ? 8 : 14, desktop_layout ? 120 : 124, desktop_layout ? 60 : 92, i, false);
         button->set_flat(true);
-        ui::icon(button, icons[i], 42, 10, 40, ui::GOLD);
-        ui::label(button, names[i], 0, 56, 124, 26, 14, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
+        if (desktop_layout) {
+            ui::icon(button, icons[i], 10, 15, 30, ui::GOLD);
+            ui::label(button, names[i], 44, 13, 72, 34, 13, ui::TEXT, false, HORIZONTAL_ALIGNMENT_LEFT);
+        } else {
+            ui::icon(button, icons[i], 42, 10, 40, ui::GOLD);
+            ui::label(button, names[i], 0, 56, 124, 26, 14, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
+        }
         nav_buttons[i] = button;
         ColorRect *marker = memnew(ColorRect);
         marker->set_color(ui::GOLD);
         marker->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-        ui::place(marker, 24+i*140, 0, 112, 4);
+        ui::place(marker, x + (desktop_layout ? 8 : 6), desktop_layout ? 70 : 0, desktop_layout ? 104 : 112, 4);
         nav->add_child(marker);
         nav_markers[i] = marker;
     }
 }
 
 void DoomApp::build_toast() {
-    toast_panel = ui::panel(this, 70, 1050, 580, 70, Color(0.025f,0.06f,0.08f,0.96f), ui::CYAN, 14, false);
+    Vector2 size = canvas->get_size();
+    float width = desktop_layout ? 600 : 580;
+    float x = (size.x - width) * 0.5f;
+    float y = desktop_layout ? size.y - 110 : size.y - 196;
+    toast_panel = ui::panel(canvas, x, y, width, 70, Color(0.025f,0.06f,0.08f,0.96f), ui::CYAN, 14, false);
     toast_panel->set_z_index(30);
     toast_panel->set_visible(false);
-    toast_label = ui::label(toast_panel, "", 16, 0, 548, 70, 20, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
+    toast_label = ui::label(toast_panel, "", 16, 0, width - 32, 70, 20, ui::TEXT, false, HORIZONTAL_ALIGNMENT_CENTER);
 }
 
 void DoomApp::make_header(Control *parent, const String &title, const String &subtitle) {
+    if (desktop_layout) {
+        DoomButton *back = make_button(parent, "", 32, 98, 58, 58, 0, false); ui::icon(back, 7, 13, 13, 32, ui::GOLD);
+        ui::label(parent, title, 110, 94, 520, 48, 36, ui::GOLD, true, HORIZONTAL_ALIGNMENT_LEFT);
+        ui::label(parent, subtitle, 112, 143, 520, 24, 13, ui::MUTED, false, HORIZONTAL_ALIGNMENT_LEFT);
+        return;
+    }
     DoomButton *back = make_button(parent, "", 24, 92, 64, 64, 0, false); ui::icon(back, 7, 14, 14, 36, ui::GOLD);
     ui::label(parent, title, 108, 88, 504, 52, 38, ui::GOLD, true, HORIZONTAL_ALIGNMENT_CENTER);
     ui::label(parent, subtitle, 108, 142, 504, 30, 15, ui::MUTED, false, HORIZONTAL_ALIGNMENT_CENTER);
@@ -195,10 +281,14 @@ void DoomApp::show_screen(Screen screen) {
     for (int i=0;i<SCREEN_COUNT;i++) if (screens[i]) screens[i]->set_visible(i == screen);
     if (nav) nav->set_visible(screen != BATTLE);
     if (currency_bar) currency_bar->set_visible(screen != BATTLE);
-    if (background) background->set_texture(ui::texture(screen == HOME ? "res://assets/backgrounds/hub-world.webp" : "res://assets/backgrounds/arena.webp"));
-    if (shade) shade->set_color(Color(0.015f,0.025f,0.04f, screen == HOME ? 0.28f : (screen == BATTLE ? 0.62f : 0.72f)));
+    if (background) {
+        String path = screen == HOME ? (desktop_layout ? "res://assets/backgrounds/hub-world-desktop.webp" : "res://assets/backgrounds/hub-world.webp") :
+            (desktop_layout && screen != BATTLE ? "res://assets/backgrounds/hub-world-desktop.webp" : "res://assets/backgrounds/arena.webp");
+        background->set_texture(ui::texture(path));
+    }
+    if (shade) shade->set_color(Color(0.015f,0.025f,0.04f, screen == HOME ? 0.22f : (screen == BATTLE ? 0.62f : 0.76f)));
     if (vignette) vignette->set_visible(screen == HOME);
-    if (atmosphere) atmosphere->set_mode(screen == HOME ? 0 : (screen == CAMPAIGN ? 1 : 2));
+    if (atmosphere) atmosphere->set_mode(screen == HOME ? (desktop_layout ? 3 : 0) : (screen == CAMPAIGN ? 1 : 2));
     if (campaign_atmosphere) campaign_atmosphere->set_enabled(vfx && !reduced_motion && screen == CAMPAIGN);
     apply_vfx();
     for (int i=0;i<5;i++) {
@@ -276,18 +366,20 @@ void DoomApp::finish_turn() {
 void DoomApp::focus_campaign(int stage) {
     if (!campaign_scroll || stage < 0 || stage >= ui_layout::CAMPAIGN_STAGE_COUNT) return;
     campaign_focus_pending = stage;
-    campaign_scroll->set_h_scroll(ui_layout::campaign_scroll_x(stage));
-    campaign_scroll->set_v_scroll(ui_layout::campaign_scroll_y(stage));
+    campaign_scroll->set_h_scroll(ui_layout::campaign_scroll_x(stage, static_cast<int>(campaign_scroll->get_size().x)));
+    campaign_scroll->set_v_scroll(ui_layout::campaign_scroll_y(stage, static_cast<int>(campaign_scroll->get_size().y)));
 }
 
 void DoomApp::focus_deck_section(bool heroes) {
     if (!deck_scroll) return;
-    deck_scroll->set_v_scroll(heroes ? 560 : 920);
+    Control *target = heroes ? hero_section : unit_section;
+    if (target) deck_scroll->set_v_scroll(static_cast<int>(target->get_position().y));
 }
 
 void DoomApp::focus_shop_section(int section) {
     if (!shop_scroll) return;
-    shop_scroll->set_v_scroll(section == 0 ? 0 : (section == 1 ? 420 : 780));
+    Control *target = section == 0 ? shop_featured : (section == 1 ? shop_currency : shop_gifts);
+    if (target) shop_scroll->set_v_scroll(static_cast<int>(target->get_position().y));
 }
 
 void DoomApp::on_action(int action) {
@@ -305,7 +397,8 @@ void DoomApp::on_action(int action) {
     if (action == 150) { if (selected_campaign < campaign_unlocked) start_battle(); return; }
     if (action == 200 || action == 201) {
         deck_tab = action - 200;
-        if (deck_scroll) deck_scroll->set_v_scroll(deck_tab == 0 ? 0 : 560);
+        if (deck_tab == 0 && deck_scroll) deck_scroll->set_v_scroll(0);
+        if (deck_tab == 1) focus_deck_section(true);
         refresh_deck(); return;
     }
     if (action == 202 || action == 203) { deck_tab = 1; focus_deck_section(action == 202); refresh_deck(); return; }
@@ -316,7 +409,7 @@ void DoomApp::on_action(int action) {
         if (hero_selected) { show_toast("Evolution is available for units in this prototype."); return; }
         evolution_choices[selected_card] = action - 400;
         refresh_deck(); save_progress(); show_toast(action == 400 ? "Vanguard path selected." : "Hunter path selected.");
-        if (vfx && !reduced_motion) fx->burst(Vector2(360, 1040), ui::CYAN);
+        if (vfx && !reduced_motion && fx && deck_detail) fx->burst(deck_detail->get_global_position() + deck_detail->get_size() * 0.5f, ui::CYAN);
         return;
     }
     if (action == 450) { save_progress(); show_toast("Loadout saved."); return; }
@@ -336,6 +429,7 @@ void DoomApp::on_action(int action) {
         if (shake_toggle) shake_toggle->set_pressed_no_signal(true);
         if (reduced_toggle) reduced_toggle->set_pressed_no_signal(false);
         if (fullscreen_toggle) fullscreen_toggle->set_pressed_no_signal(false);
+        DisplayServer::get_singleton()->window_set_mode(DisplayServer::WINDOW_MODE_WINDOWED);
         apply_audio(); apply_vfx(); save_settings(); show_toast("Settings reset to defaults."); return;
     }
     if (action == 700) { finish_turn(); return; }
@@ -350,8 +444,8 @@ void DoomApp::on_master(double value) { master = value / 100.0; apply_audio(); s
 void DoomApp::on_music(double value) { music = value / 100.0; apply_audio(); save_settings(); }
 void DoomApp::on_sfx(double value) { sfx = value / 100.0; apply_audio(); save_settings(); }
 void DoomApp::on_vfx(bool value) { vfx=value; apply_vfx(); save_settings(); }
-void DoomApp::on_shake(bool value) { shake=value; if (!shake) { shake_time=0; set_position(Vector2(0,0)); } save_settings(); }
-void DoomApp::on_reduced(bool value) { reduced_motion=value; if (reduced_motion) { shake_time=0; set_position(Vector2(0,0)); } apply_vfx(); save_settings(); }
+void DoomApp::on_shake(bool value) { shake=value; if (!shake) { shake_time=0; if (canvas) canvas->set_position(canvas_offset); } save_settings(); }
+void DoomApp::on_reduced(bool value) { reduced_motion=value; if (reduced_motion) { shake_time=0; if (canvas) canvas->set_position(canvas_offset); } apply_vfx(); save_settings(); }
 void DoomApp::on_fullscreen(bool value) { fullscreen=value; DisplayServer::get_singleton()->window_set_mode(value ? DisplayServer::WINDOW_MODE_FULLSCREEN : DisplayServer::WINDOW_MODE_WINDOWED); save_settings(); }
 
 void DoomApp::apply_audio() {
@@ -395,6 +489,7 @@ void DoomApp::load_settings() {
     if (shake_toggle) shake_toggle->set_pressed_no_signal(shake);
     if (reduced_toggle) reduced_toggle->set_pressed_no_signal(reduced_motion);
     if (fullscreen_toggle) fullscreen_toggle->set_pressed_no_signal(fullscreen);
+    if (fullscreen) DisplayServer::get_singleton()->window_set_mode(DisplayServer::WINDOW_MODE_FULLSCREEN);
     apply_audio(); apply_vfx();
 }
 
@@ -420,6 +515,8 @@ void DoomApp::load_progress() {
 void DoomApp::smoke_test() {
     for (int i=0;i<SCREEN_COUNT;i++) if (!screens[i]) { UtilityFunctions::printerr("UI_SMOKE_FAILED"); get_tree()->quit(1); return; }
     if (!campaign_scroll || !deck_scroll || !hero_scroll || !unit_scroll || !shop_scroll) { UtilityFunctions::printerr("UI_SCROLL_FAILED"); get_tree()->quit(1); return; }
+    if (desktop_layout && (campaign_scroll->get_size().x <= ui_layout::CAMPAIGN_VIEW_WIDTH || !background || !background->get_texture().is_valid())) { UtilityFunctions::printerr("UI_DESKTOP_CONTENT_FAILED"); get_tree()->quit(1); return; }
+    if (!desktop_layout && campaign_scroll->get_size().x != ui_layout::CAMPAIGN_VIEW_WIDTH) { UtilityFunctions::printerr("UI_PORTRAIT_CONTENT_FAILED"); get_tree()->quit(1); return; }
     if (rarity_effects.empty() || !hero_cards[0].frame || !hero_cards[0].frame->get_texture().is_valid() || !unit_cards[4].frame || !unit_cards[4].frame->get_texture().is_valid()) { UtilityFunctions::printerr("UI_RARITY_ASSET_FAILED"); get_tree()->quit(1); return; }
     for (DoomButton *node : campaign_nodes) if (!node) { UtilityFunctions::printerr("UI_CAMPAIGN_NODE_FAILED"); get_tree()->quit(1); return; }
     for (int i=0;i<5;i++) { on_action(i); if (current != static_cast<Screen>(i)) { UtilityFunctions::printerr("UI_NAV_FAILED"); get_tree()->quit(1); return; } }
@@ -430,6 +527,14 @@ void DoomApp::smoke_test() {
     start_battle();
     if (current != BATTLE) { UtilityFunctions::printerr("UI_BATTLE_FAILED"); get_tree()->quit(1); return; }
     on_action(0);
-    UtilityFunctions::print("UI_SMOKE_OK: 6 screens, scrollable campaign/deck/shop and rarity UI verified");
+    int original_layout = requested_layout;
+    bool original_desktop = desktop_layout;
+    requested_layout = original_desktop ? 0 : 1;
+    layout();
+    if (desktop_layout == original_desktop || !campaign_scroll || !hero_scroll || !unit_scroll || !shop_scroll) { UtilityFunctions::printerr("UI_RESIZE_FAILED"); get_tree()->quit(1); return; }
+    requested_layout = original_layout;
+    layout();
+    if (desktop_layout != original_desktop || current != HOME) { UtilityFunctions::printerr("UI_RESIZE_RESTORE_FAILED"); get_tree()->quit(1); return; }
+    UtilityFunctions::print(desktop_layout ? "UI_SMOKE_OK: desktop layout, 6 screens, scrollable campaign/deck/shop and rarity UI verified" : "UI_SMOKE_OK: portrait layout, 6 screens, scrollable campaign/deck/shop and rarity UI verified");
     get_tree()->quit(0);
 }

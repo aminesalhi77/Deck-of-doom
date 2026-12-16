@@ -8,7 +8,7 @@ The menu direction is implemented in C++ and documented in `docs/UI_PLAN.md`. Th
 
 ## Menu requirements implemented
 
-- **Home:** an illustrated environment with circular Campaign, Deck, Shop and Quick Battle buttons; small Settings circle; fixed bottom navigation.
+- **Home:** an illustrated environment with circular Campaign, Deck, Shop and Quick Battle buttons. Desktop uses a wide composition and top navigation; portrait retains a small Settings circle and bottom navigation.
 - **Campaign:** one long continuous map with four biomes, horizontal stage rows, vertical progression, and two-axis scrolling.
 - **Deck:** separate Heroes and Units sections, scrollable collections, and a current six-unit loadout. Hero/unit artwork is deliberately deferred; faction symbols are placeholders.
 - **Rarity:** five distinct transparent frames and frame-edge effects: Common, Uncommon, Rare, Epic and Legendary.
@@ -16,7 +16,7 @@ The menu direction is implemented in C++ and documented in `docs/UI_PLAN.md`. Th
 
 ## Assets used in-game
 
-- `game/assets/backgrounds/hub-world.webp` — original hub environment.
+- `game/assets/backgrounds/hub-world-desktop.webp` — original wide PC hub; `hub-world.webp` — original portrait hub.
 - `game/assets/backgrounds/campaign-route.webp` — continuous four-biome campaign map.
 - `game/assets/ui/button-ashen.png` — restrained 9-slice button.
 - `game/assets/ui/panel-ashen.png` — restrained 9-slice panel.

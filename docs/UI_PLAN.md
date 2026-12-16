@@ -14,12 +14,12 @@ The screenshots were used as functional references only. They show a persistent 
 
 ## Layout and interaction
 
-- Portrait design space: `720 × 1280`.
-- Fixed bottom navigation: Home, Campaign, Deck, Shop, Settings. Battle hides it.
-- Home: title at the top; circular Campaign, Deck, Shop and Quick Battle destinations; small Settings circle; bottom navigation.
-- Campaign: `1080 × 2880` content, `672 × 760` viewport. Twelve circular stages are arranged in four horizontal rows of three, alternating direction; four biomes run from Ashen Coast at the bottom to Void Citadel at the top. The initial view starts at the first stage. Locked stages are inspectable but not enterable.
-- Deck: current six-unit loadout at the top; Heroes and Units collection sections below. The outer page scrolls vertically; each collection row scrolls horizontally. Hero slots are previews/placeholders, not generated characters.
-- Shop: Featured, Currencies and Gifts sections; vertical scrolling; quick-jump category buttons; no real payments.
+- Desktop design space: `1280 × 720`; portrait design space: `720 × 1280`. The root uses `canvas_items` / `expand`; a native C++ layout layer selects desktop or portrait from the viewport aspect and keeps the UI at a uniform scale while expanding available space. Android defaults to portrait.
+- Desktop: fixed top navigation, top-right resources, and wide layouts. Portrait: fixed bottom navigation and top-left resources. Battle hides navigation in both layouts.
+- Home: desktop title and atmosphere on the left, circular Campaign, Deck, Shop and Quick Battle destinations across the illustrated environment; portrait retains the vertical composition and a small Settings circle.
+- Campaign: `1080 × 2880` content, `672 × 760` portrait viewport; desktop uses a wider map viewport with region navigation and stage details in side columns. Twelve circular stages are arranged in four horizontal rows of three, alternating direction; four biomes run from Ashen Coast at the bottom to Void Citadel at the top. The camera follows the selected stage and clamps to the actual viewport size. Locked stages are inspectable but not enterable.
+- Deck: portrait has the six-unit loadout at the top and Heroes/Units below; desktop places the loadout in a left panel and separate Heroes/Units collections in a right-hand scrollable column. Each collection row scrolls horizontally. Hero slots are previews/placeholders, not generated characters.
+- Shop: Featured, Currencies and Gifts sections; vertical scrolling; quick-jump category buttons; no real payments. Desktop uses a wide featured banner and two columns for Currencies/Gifts.
 - Settings: audio, VFX/particles, screen shake, reduced motion and fullscreen.
 
 ## Visual language
@@ -41,7 +41,7 @@ The screenshots were used as functional references only. They show a persistent 
 
 ## Assets
 
-- `game/assets/backgrounds/hub-world.webp` — original hub environment, no UI or characters.
+- `game/assets/backgrounds/hub-world-desktop.webp` — original wide PC hub; `hub-world.webp` — original portrait hub. Neither contains UI or characters.
 - `game/assets/backgrounds/campaign-route.webp` — one continuous four-biome map, no UI or characters.
 - `game/assets/ui/button-ashen.png` — 9-slice primary/secondary button texture.
 - `game/assets/ui/panel-ashen.png` — 9-slice dark-metal panel texture.

@@ -10,4 +10,5 @@ fi
 if [ -z "$GODOT" ]; then echo 'Godot 4.3+ not found.' >&2; exit 1; fi
 "$ROOT/scripts/build.sh"
 "$GODOT" --headless --editor --path "$ROOT/game" --import
-"$GODOT" --headless --path "$ROOT/game" -- --smoke
+"$GODOT" --headless --path "$ROOT/game" -- --smoke --desktop
+"$GODOT" --headless --path "$ROOT/game" -- --smoke --portrait

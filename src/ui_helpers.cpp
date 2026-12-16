@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/style_box_flat.hpp>
 #include <godot_cpp/classes/style_box_texture.hpp>
+#include <godot_cpp/classes/text_server.hpp>
 #include <godot_cpp/core/memory.hpp>
 
 using namespace godot;
@@ -62,6 +63,7 @@ Label *ui::label(Control *parent, const String &text, float x, float y, float w,
     node->set_text(text);
     node->set_horizontal_alignment(align);
     node->set_vertical_alignment(VERTICAL_ALIGNMENT_CENTER);
+    if (text.contains("\n")) node->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     node->add_theme_color_override("font_color", color);
     node->add_theme_font_size_override("font_size", size);
     node->add_theme_font_override("font", font(heading, size >= 24 && !heading));

@@ -18,6 +18,12 @@ int main() {
     assert(ui_layout::stages[0].x < ui_layout::stages[2].x);
     assert(ui_layout::campaign_scroll_x(0) == 0);
     assert(ui_layout::campaign_scroll_x(2) == ui_layout::CAMPAIGN_MAP_WIDTH - ui_layout::CAMPAIGN_VIEW_WIDTH);
+    assert(ui_layout::campaign_scroll_x(0, 808) == 0);
+    assert(ui_layout::campaign_scroll_x(2, 808) == ui_layout::CAMPAIGN_MAP_WIDTH - 808);
+    assert(ui_layout::campaign_scroll_x(2, 1200) == 0);
+    assert(ui_layout::campaign_scroll_y(0, 506) == ui_layout::stages[0].y - 253);
+    assert(ui_layout::campaign_scroll_y(11, 506) == 87);
+    assert(ui_layout::campaign_scroll_y(11, 760) == 0);
     assert(!battle.attack(-1, 0));
     assert(!battle.attack(0, 99));
     assert(battle.attack(1, 0)); // ranged, rune bonus, no counterattack

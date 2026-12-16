@@ -51,13 +51,14 @@ def cutout(name: str, output: str, max_size: tuple[int, int]) -> None:
     print(f"processed {output}: {image.size}")
 
 
-def background(name: str, output: str, size: tuple[int, int]) -> None:
+def background(name: str, output: str, size: tuple[int, int]) -> bool:
     path = SOURCE / name
     if not path.exists():
-        return
+        return False
     image = ImageOps.fit(Image.open(path).convert("RGB"), size, Image.Resampling.LANCZOS, centering=(0.5, 0.5))
     image.save(BG / output, "WEBP", quality=88, method=6)
     print(f"processed {output}: {image.size}")
+    return True
 
 
 def save(image: Image.Image, name: str) -> None:
@@ -199,8 +200,11 @@ cutout("ashen-panel.png", "panel-ashen.png", (384, 384))
 cutout("ashen-button.png", "button-ashen.png", (768, 192))
 background("battlefield.png", "arena.webp", (960, 640))
 background("campaign-map.png", "campaign.webp", (720, 1280))
-background("ashen-hub-world.png", "hub-world.webp", (720, 1280))
-background("ashen-campaign-map.png", "campaign-route.webp", (1080, 2880))
+if not background("ashen-hub-portrait-v2.png", "hub-world.webp", (720, 1280)):
+    background("ashen-hub-world.png", "hub-world.webp", (720, 1280))
+background("ashen-hub-desktop.png", "hub-world-desktop.webp", (1600, 900))
+if not background("ashen-campaign-v2.png", "campaign-route.webp", (1080, 2880)):
+    background("ashen-campaign-map.png", "campaign-route.webp", (1080, 2880))
 
 circle_button()
 card_backdrop()
