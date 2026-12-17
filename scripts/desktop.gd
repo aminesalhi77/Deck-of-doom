@@ -34,14 +34,21 @@ const RARITY_COLORS = {
 	"epic": Color("c28fea"),
 	"legendary": Color("f2c775"),
 }
-const MOTION_TOGGLE = Rect2(23, 870, 228, 44)
+const MOTION_TOGGLE = Rect2(915, 24, 210, 46)
+const MIST = preload("res://assets/effects/mist.png")
+const EMBER = preload("res://assets/effects/ember.png")
+const DOCK = preload("res://assets/ui/nav-dock.png")
+const WORLD_PREVIOUS = Rect2(42, 845, 160, 56)
+const WORLD_NEXT = Rect2(1718, 845, 160, 56)
 
-const WORLD_VIEW = Rect2(302, 126, 1138, 828)
+const WORLD_VIEW = Rect2(0, 96, 1920, 840)
 const RAIL_ITEMS = [
-	{"id": "", "name": "WORLD", "icon": "town", "key": "1"},
-	{"id": "campaign", "name": "CAMPAIGN", "icon": "campaign", "key": "2"},
-	{"id": "deck", "name": "YOUR DECK", "icon": "deck", "key": "3"},
-	{"id": "inventory", "name": "ARTIFACTS", "icon": "inventory", "key": "4"},
+	{"id": "shop", "name": "SHOP", "icon": "shop"},
+	{"id": "deck", "name": "DECK", "icon": "deck"},
+	{"id": "", "name": "WORLD", "icon": "town"},
+	{"id": "campaign", "name": "CAMPAIGN", "icon": "campaign"},
+	{"id": "quests", "name": "QUESTS", "icon": "quests"},
+	{"id": "inventory", "name": "ITEMS", "icon": "inventory"},
 ]
 const WORLD_PLACES = [
 	{"id": "treasure", "label": "TREASURE TOWER", "pos": Vector2(200, 165), "page": 0},
@@ -98,8 +105,6 @@ func _transition_to(destination: String) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
-	_draw_desktop_header()
-	_draw_rail()
 	if modal == "":
 		_draw_desktop_world()
 	elif modal == "campaign":
@@ -112,7 +117,8 @@ func _draw() -> void:
 		_draw_desktop_battle()
 	else:
 		_draw_desktop_unavailable()
-	_draw_desktop_footer()
+	_draw_desktop_header()
+	_draw_rail()
 	if history_open and modal == "battle":
 		_draw_history()
 	if confirm_retreat:
@@ -127,68 +133,74 @@ func _draw_desktop_header() -> void:
 	draw_line(Vector2(0, 95), Vector2(1920, 95), Color(GOLD, 0.65), 2)
 	_text(SERIF_BOLD, "DECK OF DOOM", Rect2(35, 22, 440, 34), 27, INK)
 	_text(SANS, "THE ASHEN ROAD", Rect2(37, 62, 350, 18), 11, GOLD)
+	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
+	_text(SANS, "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL", Rect2(915, 39, 210, 20), 11, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "CAMPAIGN PROGRESS", Rect2(1175, 28, 260, 18), 11, MUTED)
 	_text(SANS, "%d / %d STAGES" % [game.completed, GAME_STATE.STAGES.size()], Rect2(1175, 50, 260, 22), 15, INK)
 	draw_texture_rect(ICONS["gold"], Rect2(1536, 25, 42, 42), false)
 	_text(SANS, "%d COINS" % game.coins, Rect2(1589, 38, 245, 25), 16, GOLD)
 
+func _nav_rect(index: int) -> Rect2:
+	return Rect2(408 + index * 184, 956, 170, 108)
+
 func _draw_rail() -> void:
-	draw_rect(Rect2(0, 96, 274, 942), Color("101b21"))
-	draw_line(Vector2(273, 96), Vector2(273, 1038), Color(GOLD, 0.3), 1)
-	_text(SANS, "NAVIGATION", Rect2(30, 137, 200, 20), 11, MUTED)
+	# Bottom navigation stays above the world and beneath modal confirmations.
+	draw_rect(Rect2(0, 936, 1920, 144), Color("101a20"))
+	draw_line(Vector2(0, 936), Vector2(1920, 936), Color(GOLD, 0.52), 2)
+	draw_texture_rect(DOCK, Rect2(365, 930, 1190, 150), false)
 	for i in range(RAIL_ITEMS.size()):
 		var item: Dictionary = RAIL_ITEMS[i]
-		var rect := Rect2(17, 180 + i * 95, 240, 76)
+		var rect := _nav_rect(i)
 		var active: bool = modal == item["id"]
-		draw_rect(rect, Color("26383a") if active else (Color("203238") if _hovered(rect) else Color("16252b")))
-		if active:
-			draw_rect(Rect2(rect.position.x, rect.position.y, 3, rect.size.y), GOLD)
-		draw_texture_rect(ICONS[item["icon"]], Rect2(rect.position.x + 12, rect.position.y + 11, 54, 54), false)
-		_text(SANS, item["name"], Rect2(rect.position.x + 73, rect.position.y + 26, 150, 22), 13, INK if active else MUTED)
-		_text(SANS, item["key"], Rect2(rect.position.x + 205, rect.position.y + 27, 20, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "YOUR LINEUP", Rect2(30, 650, 200, 20), 11, MUTED)
-	_text(SERIF, "%d / 8 units" % game.selected.size(), Rect2(30, 680, 210, 32), 21, INK)
-	_text(SANS, "1 hero  ·  %d artifacts equipped" % game.equipment.size(), Rect2(30, 721, 220, 20), 11, MUTED)
-	draw_line(Vector2(30, 776), Vector2(240, 776), Color(GOLD, 0.25), 1)
-	_text(SANS, "ESC   BACK", Rect2(30, 802, 190, 20), 12, MUTED)
-	_text(SANS, "1–4    QUICK NAVIGATION", Rect2(30, 831, 220, 20), 11, MUTED)
-	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
-	_text(SANS, "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL", Rect2(31, 884, 210, 20), 11, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		if active or _hovered(rect):
+			draw_rect(rect.grow(-3), Color(GOLD, 0.15 if active else 0.09))
+			draw_line(Vector2(rect.position.x + 20, rect.end.y - 5), Vector2(rect.end.x - 20, rect.end.y - 5), Color(GOLD, 0.85), 2)
+		draw_texture_rect(ICONS[item["icon"]], Rect2(rect.position.x + 50, rect.position.y + 3, 70, 70), false)
+		_text(SANS, item["name"], Rect2(rect.position.x, rect.position.y + 79, rect.size.x, 20), 12, INK if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "1–4  QUICK NAVIGATION", Rect2(32, 1002, 300, 20), 11, MUTED)
+	_text(SANS, "LOCAL PROGRESS", Rect2(1600, 1002, 285, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	if desktop_message != "":
-		_text(SANS, desktop_message, Rect2(20, 943, 235, 60), 11, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, desktop_message, Rect2(1515, 1030, 370, 22), 11, INK, HORIZONTAL_ALIGNMENT_RIGHT)
 
-func _draw_desktop_footer() -> void:
-	draw_rect(Rect2(0, 1038, 1920, 42), Color("101b21"))
-	draw_line(Vector2(0, 1038), Vector2(1920, 1038), Color(GOLD, 0.25), 1)
-	_text(SANS, "DECK OF DOOM  /  THE ASHEN ROAD", Rect2(302, 1051, 560, 18), 10, MUTED)
-	_text(SANS, "LOCAL PROGRESS", Rect2(1660, 1051, 220, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+func _world_place_position(place: Dictionary) -> Vector2:
+	var point: Vector2 = place["pos"]
+	return WORLD_VIEW.position + Vector2(point.x * WORLD_VIEW.size.x / 1138.0, point.y) + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
 
 func _draw_desktop_world() -> void:
 	_draw_world_segment(LEFT_WORLD, 0)
 	_draw_world_segment(RIGHT_WORLD, 1)
-	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.3))
-	draw_rect(WORLD_VIEW, Color(GOLD, 0.4), false, 1)
+	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.17))
+	_draw_world_atmosphere()
 	for place in WORLD_PLACES:
-		var p: Vector2 = WORLD_VIEW.position + place["pos"] + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
+		var p := _world_place_position(place)
 		if p.x < WORLD_VIEW.position.x + 110 or p.x > WORLD_VIEW.end.x - 110:
 			continue
 		_draw_world_marker(place, p)
-	_draw_box(Rect2(1470, 126, 418, 828), Color("132229"), Color(GOLD, 0.38))
-	_text(SANS, "THE WORLD", Rect2(1505, 160, 330, 20), 12, GOLD)
-	_text(SERIF, "Choose your path", Rect2(1505, 195, 335, 39), 26, INK)
-	_text(SANS, "A world divided between battle", Rect2(1505, 258, 330, 24), 14, MUTED)
-	_text(SANS, "and the remnants of a town.", Rect2(1505, 284, 330, 24), 14, MUTED)
-	draw_line(Vector2(1505, 337), Vector2(1853, 337), Color(GOLD, 0.3), 1)
-	_text(SANS, "EXPLORE", Rect2(1505, 374, 330, 20), 11, GOLD)
-	_text(SERIF_BOLD, "THE WILDS" if world_offset < 360 else "THE SETTLEMENT", Rect2(1505, 407, 335, 31), 19, INK)
-	_text(SANS, "Drag the world or use the arrows.", Rect2(1505, 452, 335, 23), 13, MUTED)
-	_draw_button(Rect2(1505, 510, 160, 60), "‹  WILDS", false)
-	_draw_button(Rect2(1680, 510, 172, 60), "TOWN  ›", false)
-	draw_line(Vector2(1505, 628), Vector2(1853, 628), Color(GOLD, 0.3), 1)
-	_text(SANS, "NEXT OBJECTIVE", Rect2(1505, 660, 330, 20), 11, GOLD)
-	var objective: String = "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else str(GAME_STATE.STAGES[game.completed]["name"])
-	_text(SERIF, objective, Rect2(1505, 690, 335, 30), 18, INK)
-	_text(SANS, "Open Campaign to continue.", Rect2(1505, 734, 335, 22), 13, MUTED)
+	_draw_button(WORLD_PREVIOUS, "‹  WILDS", false)
+	_draw_button(WORLD_NEXT, "TOWN  ›", false)
+	_text(SANS, "DRAG TO EXPLORE", Rect2(760, 884, 400, 22), 11, INK, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_world_atmosphere() -> void:
+	# Wrapped cloud layers remain clipped to the world canvas as they drift.
+	var motion_time := 0.0 if game.reduced_motion else elapsed
+	for layer in range(3):
+		var width := 850.0 + layer * 170.0
+		var height := 220.0 + layer * 30.0
+		var speed := 18.0 + layer * 8.0
+		var x := fposmod(motion_time * speed + layer * 660.0, WORLD_VIEW.size.x + width) - width
+		var y := 150.0 + layer * 245.0 + sin(motion_time * 0.18 + layer) * 13.0
+		var visible_left := maxf(x, WORLD_VIEW.position.x)
+		var visible_right := minf(x + width, WORLD_VIEW.end.x)
+		if visible_right > visible_left:
+			var src_x := (visible_left - x) / width * 512.0
+			var src_width := (visible_right - visible_left) / width * 512.0
+			draw_texture_rect_region(MIST, Rect2(visible_left, y, visible_right - visible_left, height), Rect2(src_x, 0, src_width, 256), Color(0.82, 0.91, 0.94, 0.28))
+	if not game.reduced_motion:
+		for i in range(18):
+			var x := fposmod(i * 137.0 + sin(elapsed * 0.4 + i) * 25.0, 1900.0) + 10.0
+			var y := 165.0 + fposmod(i * 93.0 - elapsed * (8.0 + (i % 3) * 3.0), 700.0)
+			var glow := 0.25 + 0.18 * (0.5 + 0.5 * sin(elapsed * 1.4 + i))
+			draw_texture_rect(EMBER, Rect2(x, y, 12, 12), false, Color(1.0, 0.75, 0.45, glow))
 
 func _draw_world_segment(texture: Texture2D, page: int) -> void:
 	var left := WORLD_VIEW.position.x + page * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x
@@ -207,6 +219,9 @@ func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
 	var featured: bool = place["id"] == "campaign"
 	var r := 72.0 if featured else 58.0
 	var hovered := _hovered(Rect2(p.x - 114, p.y - r, 228, r * 2 + 42))
+	if featured and not game.reduced_motion:
+		var pulse := 0.10 + 0.05 * (1.0 + sin(elapsed * 1.7))
+		draw_circle(p, r + 26 + sin(elapsed * 1.7) * 5.0, Color(GOLD, pulse))
 	if hovered:
 		draw_circle(p, r + 16, Color(GOLD, 0.12))
 	draw_circle(p, r + 8, Color(0.01, 0.02, 0.025, 0.65))
@@ -537,7 +552,7 @@ func _desktop_click(pos: Vector2) -> void:
 		desktop_message = "Settings saved." if game.last_save_ok else "Could not save settings."
 		return
 	for i in range(RAIL_ITEMS.size()):
-		if Rect2(17, 180 + i * 95, 240, 76).has_point(pos):
+		if _nav_rect(i).has_point(pos):
 			_navigate(RAIL_ITEMS[i]["id"])
 			return
 	match modal:
@@ -551,16 +566,16 @@ func _desktop_click(pos: Vector2) -> void:
 				_navigate("")
 
 func _desktop_world_click(pos: Vector2) -> void:
-	if Rect2(1505, 510, 160, 60).has_point(pos):
+	if WORLD_PREVIOUS.has_point(pos):
 		target_offset = 0.0
 		return
-	if Rect2(1680, 510, 172, 60).has_point(pos):
+	if WORLD_NEXT.has_point(pos):
 		target_offset = 720.0
 		return
 	if not WORLD_VIEW.has_point(pos):
 		return
 	for place in WORLD_PLACES:
-		var p: Vector2 = WORLD_VIEW.position + place["pos"] + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
+		var p: Vector2 = _world_place_position(place)
 		if p.x < WORLD_VIEW.position.x + 110 or p.x > WORLD_VIEW.end.x - 110:
 			continue
 		if pos.distance_to(p) < 80 or Rect2(p.x - 114, p.y + 55, 228, 60).has_point(pos):
@@ -670,14 +685,14 @@ func _is_interactive(pos: Vector2) -> bool:
 	if MOTION_TOGGLE.has_point(pos):
 		return true
 	for i in range(RAIL_ITEMS.size()):
-		if Rect2(17, 180 + i * 95, 240, 76).has_point(pos):
+		if _nav_rect(i).has_point(pos):
 			return true
 	match modal:
 		"":
-			if Rect2(1505, 510, 347, 60).has_point(pos):
+			if (WORLD_PREVIOUS.has_point(pos) or WORLD_NEXT.has_point(pos)):
 				return true
 			for place in WORLD_PLACES:
-				var p: Vector2 = WORLD_VIEW.position + place["pos"] + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
+				var p: Vector2 = _world_place_position(place)
 				if p.x >= WORLD_VIEW.position.x + 110 and p.x <= WORLD_VIEW.end.x - 110 and Rect2(p.x - 114, p.y - 72, 228, 186).has_point(pos):
 					return true
 		"campaign":
