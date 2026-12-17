@@ -186,7 +186,7 @@ func _draw_desktop_world() -> void:
 	_draw_button(Rect2(1680, 510, 172, 60), "TOWN  ›", false)
 	draw_line(Vector2(1505, 628), Vector2(1853, 628), Color(GOLD, 0.3), 1)
 	_text(SANS, "NEXT OBJECTIVE", Rect2(1505, 660, 330, 20), 11, GOLD)
-	var objective := "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else GAME_STATE.STAGES[game.completed]["name"]
+	var objective: String = "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else str(GAME_STATE.STAGES[game.completed]["name"])
 	_text(SERIF, objective, Rect2(1505, 690, 335, 30), 18, INK)
 	_text(SANS, "Open Campaign to continue.", Rect2(1505, 734, 335, 22), 13, MUTED)
 
@@ -359,7 +359,7 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool) -> void:
 	for effect in ["fire", "poison", "frost", "lightning"]:
 		if card["effects"].has(effect):
 			var p := Vector2(rect.end.x + 16, rect.position.y + 22 + row * 62)
-			var effect_color := {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(effect, TEAL)
+			var effect_color: Color = {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(effect, TEAL)
 			draw_circle(p + Vector2(24, 24), 29, Color(effect_color, 0.15))
 			draw_texture_rect(ICONS[effect], Rect2(p, Vector2(48, 48)), false)
 			_text(SANS, str(card["effects"][effect]), Rect2(p.x + 48, p.y + 15, 30, 20), 13, INK)
