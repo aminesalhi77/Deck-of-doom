@@ -1,0 +1,168 @@
+extends RefCounted
+## One active unit per side. Dead units are immediately replaced.
+## Only the front card can be targeted, protecting the hero behind the units.
+
+const DATA = preload("res://scripts/game_state.gd")
+const ELEMENTS = ["fire", "poison", "frost", "lightning"]
+const DOT_DAMAGE = 2
+const DOT_TURNS = 2
+const FROST_TURNS = 1
+const LIGHTNING_TURNS = 2
+var player_units: Array = []
+var enemy_units: Array = []
+var player_hero: Dictionary = {}
+var enemy_hero: Dictionary = {}
+var player_index := 0
+var enemy_index := 0
+var result := ""
+var log_lines: Array = []
+var history: Array = []
+const MAX_HISTORY = 100
+
+func start(state, stage_index: int) -> bool:
+	if not state.deck_ready() or stage_index < 0 or stage_index >= DATA.STAGES.size():
+		return false
+	player_units.clear()
+	enemy_units.clear()
+	player_index = 0
+	enemy_index = 0
+	result = ""
+	log_lines.clear()
+	history.clear()
+	for id in state.selected:
+		player_units.append(_make_card(state.modified_card(state.unit_by_id(id))))
+	var stage: Dictionary = DATA.STAGES[stage_index]
+	for i in range(stage["units"].size()):
+		var enemy := {"portrait": "hollow", "name": "Hollow " + str(i + 1), "strength": stage["units"][i], "type": "ranged" if i % 3 == 1 else "melee"}
+		enemy["rarity"] = ["common", "uncommon", "rare"][stage_index]
+		# Early opponents introduce elements gradually, with clear icons in battle.
+		if stage_index >= 1 and i in [2, 5]:
+			enemy["element"] = "fire" if i == 2 else "frost"
+		if stage_index >= 2 and i in [3, 6]:
+			enemy["element"] = "poison" if i == 3 else "lightning"
+		enemy_units.append(_make_card(enemy))
+	player_hero = _make_card(state.modified_card(DATA.HERO))
+	enemy_hero = _make_card({"portrait": "hollow", "name": "Hollow Lord", "strength": stage["hero"], "type": "melee", "rarity": "rare"})
+	log_lines = ["Your turn. Attack the enemy front card."]
+	history.append_array(log_lines)
+	return true
+
+func _make_card(source: Dictionary) -> Dictionary:
+	var card := source.duplicate(true)
+	card["max_strength"] = int(card["strength"])
+	card["effects"] = {}
+	return card
+
+func player_front() -> Dictionary:
+	return player_units[player_index] if player_index < player_units.size() else player_hero
+
+func enemy_front() -> Dictionary:
+	return enemy_units[enemy_index] if enemy_index < enemy_units.size() else enemy_hero
+
+func player_attack() -> void:
+	if result != "":
+		return
+	log_lines.clear()
+	_take_turn(true)
+	if result == "":
+		_take_turn(false)
+	if result != "":
+		log_lines.append("Victory." if result == "victory" else "Defeat.")
+	history.append_array(log_lines)
+	while history.size() > MAX_HISTORY:
+		history.pop_front()
+
+func _take_turn(is_player: bool) -> void:
+	var attacker := player_front() if is_player else enemy_front()
+	var silenced := int(attacker["effects"].get("lightning", 0)) > 0
+	var frozen := _tick_effects(attacker)
+	_resolve_deaths()
+	if result != "":
+		return
+	# A unit defeated by its own effects is replaced, but its action is lost.
+	if int(attacker["strength"]) <= 0:
+		return
+	_apply_passive(attacker, silenced)
+	if frozen:
+		log_lines.append("%s is frozen and misses a turn." % attacker["name"])
+		return
+	var defender := enemy_front() if is_player else player_front()
+	_strike(attacker, defender, is_player)
+	_resolve_deaths()
+
+func _tick_effects(card: Dictionary) -> bool:
+	var effects: Dictionary = card["effects"]
+	for element in ["fire", "poison"]:
+		if int(effects.get(element, 0)) > 0:
+			card["strength"] = maxi(0, int(card["strength"]) - DOT_DAMAGE)
+			log_lines.append("%s takes %d %s damage." % [card["name"], DOT_DAMAGE, element])
+			_decrement_effect(effects, element)
+	var frozen := int(effects.get("frost", 0)) > 0
+	if frozen:
+		_decrement_effect(effects, "frost")
+	# Capture silence before ticking, so its last turn still suppresses passives.
+	if int(effects.get("lightning", 0)) > 0:
+		_decrement_effect(effects, "lightning")
+	return frozen
+
+func _apply_passive(card: Dictionary, silenced: bool) -> void:
+	if silenced:
+		if card.has("passive"):
+			log_lines.append("%s is silenced." % card["name"])
+		return
+	if card.get("passive", "") == "regenerate":
+		var old_strength := int(card["strength"])
+		card["strength"] = mini(int(card["max_strength"]), old_strength + 1)
+		if int(card["strength"]) > old_strength:
+			log_lines.append("%s restores 1 Strength." % card["name"])
+
+func _decrement_effect(effects: Dictionary, element: String) -> void:
+	var remaining := int(effects.get(element, 0)) - 1
+	if remaining <= 0:
+		effects.erase(element)
+	else:
+		effects[element] = remaining
+
+func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> void:
+	var attack := int(attacker["strength"])
+	var retaliation := int(defender["strength"]) if attacker["type"] == "melee" else 0
+	defender["strength"] = maxi(0, int(defender["strength"]) - attack)
+	attacker["strength"] = maxi(0, int(attacker["strength"]) - retaliation)
+	var side := "Your" if is_player else "Enemy"
+	var suffix := " · %d retaliation" % retaliation if retaliation > 0 else " · no retaliation"
+	log_lines.append("%s %s deals %d%s" % [side, attacker["name"], attack, suffix])
+	# An attack carries its element even if its attacker died to retaliation.
+	if int(defender["strength"]) > 0:
+		_apply_element(defender, str(attacker.get("element", "")))
+
+func _apply_element(defender: Dictionary, element: String) -> void:
+	if not ELEMENTS.has(element):
+		return
+	if defender.get("element", "") == element:
+		log_lines.append("%s is immune to %s." % [defender["name"], element])
+		return
+	var duration := DOT_TURNS
+	if element == "frost":
+		duration = FROST_TURNS
+	elif element == "lightning":
+		duration = LIGHTNING_TURNS
+	var effects: Dictionary = defender["effects"]
+	# Reapplication refreshes rather than stacks.
+	effects[element] = duration
+	log_lines.append("%s suffers %s." % [defender["name"], element])
+
+func _resolve_deaths() -> void:
+	if player_index < player_units.size() and int(player_units[player_index]["strength"]) <= 0:
+		var defeated: String = player_units[player_index]["name"]
+		player_index += 1
+		log_lines.append("%s falls. %s enters." % [defeated, player_front()["name"]])
+	if enemy_index < enemy_units.size() and int(enemy_units[enemy_index]["strength"]) <= 0:
+		var defeated: String = enemy_units[enemy_index]["name"]
+		enemy_index += 1
+		log_lines.append("%s falls. %s enters." % [defeated, enemy_front()["name"]])
+	var player_dead := int(player_hero["strength"]) <= 0
+	var enemy_dead := int(enemy_hero["strength"]) <= 0
+	if player_dead:
+		result = "defeat"
+	elif enemy_dead:
+		result = "victory"
