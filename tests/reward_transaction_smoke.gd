@@ -43,6 +43,13 @@ func _run() -> void:
 	var expected: int = 60 + 10 * (state.stars_for(survivors) - 1)
 	_check(state.coins == expected and state.completed == 1, "retry pays first-clear reward with star bonus")
 	_check(desktop._claim_battle_reward() and state.coins == expected, "duplicate settlement is ignored")
+	# Settled victory opens the results procession; Continue returns to the campaign.
+	_check(desktop.results_open and desktop.results_victory, "settled victory opens the results procession")
+	var results_t0: float = desktop.results_t
+	desktop._process(0.3)
+	_check(desktop.results_t > results_t0, "results timer advances")
+	desktop._desktop_click(Vector2(960, 828))
+	_check(desktop.modal == "campaign" and not desktop.results_open, "continue returns to the campaign")
 	var hub = load("res://scenes/main.tscn").instantiate()
 	root.add_child(hub)
 	await process_frame

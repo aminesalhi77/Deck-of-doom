@@ -63,6 +63,12 @@ func _run() -> void:
 	var town_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[5])
 	desktop._desktop_click(town_marker)
 	_check(desktop.modal == "town", "second-page marker remains clickable")
+	_check(desktop.town_viewport != null and desktop.town_viewport.get_camera_3d() != null, "town trophy viewport builds with a camera")
+	var stats: Dictionary = desktop._town_stats()
+	_check(stats.has("stars") and stats.has("rites") and stats.has("relics"), "records expose expedition stats")
+	_check(desktop._is_interactive(Vector2(900, 400)), "war table card is interactive")
+	desktop._desktop_click(Vector2(900, 400))
+	_check(desktop.modal == "campaign", "war table routes to the campaign")
 	desktop._desktop_click(Vector2(180, 1010))
 	_check(desktop.modal == "", "second-page route can return to the world")
 	desktop.world_offset = 0.0

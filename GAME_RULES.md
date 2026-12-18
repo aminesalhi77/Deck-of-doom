@@ -580,3 +580,29 @@ Navigation transitions keep the exact state machine (0.32 s, switch at midpoint,
 ### Honest limits
 
 Still never seen rendered: GLB arch framing inside the 520² viewport, vortex shader appearance, camera dolly composition, beam/fly-in timing feel, panel-sweep aesthetics and mote density are all unverified (rendererless build). Shader/motion values are original and untuned. The reveal grid itself is unchanged; cards do not flip, and there is no per-card sound. The phone interface does not play this choreography.
+
+## 33. Results Procession and Town Hall (implemented)
+
+### Victory / defeat results overlay (desktop)
+
+- When a victory claim **succeeds** (or a previously failed claim is retried successfully), a full-screen results procession opens over the battle; when the save fails, the inline pending result stays so the retry flow is unchanged. Defeat opens the overlay immediately (no reward is involved).
+- **Victory**: stage banner ("STAGE 0X CLEARED" + stage name), then **three stars slam in sequence** at 0.15 s / 0.45 s / 0.75 s — ease-out-back scale from 0.4→1.0 with a generated `fx-star-rays` burst behind each **earned** star (unearned stars stay dim at 16% alpha), a **coin count-up** from 0 to the paid reward over 0.8 s, a star verdict line, eight **survivor pips** (fallen dark, survivors gold — matching `player_index`), and RETURN TO CAMPAIGN.
+- **Defeat**: "THE ROAD CONTINUES" panel with stage reference, flavor line and the same continue button.
+- Interaction: the overlay swallows all keys (F1/H/ESC blocked) and intercepts clicks; only the continue button (940, 800, 300 × 56) acts — it returns to the campaign through normal navigation (no retreat confirmation, because the outcome is resolved and any reward is settled). Navigating away by any means closes it.
+- Timing is presentation-only: `results_t` advances up to 2.5 s; reduced motion does not currently skip the slam (numbers still animate) — flagged as a known gap.
+
+### Town Hall (world place, second page)
+
+The TOWN HALL world marker previously showed a "not implemented" placeholder; it is now a real screen:
+
+- **Backdrop**: generated great-hall interior (chandeliers, moonlit windows, hearth glow, empty center floor).
+- **Records panel** (305, 300, 470 × 550): a live **3D medallion trophy** — original `records-medallion.glb` (extruded five-point star, inset, support ring, stem, plinth; authored with trimesh) rendered in a 430 × 250 SubViewport with warm key light and cool rim light, slowly rotating (static under reduced motion) — plus five stat rows read live from the save: stars earned (/18), stages cleared, collection (/16), rites performed, relics recovered (/6). Helper: `_town_stats()`.
+- **Four service cards** (2 × 2, 500 × 265): WAR TABLE → Campaign, FORGE → Artifacts, QUARTERMASTER → Market, THE ASHEN RITE → Summon. Hover lifts the border; clicking routes through normal navigation. `_town_services()` is the single source of truth for both drawing and hit-testing.
+
+### Artifacts screen
+
+The inventory now draws over a generated **vault backdrop** (niche wall with empty pedestals, teal shafts) instead of the plain page background.
+
+### Honest limits
+
+None of this has been seen rendered: medallion framing, slam timing feel, rays look, pip readability, service-card balance over the hall backdrop and vault fit are unverified. The phone hub has no results overlay or town screen. There is no lifetime coin-earned stat (only current coins). Reduced motion still plays the star slam (documented gap).
