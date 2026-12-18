@@ -23,6 +23,18 @@ const FX_RUNE_MOTE = preload("res://assets/production/fx/fx-rune-mote.png")
 const FX_BEAM = preload("res://assets/production/fx/fx-beam.png")
 const PORTAL_VORTEX_SHADER = preload("res://shaders/portal_vortex.gdshader")
 const PORTAL_ARCH = preload("res://assets/production/models/summon-portal-arch.glb")
+const SUMMON_CORE = preload("res://assets/production/models/summon-core.glb")
+const DOOM_CHEST = preload("res://assets/production/models/doom-chest.glb")
+const FX_DIRECTOR = preload("res://scripts/fx_director.gd")
+const BUTTON_PRIMARY_PRESSED = preload("res://assets/ui/buttons/primary-pressed.png")
+const BUTTON_SECONDARY_PRESSED = preload("res://assets/ui/buttons/secondary-pressed.png")
+const CHEST_CLOSED = preload("res://assets/production/fx/chest-closed.png")
+const CHEST_OPEN = preload("res://assets/production/fx/chest-open.png")
+const MEDALS = {
+	"bronze": preload("res://assets/ui/medals/medal-bronze.png"),
+	"silver": preload("res://assets/ui/medals/medal-silver.png"),
+	"gold": preload("res://assets/ui/medals/medal-gold.png"),
+}
 const TOWN_HALL = preload("res://assets/production/town/town-hall-source.png")
 const VAULT_BG = preload("res://assets/production/vault/vault-backdrop-source.png")
 const FX_STAR_RAYS = preload("res://assets/production/fx/fx-star-rays.png")
@@ -154,6 +166,8 @@ var shop_fx_t := 0.0
 var battle_arena: SubViewport = null
 var battle_arena_spin: Node3D = null
 var fx_spawn: Dictionary = {}
+var fx: Node2D = null
+var coin_shown := -1.0
 var swap_picker_open := false
 var summon_flash := 0.0
 var summon_reveal_i := 0
@@ -180,9 +194,17 @@ func _ready() -> void:
 	_build_town_viewport()
 	_build_arena_viewport()
 	_build_shop_showcases()
+	fx = FX_DIRECTOR.new()
+	fx.name = "FxDirector"
+	add_child(fx)
+	fx.setup(game)
+	coin_shown = float(game.coins)
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if fx != null:
+		position = fx.shake_offset()
+	_coin_roll(delta)
 	_atmos_t += delta
 	if native_impact != null:
 		native_impact.advance(delta)
@@ -209,6 +231,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _transition_to(destination: String) -> void:
+	if fx != null:
+		fx.clear_all()
 	if modal == "battle" and destination != "battle" and native_impact != null:
 		native_impact.clear()
 	if not transitions_enabled or game.reduced_motion:
@@ -225,6 +249,8 @@ func _transition_to(destination: String) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
+	if fx != null:
+		fx.set_sheen(Rect2(), null, false)
 	# Background texture remains separate from the two interactive world pages.
 	# Original wilds art grounds every page; the portrait-era concept textures
 	# (which carried foreign UI labels) are no longer displayed on PC.
@@ -283,7 +309,8 @@ func _draw_desktop_header() -> void:
 	_text(SANS, "CAMPAIGN PROGRESS", Rect2(1175, 28, 260, 18), 11, MUTED)
 	_text(SANS, "%d / %d STAGES" % [game.completed, GAME_STATE.STAGES.size()], Rect2(1175, 50, 260, 22), 15, INK)
 	draw_texture_rect(ICONS["gold"], Rect2(1536, 25, 42, 42), false)
-	_text(SANS, "%d COINS" % game.coins, Rect2(1589, 38, 245, 25), 16, GOLD)
+	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
+	_text(SANS, "%d COINS" % shown_coins, Rect2(1589, 38, 245, 25), 16, GOLD)
 
 func _nav_rect(index: int) -> Rect2:
 	# Six entries must end before MOTION_TOGGLE at x=1600.
@@ -534,6 +561,8 @@ func _deck_focus_id(units: Array, start: int) -> String:
 	return ""
 
 func _draw_desktop_deck() -> void:
+	if fx != null:
+		fx.set_shimmer(Rect2(), null, false)
 	_section_header("YOUR COLLECTION", "Build your lineup", "Select eight owned units; arrows on a lineup card set battle order. Sealed cards open the Summon rite.")
 	_draw_box(Rect2(305, 258, 775, 78), Color("1a3034"), Color(GOLD, 0.6))
 	_draw_portrait(GAME_STATE.HERO, Rect2(320, 265, 48, 64))
@@ -579,6 +608,9 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 	draw_line(portrait.position + Vector2(8, 8), portrait.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
 	draw_line(Vector2(portrait.end.x - 8, portrait.position.y + 8), Vector2(portrait.position.x + 8, portrait.end.y - 8), Color(GOLD, 0.10), 1)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
+	if fx != null and hover and owned and (rarity == "epic" or rarity == "legendary"):
+		fx.set_shimmer(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
+				CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), true)
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 8, rect.position.y + 156, 164, 20), 13, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var trait_label := str(unit.get("element", "")).to_upper()
 	if unit.get("passive", "") == "regenerate":
@@ -719,10 +751,23 @@ func _open_results(victory: bool) -> void:
 	results_open = true
 	results_victory = victory
 	results_t = 0.0
+	if fx != null and victory:
+		fx.glow("gold", Vector2(950, 360), 460.0, 1.3)
+		fx.burst("star", Vector2(950, 350), 1.6)
+		fx.shake(4.0, 0.25)
+		if int(battle_reward) > 0:
+			fx.coins(Vector2(950, 470), Vector2(1560, 46), int(battle_reward))
 
 func _update_results(delta: float) -> void:
 	if results_open and results_t < 2.5:
+		var before := results_t
 		results_t += delta
+		if results_victory and before < 1.0 and results_t >= 1.0 and fx != null:
+			# The reward chest cracks open with a gold bloom and a coin shower.
+			fx.glow("gold", Vector2(1445, 245), 320.0, 1.1)
+			fx.burst("star", Vector2(1445, 245), 1.25)
+			if int(battle_reward) > 0:
+				fx.coins(Vector2(1445, 265), Vector2(1560, 46), int(battle_reward))
 
 func _draw_results_overlay() -> void:
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.94))
@@ -785,6 +830,22 @@ func _draw_results_overlay() -> void:
 		draw_circle(pip_center, 11.0, Color(GOLD, 0.85) if alive else Color(0.12, 0.15, 0.16, 0.9))
 		draw_circle(pip_center, 11.0, Color(GOLD, 0.35), false, 1.5)
 	_text(SANS, "SURVIVORS  %d / %d" % [survivors, battle.player_units.size()], Rect2(590, 618, 1000, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if results_victory:
+		# Reward chest trophy: closed until the purse finishes counting up.
+		var chest_rect := Rect2(1350, 150, 190, 190)
+		draw_texture_rect(CHEST_OPEN if results_t >= 1.0 else CHEST_CLOSED, chest_rect, false)
+		if arena_mode:
+			# Circuit medal stamps in beside the purse.
+			var medal_key: String = ["bronze", "silver", "gold"][mini(battle_arena_tier, 2)]
+			var stamp := clampf((results_t - 0.55) / 0.3, 0.0, 1.0)
+			if stamp > 0.0:
+				var eased := 1.0 - pow(1.0 - stamp, 3.0)
+				var ms := 96.0 * (1.6 - 0.6 * eased)
+				var mcenter := Vector2(690, 342)
+				if stamp < 1.0 and not game.reduced_motion:
+					var ring := 130.0 + 240.0 * stamp
+					draw_texture_rect(FX_RING, Rect2(mcenter - Vector2.ONE * ring * 0.5, Vector2.ONE * ring), false, Color(1, 0.9, 0.7, 0.65 * (1.0 - stamp)))
+				draw_texture_rect(MEDALS[medal_key], Rect2(mcenter - Vector2.ONE * ms * 0.5, Vector2.ONE * ms), false, Color(1, 1, 1, eased))
 	_draw_button(Rect2(940, 800, 300, 56), "RETURN TO ARENA" if arena_mode else "RETURN TO CAMPAIGN", true)
 
 func _build_town_viewport() -> void:
@@ -959,6 +1020,28 @@ func _build_arena_viewport() -> void:
 	ember.light_energy = 10.0
 	ember.omni_range = 7.0
 	arena_viewport.add_child(ember)
+	# Prize chest (original GLB) resting beside the totem, lit from above.
+	var chest := DOOM_CHEST
+	if chest is PackedScene:
+		var chest_instance: Node = chest.instantiate()
+		if chest_instance is Node3D:
+			var chest_3d := chest_instance as Node3D
+			chest_3d.name = "DoomChest"
+			scene_root.add_child(chest_3d)
+			var chest_bounds := _node_bounds(chest_3d)
+			var chest_longest := maxf(chest_bounds.size.x, maxf(chest_bounds.size.y, chest_bounds.size.z))
+			if chest_longest > 0.001:
+				chest_3d.scale = Vector3.ONE * (1.1 / chest_longest)
+			chest_bounds = _node_bounds(chest_3d)
+			chest_3d.position.x = 1.55 - (chest_bounds.position.x + chest_bounds.size.x * 0.5)
+			chest_3d.position.y = -chest_bounds.position.y
+			chest_3d.position.z = 0.6
+			var chest_light := OmniLight3D.new()
+			chest_light.position = Vector3(1.55, 1.1, 1.4)
+			chest_light.light_color = Color("ffd9a6")
+			chest_light.light_energy = 7.0
+			chest_light.omni_range = 3.5
+			arena_viewport.add_child(chest_light)
 
 func _update_arena(delta: float) -> void:
 	if arena_totem_spin != null and modal == "arena" and not game.reduced_motion:
@@ -1083,6 +1166,14 @@ func _draw_desktop_battle() -> void:
 		_draw_swap_picker()
 	# Floating damage/buff numbers and slash arcs over the struck side.
 	_draw_battle_floaters()
+	# Low-strength danger: the vignette closes in with a blood-warm tint.
+	var danger_front: Dictionary = battle.player_front()
+	var dmax := maxf(1.0, float(danger_front.get("max_strength", 1)))
+	var dratio := clampf(float(danger_front.get("strength", 1)) / dmax, 0.0, 1.0)
+	if dratio < 0.55:
+		var dpower := (0.55 - dratio) / 0.55
+		draw_texture_rect(TEX_VIGNETTE, Rect2(-140, 0, 2060, 1080), false,
+				Color(1.0, 0.42, 0.38, 0.12 + 0.26 * dpower))
 
 func _draw_battle_field() -> void:
 	# Generated ruined-causeway backdrop, live 3D arena, moonlight, lantern glow.
@@ -1154,16 +1245,69 @@ func _draw_swap_option(rect: Rect2, unit: Dictionary, offset: int) -> void:
 	_text(SERIF_BOLD, str(unit["strength"]), Rect2(rect.position.x + 8, rect.position.y + 202, rect.size.x - 16, 34), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "TAKE FRONT  ·  +%d" % offset, Rect2(rect.position.x + 8, rect.position.y + 246, rect.size.x - 16, 20), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 
+func _coin_roll(delta: float) -> void:
+	# The header purse eases toward the real balance after any gain or spend.
+	if game == null:
+		return
+	if coin_shown < 0.0 or game.reduced_motion:
+		coin_shown = float(game.coins)
+		return
+	if absf(coin_shown - float(game.coins)) > 0.5:
+		var gap: float = absf(float(game.coins) - coin_shown)
+		coin_shown = move_toward(coin_shown, float(game.coins), maxf(45.0, gap * 4.0) * delta)
+	else:
+		coin_shown = float(game.coins)
+
 func _update_battle_fx() -> void:
 	var live: Dictionary = {}
 	for event in battle.fx_events:
 		var seq := int(event["seq"])
 		live[seq] = true
-		if not fx_spawn.has(seq):
+		var is_new := not fx_spawn.has(seq)
+		if is_new:
 			fx_spawn[seq] = elapsed
+			_spawn_battle_event(event)
 	for key in fx_spawn.keys():
 		if not live.has(key):
 			fx_spawn.erase(key)
+
+func _spawn_battle_event(event: Dictionary) -> void:
+	# Visual response to a committed battle event; never touches rules.
+	if fx == null or modal != "battle":
+		return
+	var kind := str(event["kind"])
+	var side := str(event["side"])
+	var defender := Vector2(1400, 710) if side == "enemy" else Vector2(990, 710)
+	defender += PAGE_CENTER_OFFSET
+	var attacker := Vector2(990, 710) if side == "enemy" else Vector2(1400, 710)
+	attacker += PAGE_CENTER_OFFSET
+	var data: Dictionary = event.get("data", {})
+	match kind:
+		"damage":
+			var element := str(event.get("element", ""))
+			if element != "":
+				# Damage-over-time ticks: the status colour bursts on the holder.
+				fx.burst(element, defender, 1.05)
+			elif bool(data.get("ranged", false)):
+				var shot := str(data.get("element", ""))
+				fx.projectile(attacker, defender, shot if shot != "" else "fire")
+			else:
+				fx.burst("spark", defender, 0.95)
+			fx.shake(5.0, 0.2)
+		"status":
+			fx.burst(str(event.get("element", "")), defender, 1.15)
+			fx.burst("arrow_down", defender + Vector2(0, -110), 0.9)
+		"buff":
+			fx.burst("arrow_up", attacker + Vector2(0, -110), 0.95)
+			fx.glow("gold", attacker, 240.0, 0.7)
+		"guard":
+			fx.burst("shield", attacker, 1.0)
+		"fall":
+			var rarity := str(data.get("rarity", "common"))
+			var frame: Texture2D = CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME)
+			var card_rect := Rect2(1260, 500, 280, 420) if side == "enemy" else Rect2(850, 500, 280, 420)
+			fx.dissolve(Rect2(card_rect.position + PAGE_CENTER_OFFSET, card_rect.size), frame)
+			fx.burst("star", defender, 0.8)
 
 func _draw_battle_floaters() -> void:
 	for event in battle.fx_events:
@@ -1177,7 +1321,9 @@ func _draw_battle_floaters() -> void:
 		var kind: String = str(event["kind"])
 		var base := Vector2(627, 520) if side == "player" else Vector2(1467, 520)
 		var alpha := 1.0 - age / 1.3
-		if kind == "damage" and age < 0.4 and not game.reduced_motion:
+		var evt_data: Dictionary = event.get("data", {})
+		var is_projectile: bool = bool(evt_data.get("ranged", false)) or str(event.get("element", "")) != ""
+		if kind == "damage" and age < 0.4 and not game.reduced_motion and not is_projectile:
 			var slash_alpha := (0.4 - age) / 0.4 * 0.9
 			var tilt := -0.4 if side == "player" else 0.4
 			draw_set_transform(PAGE_CENTER_OFFSET + base, tilt, Vector2.ONE)
@@ -1841,9 +1987,15 @@ func _hovered(rect: Rect2) -> bool:
 # A button remains legible without relying on motion or color alone.
 func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 	var hover := _hovered(rect)
+	var pressed: bool = primary and hover and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	# Nine-slice keeps the gold rim crisp at every button size.
 	var surface: Texture2D = BUTTON_PRIMARY_HOVER if primary and hover else (BUTTON_PRIMARY if primary else (BUTTON_SECONDARY_HOVER if hover else BUTTON_SECONDARY))
+	if pressed:
+		surface = BUTTON_PRIMARY_PRESSED if primary else BUTTON_SECONDARY_PRESSED
 	_nine_slice(surface, rect, 24.0)
+	if fx != null and primary and hover and not pressed:
+		fx.set_sheen(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
+				BUTTON_PRIMARY, true)
 	var label_color := Color("241703") if primary else Color("efe4cd")
 	if hover:
 		label_color = Color("160e02") if primary else Color("fff6e2")
@@ -2074,6 +2226,10 @@ func _begin_summon_reveal() -> void:
 		summon_shock_t = 0.0
 		if native_impact != null:
 			native_impact.start(1050.0, 545.0, false)
+		if fx != null:
+			fx.burst("star", Vector2(1050, 545) + PAGE_CENTER_OFFSET, 1.7)
+			fx.glow("teal", Vector2(1050, 545) + PAGE_CENTER_OFFSET, 480.0, 1.1)
+			fx.shake(5.0, 0.3)
 
 func _ambience_time() -> float:
 	return 0.0 if (game != null and game.reduced_motion) else _atmos_t
@@ -2392,6 +2548,11 @@ func _desktop_shop_click(pos: Vector2) -> void:
 				notice = "%s acquired and saved." % str(outcome["item"]["name"])
 				shop_fx_index = i
 				shop_fx_t = 0.0
+				if fx != null:
+					fx.coins(Vector2(rect.position.x + 248, 688) + PAGE_CENTER_OFFSET,
+							Vector2(1560, 46), 6)
+					fx.float_text(Vector2(rect.position.x + 248, 636) + PAGE_CENTER_OFFSET,
+							"-%d" % int(outcome["item"].get("price", 0)), Color("df9d8b"), 18)
 			else:
 				notice = str(outcome["error"])
 			return
@@ -2537,6 +2698,19 @@ func _build_summon_gate() -> void:
 			pillar_node.material_override = stone
 			pillar_node.position = Vector3(x, 0.9, 0.0)
 			summon_gate.add_child(pillar_node)
+	# Floating core orb (original GLB): emissive heart of the portal.
+	var core := SUMMON_CORE
+	if core is PackedScene:
+		var core_instance: Node = core.instantiate()
+		if core_instance is Node3D:
+			var core_3d := core_instance as Node3D
+			core_3d.name = "SummonCoreOrb"
+			summon_gate.add_child(core_3d)
+			var core_bounds := _node_bounds(core_3d)
+			var core_longest := maxf(core_bounds.size.x, maxf(core_bounds.size.y, core_bounds.size.z))
+			if core_longest > 0.001:
+				core_3d.scale = Vector3.ONE * (0.85 / core_longest)
+			core_3d.position = Vector3(0, 0.62, 0.04)
 	# Vortex disc: the portal surface inside the arch.
 	var disc := MeshInstance3D.new()
 	disc.name = "VortexDisc"

@@ -130,6 +130,15 @@ The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_I
 | `ui/buttons/{primary,secondary}{,-hover,-pressed}.png` | Regenerated button faces (navy+gold / gold gradient), nine-sliced at runtime | Gradient + roundrect alpha clip + rim/top-light strokes; no diagonal shine (the pass-5 artifact is gone); corners 0 / centers 1. |
 | `production/arena/arena-source.png` | Arena page backdrop — **content corrected this pass** (was cross-wired with the shop) | Same file as pass 5, swapped back into place; identity confirmed by mean-RGB/lower-strip statistics, not by image display. |
 | `production/shop/shop-front-source.png` | Market backdrop — content corrected (now the lantern hall) | Same procedure. |
+| `production/fx/burst-{fire,frost,lightning,poison}.png` | 4-frame elemental projectile/impact strips (512×128) | `tools/gen_pass7_fx.py`; frame0 cell mean alpha ≥ 0.03, corners transparent. |
+| `production/fx/{hit-spark,star-burst,shield-hex,arrow-up,arrow-down}.png` | Melee spark, star pop, guard hex, rally/status tags | Same tool; corner α ≈ 0 probes. |
+| `production/fx/chest-{closed,open}.png` | Results reward chest (256², open has interior glow) | Same tool; CopyOpacity radial glow (proven recipe). |
+| `production/fx/fx-glow-{green,blue,steel,ember}.png` | Rarity glow pools (recolors of the proven gold alpha mask) | Same tool; corner 0 / centre ≥ 0.85. |
+| `production/models/summon-core.glb` | Emissive portal orb + gold halo rings in the summon gate | `tools/gen_glb_models.py` (original geometry, GLB 2.0 validated). |
+| `production/models/doom-chest.glb` | Prize chest beside the arena totem | Same tool. |
+| `ui/coins/coin-64.png`, `ui/coins/coin-spin.png` | Purse icon detail + 8-frame flight spin (512×64 fixed cells) | `tools/gen_pass7_fx.py`; corner α ≈ 0. |
+| `ui/medals/medal-{bronze,silver,gold}.png` | Arena circuit medal stamp (64²) | Same tool. |
+| `shaders/fx-dissolve-noise.png` | Card-dissolve threshold texture (256² greyscale) | **C++**: `tools/native/fx_noise_gen.cpp` (`make -C tools/native run`); deterministic bytes. |
 
 `assets/backgrounds/main-left.png` / `main-right.png` (portrait-era concepts carrying foreign UI labels) are no longer drawn by the PC interface; the page band now uses `production/world/wilds-panel.png`. The phone hub still references them (out of scope). Nothing from `game-ref` is shipped.
 

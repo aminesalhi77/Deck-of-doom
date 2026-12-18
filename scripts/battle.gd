@@ -194,6 +194,7 @@ func _take_turn(is_player: bool, action: String = "attack", swap_offset: int = 1
 	if is_player and action == "guard":
 		guarding = true
 		log_lines.append("%s guards against the next enemy strike." % attacker["name"])
+		_emit_fx("player", "guard", 0, "")
 		return
 	if is_player and action == "art":
 		hero_art_cd = HERO_ART_CD
@@ -259,9 +260,12 @@ func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> voi
 	var side := "Your" if is_player else "Enemy"
 	var suffix := " · %d retaliation" % retaliation if retaliation > 0 else " · no retaliation"
 	log_lines.append("%s %s deals %d%s" % [side, attacker["name"], attack, suffix])
-	_emit_fx("enemy" if is_player else "player", "damage", attack, "")
+	var strike_meta := {"ranged": str(attacker.get("type", "")) == "ranged",
+			"element": str(attacker.get("element", ""))}
+	_emit_fx("enemy" if is_player else "player", "damage", attack, "", strike_meta)
 	if retaliation > 0:
-		_emit_fx("player" if is_player else "enemy", "damage", retaliation, "")
+		_emit_fx("player" if is_player else "enemy", "damage", retaliation, "",
+				{"ranged": false, "element": ""})
 	# An attack carries its element even if its attacker died to retaliation.
 	if int(defender["strength"]) > 0:
 		_apply_element(defender, str(attacker.get("element", "")), "enemy" if is_player else "player")
@@ -283,19 +287,24 @@ func _apply_element(defender: Dictionary, element: String, side: String) -> void
 	log_lines.append("%s suffers %s." % [defender["name"], element])
 	_emit_fx(side, "status", duration, element)
 
-func _emit_fx(side: String, kind: String, amount: int, element: String) -> void:
+func _emit_fx(side: String, kind: String, amount: int, element: String, data: Dictionary = {}) -> void:
 	fx_seq += 1
-	fx_events.append({"seq": fx_seq, "side": side, "kind": kind, "amount": amount, "element": element})
+	var event := {"seq": fx_seq, "side": side, "kind": kind, "amount": amount, "element": element}
+	if not data.is_empty():
+		event["data"] = data
+	fx_events.append(event)
 	while fx_events.size() > 12:
 		fx_events.pop_front()
 
 func _resolve_deaths() -> void:
 	if player_index < player_units.size() and int(player_units[player_index]["strength"]) <= 0:
 		var defeated: String = player_units[player_index]["name"]
+		_emit_fx("player", "fall", 0, "", {"rarity": str(player_units[player_index].get("rarity", "common"))})
 		player_index += 1
 		log_lines.append("%s falls. %s enters." % [defeated, player_front()["name"]])
 	if enemy_index < enemy_units.size() and int(enemy_units[enemy_index]["strength"]) <= 0:
 		var defeated: String = enemy_units[enemy_index]["name"]
+		_emit_fx("enemy", "fall", 0, "", {"rarity": str(enemy_units[enemy_index].get("rarity", "common"))})
 		enemy_index += 1
 		log_lines.append("%s falls. %s enters." % [defeated, enemy_front()["name"]])
 	var player_dead := int(player_hero["strength"]) <= 0
