@@ -45,6 +45,56 @@ func _initialize() -> void:
 	battle._apply_element(frozen_card, "frost")
 	_check(battle._tick_effects(frozen_card), "frost skips the next action")
 	_check(not battle._tick_effects(frozen_card), "frost expires after one action")
+	# Guard is an original tactical choice: one action for one reduced enemy strike.
+	_check(battle.start(game, 0), "fresh battle for guard")
+	battle.enemy_units[0]["type"] = "ranged"
+	battle.player_guard()
+	_check(battle.player_front()["strength"] == 9, "guard rounds five damage up to three")
+	_check(battle.enemy_front()["strength"] == 5, "guard does not make a player attack")
+	_check(not battle.guarding, "guard expires after the enemy turn")
+	_check("Guard reduces the incoming strike to 3." in battle.history, "guard reduction is logged")
+	_check(battle.start(game, 0), "fresh battle for damage over time and guard")
+	battle.enemy_units[0]["type"] = "ranged"
+	battle.player_front()["effects"]["fire"] = 1
+	battle.player_guard()
+	_check(battle.player_front()["strength"] == 7, "guard does not reduce own fire damage")
+	_check(battle.start(game, 0), "fresh battle for melee retaliation and guard")
+	battle.player_guard()
+	_check(battle.player_front()["strength"] == 9 and battle.enemy_index == 1, "guard halves incoming melee damage but retaliation stays full")
+	_check(battle.start(game, 0), "fresh battle for frost and guard")
+	battle.enemy_units[0]["type"] = "ranged"
+	battle.player_front()["effects"]["frost"] = 1
+	battle.player_guard()
+	_check(battle.player_front()["strength"] == 7, "frozen player cannot establish guard")
+	_check(not battle.guarding, "guard is cleared when player is frozen")
+	_check(battle.start(game, 0), "fresh battle for enemy frost")
+	battle.enemy_front()["effects"]["frost"] = 1
+	battle.player_guard()
+	_check(battle.player_front()["strength"] == 12 and not battle.guarding, "guard expires when enemy misses turn")
+	battle.player_attack()
+	_check(not battle.guarding, "guard does not carry into a later enemy turn")
+	# Swap spends the player's action and exchanges the front with the next reserve.
+	_check(battle.start(game, 0), "fresh battle for swap")
+	battle.enemy_front()["type"] = "ranged"
+	battle.player_front()["effects"]["lightning"] = 2
+	_check(battle.player_swap(), "swap with reserve succeeds")
+	_check(battle.player_front()["id"] == "scout", "next reserve takes the front")
+	_check(battle.player_front()["strength"] == 3, "enemy attacks the newly deployed card")
+	_check(battle.player_units[1]["id"] == "warden" and battle.player_units[1]["effects"]["lightning"] == 1, "withdrawn unit retains its state after its turn tick")
+	_check(battle.start(game, 0), "fresh battle for frozen swap")
+	battle.enemy_front()["type"] = "ranged"
+	battle.player_front()["effects"]["frost"] = 1
+	_check(battle.player_swap(), "legal swap request consumes frozen action")
+	_check(battle.player_front()["id"] == "warden" and battle.player_front()["strength"] == 7, "frozen unit cannot swap and enemy still attacks")
+	_check(battle.start(game, 0), "fresh battle for unavailable swap")
+	battle.player_index = battle.player_units.size() - 1
+	var last_health: int = battle.player_front()["strength"]
+	var old_history: int = battle.history.size()
+	_check(not battle.player_swap(), "last unit cannot swap without reserve")
+	_check(battle.player_front()["strength"] == last_health and battle.history.size() == old_history, "invalid swap does not advance turn")
+	battle.player_index = battle.player_units.size()
+	_check(not battle.player_swap(), "hero cannot swap without reserve")
+	_check(battle.start(game, 0), "fresh battle for simultaneous deaths")
 	battle.player_units[0]["strength"] = 0
 	battle.enemy_units[0]["strength"] = 0
 	battle._resolve_deaths()
@@ -61,6 +111,9 @@ func _initialize() -> void:
 	battle.enemy_hero["strength"] = 0
 	battle._resolve_deaths()
 	_check(battle.result == "defeat", "simultaneous hero death is PvE defeat")
+	var history_size: int = battle.history.size()
+	battle.player_guard()
+	_check(battle.result == "defeat" and battle.history.size() == history_size, "guard cannot act after battle ends")
 	game.selected.resize(7)
 	_check(not battle.start(game, 0), "incomplete deck cannot start battle")
 	print("Battle smoke tests passed")

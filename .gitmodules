@@ -1,0 +1,6 @@
+[submodule "game-ref"]
+	path = game-ref
+	url = https://github.com/aminesalhi77/black_deck_re.git
+[submodule "thirdparty/godot-cpp"]
+	path = thirdparty/godot-cpp
+	url = https://github.com/godotengine/godot-cpp.git

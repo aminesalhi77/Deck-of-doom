@@ -2,19 +2,6 @@ extends "res://scripts/hub.gd"
 ## Landscape interface. Combat and persistence are shared with the hub models.
 ## All coordinates use the 1920 x 1080 design canvas.
 
-const PORTRAITS = {
-	"wayfarer": preload("res://assets/cards/portraits/wayfarer.png"),
-	"warden": preload("res://assets/cards/portraits/warden.png"),
-	"scout": preload("res://assets/cards/portraits/scout.png"),
-	"guard": preload("res://assets/cards/portraits/guard.png"),
-	"archer": preload("res://assets/cards/portraits/archer.png"),
-	"lancer": preload("res://assets/cards/portraits/lancer.png"),
-	"slinger": preload("res://assets/cards/portraits/slinger.png"),
-	"veteran": preload("res://assets/cards/portraits/veteran.png"),
-	"bowyer": preload("res://assets/cards/portraits/bowyer.png"),
-	"hollow": preload("res://assets/cards/portraits/hollow.png"),
-}
-
 const CARD_FRAMES = {
 	"hero-common": preload("res://assets/cards/frames/hero-common.png"),
 	"hero-uncommon": preload("res://assets/cards/frames/hero-uncommon.png"),
@@ -34,10 +21,17 @@ const RARITY_COLORS = {
 	"epic": Color("c28fea"),
 	"legendary": Color("f2c775"),
 }
-const MOTION_TOGGLE = Rect2(23, 870, 228, 44)
+const NAV_ICONS = {
+	"town": preload("res://assets/production/navigation/ready/icon-world.png"),
+	"campaign": preload("res://assets/production/navigation/ready/icon-campaign.png"),
+	"deck": preload("res://assets/production/navigation/ready/icon-deck.png"),
+	"inventory": preload("res://assets/production/navigation/ready/icon-inventory.png"),
+}
+const WORLD_FOG = preload("res://assets/production/environment/fog-overlay-alpha.png")
+const MOTION_TOGGLE = Rect2(1600, 985, 270, 64)
 
-const WORLD_VIEW = Rect2(302, 126, 1138, 828)
-const RAIL_ITEMS = [
+const WORLD_VIEW = Rect2(45, 126, 1395, 828)
+const NAV_ITEMS = [
 	{"id": "", "name": "WORLD", "icon": "town", "key": "1"},
 	{"id": "campaign", "name": "CAMPAIGN", "icon": "campaign", "key": "2"},
 	{"id": "deck", "name": "YOUR DECK", "icon": "deck", "key": "3"},
@@ -56,6 +50,9 @@ const WORLD_PLACES = [
 	{"id": "summon", "label": "SUMMON", "pos": Vector2(235, 618), "page": 1},
 	{"id": "market", "label": "MARKET", "pos": Vector2(900, 618), "page": 1},
 ]
+const PAGE_CENTER_OFFSET := Vector2(-130, 0)
+var page_draw_active := false
+var native_impact: Object
 var desktop_message := ""
 var confirm_retreat := false
 var pending_route := ""
@@ -69,8 +66,16 @@ var transition_destination := ""
 # Tests may disable transitions to check interaction state deterministically.
 var transitions_enabled := true
 
+func _ready() -> void:
+	super._ready()
+	# The native extension is optional for gameplay; rules do not depend on it.
+	if ClassDB.class_exists("DeckImpactEffect"):
+		native_impact = ClassDB.instantiate("DeckImpactEffect")
+
 func _process(delta: float) -> void:
 	super._process(delta)
+	if native_impact != null:
+		native_impact.advance(delta)
 	if game.reduced_motion and not dragging:
 		world_offset = target_offset
 	if transition_active:
@@ -84,6 +89,8 @@ func _process(delta: float) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hand else Control.CURSOR_ARROW
 
 func _transition_to(destination: String) -> void:
+	if modal == "battle" and destination != "battle" and native_impact != null:
+		native_impact.clear()
 	if not transitions_enabled or game.reduced_motion:
 		modal = destination
 		transition_active = false
@@ -98,21 +105,24 @@ func _transition_to(destination: String) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
+	# Background texture remains separate from the two interactive world pages.
+	draw_texture_rect_region(LEFT_WORLD, Rect2(0, 96, 1920, 862), Rect2(0, 220, 720, 760), Color(0.19, 0.22, 0.23, 0.35))
 	_draw_desktop_header()
-	_draw_rail()
 	if modal == "":
 		_draw_desktop_world()
-	elif modal == "campaign":
-		_draw_desktop_campaign()
-	elif modal == "deck":
-		_draw_desktop_deck()
-	elif modal == "inventory":
-		_draw_desktop_inventory()
-	elif modal == "battle":
-		_draw_desktop_battle()
 	else:
-		_draw_desktop_unavailable()
-	_draw_desktop_footer()
+		# Center existing content in the full PC canvas without stretching artwork or text.
+		page_draw_active = true
+		draw_set_transform(PAGE_CENTER_OFFSET)
+		match modal:
+			"campaign": _draw_desktop_campaign()
+			"deck": _draw_desktop_deck()
+			"inventory": _draw_desktop_inventory()
+			"battle": _draw_desktop_battle()
+			_: _draw_desktop_unavailable()
+		draw_set_transform(Vector2.ZERO)
+		page_draw_active = false
+	_draw_desktop_navigation()
 	if history_open and modal == "battle":
 		_draw_history()
 	if confirm_retreat:
@@ -132,44 +142,45 @@ func _draw_desktop_header() -> void:
 	draw_texture_rect(ICONS["gold"], Rect2(1536, 25, 42, 42), false)
 	_text(SANS, "%d COINS" % game.coins, Rect2(1589, 38, 245, 25), 16, GOLD)
 
-func _draw_rail() -> void:
-	draw_rect(Rect2(0, 96, 274, 942), Color("101b21"))
-	draw_line(Vector2(273, 96), Vector2(273, 1038), Color(GOLD, 0.3), 1)
-	_text(SANS, "NAVIGATION", Rect2(30, 137, 200, 20), 11, MUTED)
-	for i in range(RAIL_ITEMS.size()):
-		var item: Dictionary = RAIL_ITEMS[i]
-		var rect := Rect2(17, 180 + i * 95, 240, 76)
-		var active: bool = modal == item["id"]
-		draw_rect(rect, Color("26383a") if active else (Color("203238") if _hovered(rect) else Color("16252b")))
-		if active:
-			draw_rect(Rect2(rect.position.x, rect.position.y, 3, rect.size.y), GOLD)
-		draw_texture_rect(ICONS[item["icon"]], Rect2(rect.position.x + 12, rect.position.y + 11, 54, 54), false)
-		_text(SANS, item["name"], Rect2(rect.position.x + 73, rect.position.y + 26, 150, 22), 13, INK if active else MUTED)
-		_text(SANS, item["key"], Rect2(rect.position.x + 205, rect.position.y + 27, 20, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "YOUR LINEUP", Rect2(30, 650, 200, 20), 11, MUTED)
-	_text(SERIF, "%d / 8 units" % game.selected.size(), Rect2(30, 680, 210, 32), 21, INK)
-	_text(SANS, "1 hero  ·  %d artifacts equipped" % game.equipment.size(), Rect2(30, 721, 220, 20), 11, MUTED)
-	draw_line(Vector2(30, 776), Vector2(240, 776), Color(GOLD, 0.25), 1)
-	_text(SANS, "ESC   BACK", Rect2(30, 802, 190, 20), 12, MUTED)
-	_text(SANS, "1–4    QUICK NAVIGATION", Rect2(30, 831, 220, 20), 11, MUTED)
-	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
-	_text(SANS, "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL", Rect2(31, 884, 210, 20), 11, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	if desktop_message != "":
-		_text(SANS, desktop_message, Rect2(20, 943, 235, 60), 11, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+func _nav_rect(index: int) -> Rect2:
+	return Rect2(55 + index * 370, 974, 350, 80)
 
-func _draw_desktop_footer() -> void:
-	draw_rect(Rect2(0, 1038, 1920, 42), Color("101b21"))
-	draw_line(Vector2(0, 1038), Vector2(1920, 1038), Color(GOLD, 0.25), 1)
-	_text(SANS, "DECK OF DOOM  /  THE ASHEN ROAD", Rect2(302, 1051, 560, 18), 10, MUTED)
-	_text(SANS, "LOCAL PROGRESS", Rect2(1660, 1051, 220, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+func _draw_desktop_navigation() -> void:
+	# Persistent bottom navigation is drawn above each page and below dialogs.
+	draw_rect(Rect2(0, 958, 1920, 122), Color("101b21"))
+	draw_line(Vector2(0, 958), Vector2(1920, 958), Color(GOLD, 0.6), 2)
+	for i in range(NAV_ITEMS.size()):
+		var item: Dictionary = NAV_ITEMS[i]
+		var rect := _nav_rect(i)
+		var active: bool = modal == item["id"]
+		var hover := _hovered(rect)
+		draw_rect(rect, Color("293e40") if active else (Color("23383d") if hover else Color("17282e")))
+		draw_rect(rect, Color(GOLD, 0.8 if active else 0.32), false, 2 if active else 1)
+		if active:
+			draw_rect(Rect2(rect.position.x + 8, rect.position.y + 4, rect.size.x - 16, 3), GOLD)
+		draw_texture_rect(NAV_ICONS[item["icon"]], Rect2(rect.position.x + 14, rect.position.y + 5, 70, 70), false)
+		_text(SANS, item["name"], Rect2(rect.position.x + 88, rect.position.y + 25, 205, 24), 15, INK if active else MUTED)
+		_text(SANS, item["key"], Rect2(rect.end.x - 39, rect.position.y + 27, 24, 20), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
+	_text(SANS, "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL", Rect2(1605, 1008, 260, 20), 12, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	if desktop_message != "":
+		_text(SANS, desktop_message, Rect2(1600, 959, 270, 18), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _world_marker_position(place: Dictionary) -> Vector2:
+	var local: Vector2 = place["pos"]
+	return WORLD_VIEW.position + Vector2(local.x / 1138.0 * WORLD_VIEW.size.x + (float(place["page"]) - world_offset / 720.0) * WORLD_VIEW.size.x, local.y)
 
 func _draw_desktop_world() -> void:
 	_draw_world_segment(LEFT_WORLD, 0)
 	_draw_world_segment(RIGHT_WORLD, 1)
 	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.3))
+	# A small crop shift creates slow atmospheric drift, without moving controls.
+	var fog_size := WORLD_FOG.get_size()
+	var fog_shift := 24.0 if game.reduced_motion else 24.0 + 20.0 * sin(elapsed * 0.12)
+	draw_texture_rect_region(WORLD_FOG, WORLD_VIEW, Rect2(fog_shift, 0, fog_size.x - 48.0, fog_size.y), Color(1, 1, 1, 0.22))
 	draw_rect(WORLD_VIEW, Color(GOLD, 0.4), false, 1)
 	for place in WORLD_PLACES:
-		var p: Vector2 = WORLD_VIEW.position + place["pos"] + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
+		var p: Vector2 = _world_marker_position(place)
 		if p.x < WORLD_VIEW.position.x + 110 or p.x > WORLD_VIEW.end.x - 110:
 			continue
 		_draw_world_marker(place, p)
@@ -186,7 +197,7 @@ func _draw_desktop_world() -> void:
 	_draw_button(Rect2(1680, 510, 172, 60), "TOWN  ›", false)
 	draw_line(Vector2(1505, 628), Vector2(1853, 628), Color(GOLD, 0.3), 1)
 	_text(SANS, "NEXT OBJECTIVE", Rect2(1505, 660, 330, 20), 11, GOLD)
-	var objective := "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else GAME_STATE.STAGES[game.completed]["name"]
+	var objective: String = "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else str(GAME_STATE.STAGES[game.completed]["name"])
 	_text(SERIF, objective, Rect2(1505, 690, 335, 30), 18, INK)
 	_text(SANS, "Open Campaign to continue.", Rect2(1505, 734, 335, 22), 13, MUTED)
 
@@ -305,15 +316,28 @@ func _draw_desktop_battle() -> void:
 	_section_header("CHAPTER I  /  STAGE 0%d" % (stage_index + 1), stage["name"], "Strength is both damage and life. Defeat all units before attacking the enemy hero.")
 	_text(SANS, "YOUR FRONT  ·  %d UNITS REMAIN" % (battle.player_units.size() - battle.player_index), Rect2(397, 285, 460, 22), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "ENEMY FRONT  ·  %d UNITS REMAIN" % (battle.enemy_units.size() - battle.enemy_index), Rect2(1237, 285, 460, 22), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if notice != "":
+		_text(SANS, notice, Rect2(847, 252, 400, 22), 12, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_desktop_card(battle.player_front(), Rect2(462, 327, 330, 440), battle.player_index >= battle.player_units.size())
 	_draw_desktop_card(battle.enemy_front(), Rect2(1302, 327, 330, 440), battle.enemy_index >= battle.enemy_units.size())
 	_text(SERIF_BOLD, "VS", Rect2(947, 433, 200, 50), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	if attack_flash > 0:
+	if native_impact != null and native_impact.is_active():
+		for i in range(native_impact.get_count()):
+			var spark: Vector3 = native_impact.get_spark(i)
+			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.75))
+	elif attack_flash > 0:
+		# The game remains playable if the optional native class is unavailable.
 		draw_circle(Vector2(1047, 527), 18 + (0.6 - attack_flash) * 30, Color(TEAL, attack_flash * 0.55))
 	_text(SANS, "MELEE RETALIATES", Rect2(887, 560, 320, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "RANGED DOES NOT", Rect2(887, 585, 320, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "SPACE  ·  ATTACK", Rect2(887, 611, 320, 20), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_button(Rect2(882, 647, 330, 74), "ATTACK" if battle.result == "" else "RETURN TO CAMPAIGN", true)
+	_text(SANS, "GUARD: HALF STRIKE  ·  SWAP: NEXT UNIT", Rect2(850, 611, 395, 20), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if battle.result == "":
+		_draw_button(Rect2(882, 647, 105, 74), "ATTACK", true)
+		_draw_button(Rect2(994, 647, 105, 74), "GUARD", false)
+		_draw_button(Rect2(1106, 647, 106, 74), "SWAP" if battle.can_player_swap() else "NO UNIT", false)
+		_text(SANS, "SPACE                 G                  S", Rect2(882, 726, 330, 20), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_draw_button(Rect2(882, 647, 330, 74), "RETURN TO CAMPAIGN", true)
 	var line_y := 806
 	var shown: Array = battle.log_lines.slice(maxi(0, battle.log_lines.size() - 4))
 	for line in shown:
@@ -321,7 +345,7 @@ func _draw_desktop_battle() -> void:
 		line_y += 26
 	_draw_button(Rect2(1690, 808, 160, 50), "HISTORY  [H]", false)
 	if battle.result != "":
-		_text(SERIF_BOLD, "VICTORY  ·  +%d COINS" % battle_reward if battle.result == "victory" else "DEFEAT", Rect2(630, 936, 835, 36), 22, GOLD if battle.result == "victory" else Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SERIF_BOLD, "VICTORY  ·  +%d COINS" % battle_reward if battle.result == "victory" else "DEFEAT", Rect2(630, 906, 835, 36), 22, GOLD if battle.result == "victory" else Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool) -> void:
 	var rarity := str(card.get("rarity", "common"))
@@ -359,29 +383,18 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool) -> void:
 	for effect in ["fire", "poison", "frost", "lightning"]:
 		if card["effects"].has(effect):
 			var p := Vector2(rect.end.x + 16, rect.position.y + 22 + row * 62)
-			var effect_color := {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(effect, TEAL)
+			var effect_color: Color = {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(effect, TEAL)
 			draw_circle(p + Vector2(24, 24), 29, Color(effect_color, 0.15))
 			draw_texture_rect(ICONS[effect], Rect2(p, Vector2(48, 48)), false)
 			_text(SANS, str(card["effects"][effect]), Rect2(p.x + 48, p.y + 15, 30, 20), 13, INK)
 			row += 1
 
-func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
-	var portrait_id := str(card.get("portrait", card.get("id", "")))
-	if not PORTRAITS.has(portrait_id):
-		draw_rect(rect, Color("26383b"))
-		var icon_size := minf(rect.size.x, rect.size.y) * 0.7
-		draw_texture_rect(ICONS["profile"], Rect2(rect.get_center() - Vector2.ONE * icon_size / 2, Vector2.ONE * icon_size), false, Color(1, 1, 1, 0.45))
-		return
-	var texture: Texture2D = PORTRAITS[portrait_id]
-	var dimensions := texture.get_size()
-	var desired_ratio := rect.size.x / rect.size.y
-	var source_size := dimensions
-	if dimensions.x / dimensions.y > desired_ratio:
-		source_size.x = dimensions.y * desired_ratio
-	else:
-		source_size.y = dimensions.x / desired_ratio
-	var source_pos := Vector2((dimensions.x - source_size.x) / 2.0, (dimensions.y - source_size.y) * 0.25)
-	draw_texture_rect_region(texture, rect, Rect2(source_pos, source_size))
+func _draw_portrait(_card: Dictionary, rect: Rect2) -> void:
+	# Character artwork is intentionally withheld until the user requests it.
+	draw_rect(rect, Color("17282d"))
+	draw_rect(rect.grow(-2), Color(GOLD, 0.22), false, 1)
+	draw_line(rect.position + Vector2(8, 8), rect.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
+	draw_line(Vector2(rect.end.x - 8, rect.position.y + 8), Vector2(rect.position.x + 8, rect.end.y - 8), Color(GOLD, 0.10), 1)
 
 func _draw_desktop_unavailable() -> void:
 	var copy: Array = DESCRIPTIONS.get(modal, ["This destination awaits.", "This feature is not implemented yet."])
@@ -483,7 +496,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				target_offset = 720
 		KEY_SPACE:
 			if modal == "battle":
-				_desktop_battle_click(Vector2(1047, 684))
+				_desktop_battle_click(Vector2(930, 684))
+		KEY_G:
+			if modal == "battle" and battle.result == "":
+				_desktop_battle_click(Vector2(1040, 684))
+		KEY_S:
+			if modal == "battle" and battle.result == "":
+				_desktop_battle_click(Vector2(1150, 684))
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -536,10 +555,13 @@ func _desktop_click(pos: Vector2) -> void:
 		game.save()
 		desktop_message = "Settings saved." if game.last_save_ok else "Could not save settings."
 		return
-	for i in range(RAIL_ITEMS.size()):
-		if Rect2(17, 180 + i * 95, 240, 76).has_point(pos):
-			_navigate(RAIL_ITEMS[i]["id"])
+	for i in range(NAV_ITEMS.size()):
+		if _nav_rect(i).has_point(pos):
+			_navigate(NAV_ITEMS[i]["id"])
 			return
+	# Page drawing is centered; convert input back into its original local coordinates.
+	if modal != "":
+		pos -= PAGE_CENTER_OFFSET
 	match modal:
 		"": _desktop_world_click(pos)
 		"campaign": _desktop_campaign_click(pos)
@@ -560,7 +582,7 @@ func _desktop_world_click(pos: Vector2) -> void:
 	if not WORLD_VIEW.has_point(pos):
 		return
 	for place in WORLD_PLACES:
-		var p: Vector2 = WORLD_VIEW.position + place["pos"] + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
+		var p: Vector2 = _world_marker_position(place)
 		if p.x < WORLD_VIEW.position.x + 110 or p.x > WORLD_VIEW.end.x - 110:
 			continue
 		if pos.distance_to(p) < 80 or Rect2(p.x - 114, p.y + 55, 228, 60).has_point(pos):
@@ -632,8 +654,22 @@ func _desktop_battle_click(pos: Vector2) -> void:
 	if not Rect2(882, 647, 330, 74).has_point(pos):
 		return
 	if battle.result == "":
-		battle.player_attack()
-		attack_flash = 0.0 if game.reduced_motion else 0.6
+		if Rect2(882, 647, 105, 74).has_point(pos):
+			battle.player_attack()
+			attack_flash = 0.0 if game.reduced_motion else 0.6
+			if native_impact != null:
+				native_impact.start(1047.0, 527.0, game.reduced_motion)
+		elif Rect2(994, 647, 105, 74).has_point(pos):
+			battle.player_guard()
+			attack_flash = 0.0
+		elif Rect2(1106, 647, 106, 74).has_point(pos):
+			if not battle.player_swap():
+				notice = "No reserve unit available."
+				return
+			attack_flash = 0.0
+		else:
+			return
+		notice = ""
 		if battle.result == "victory":
 			battle_reward = game.mark_stage_won(stage_index)
 	else:
@@ -649,7 +685,8 @@ func _hovered(rect: Rect2) -> bool:
 		return false
 	if confirm_retreat and rect != Rect2(655, 553, 285, 68) and rect != Rect2(980, 553, 285, 68):
 		return false
-	return rect.has_point(get_local_mouse_position())
+	var mouse := get_local_mouse_position()
+	return rect.has_point(mouse - PAGE_CENTER_OFFSET if page_draw_active else mouse)
 
 # A button remains legible without relying on motion or color alone.
 func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
@@ -669,15 +706,17 @@ func _is_interactive(pos: Vector2) -> bool:
 		return Rect2(655, 553, 285, 68).has_point(pos) or Rect2(980, 553, 285, 68).has_point(pos)
 	if MOTION_TOGGLE.has_point(pos):
 		return true
-	for i in range(RAIL_ITEMS.size()):
-		if Rect2(17, 180 + i * 95, 240, 76).has_point(pos):
+	for i in range(NAV_ITEMS.size()):
+		if _nav_rect(i).has_point(pos):
 			return true
+	if modal != "":
+		pos -= PAGE_CENTER_OFFSET
 	match modal:
 		"":
 			if Rect2(1505, 510, 347, 60).has_point(pos):
 				return true
 			for place in WORLD_PLACES:
-				var p: Vector2 = WORLD_VIEW.position + place["pos"] + Vector2(float(place["page"]) * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, 0)
+				var p: Vector2 = _world_marker_position(place)
 				if p.x >= WORLD_VIEW.position.x + 110 and p.x <= WORLD_VIEW.end.x - 110 and Rect2(p.x - 114, p.y - 72, 228, 186).has_point(pos):
 					return true
 		"campaign":

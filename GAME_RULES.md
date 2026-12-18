@@ -2,6 +2,18 @@
 
 This document records the gameplay design for Deck of Doom. The mechanics are a Black Deck-style reference; the game's artwork, interface, names and assets must remain original.
 
+**Status:** Sections 1–7 are the existing project design targets, not proof of exact Black Deck rules or of completed implementation. Their numbers and specifics (including deck size, retaliation, rarity, equipment slots, upgrade costs and stage counts) need independent verification or an explicit project design decision. Section 10 separates source-supported observations from unresolved rules. Code and asset research now continue in parallel at the user's request.
+
+## Detailed rules by system
+
+The companion documents expand this file; existing project targets remain provisional where source behavior is unverified. If a question remains open, do not treat a suggested policy or example as an approved final rule.
+
+- [Cards, rarity and progression](rules/CARDS_RARITY_AND_PROGRESSION.md) — identity, XP, rank, evolution, ascension, foil, stats and transaction tests.
+- [Card abilities and effects](rules/CARD_ABILITIES_AND_EFFECTS.md) — slots, triggers, targeting, duration, status and complex effect lifecycles.
+- [Equipment and sets](rules/EQUIPMENT_AND_SETS.md) — slots, accessories, item identity, stats, set thresholds, upgrades and tests.
+- [Card acquisition, collection and mastery](rules/CARD_ACQUISITION_COLLECTION_AND_MASTERY.md) — ten linked systems, design questions and acceptance tests.
+- [Research log](reference-research/RESEARCH_LOG.md) and [card/equipment source deep dive](reference-research/CARD_PROGRESSION_EQUIPMENT_DEEP_DIVE.md) — evidence, limitations and next steps.
+
 ## 1. Core combat
 
 - Fast, turn-based tactical card combat. Positioning and stat math matter more than mana curves.
@@ -95,3 +107,347 @@ Examples:
 - Use **GDScript** for gameplay and game logic.
 - Reserve **C/C++** for VFX, visual effects and performance-sensitive systems where it is useful.
 - Do not copy Black Deck artwork, logos or interface assets.
+
+## 9. Reference research and implementation decisions
+
+Ongoing source-analysis notes and an explicit review backlog are in `reference-research/RESEARCH_LOG.md`; the C# file inventory is `reference-research/first-party-csharp-index.tsv`. These observations are research, not automatically adopted game rules. Continue to follow the approved rules above and document new design decisions before implementation. Target Godot 4.7, with PC first and a separately designed phone interface later. Do not add hero or unit portraits until requested.
+
+
+## 10. Detailed mechanics and reference-evidence register
+
+This section preserves both our design direction and what the source exports actually demonstrate. **Project target** means an existing plan in this document, not verified reference behavior. **Source observation** means a declaration or data shape exists; decompiled default-return bodies are not reliable behavior. **Open** means no exact reference rule has been recovered and no additional implementation rule should be silently invented. The complete file-by-file evidence is in `reference-research/BATTLE_SOURCE_REVIEW.md`, `reference-research/CONFIG_SOURCE_REVIEW.md`, and `reference-research/PROGRESSION_EQUIPMENT_LOOT_REVIEW.md`.
+
+### 10.1 Battle participants, deck and positions
+
+- **Project target:** a deck with one Hero and eight units, automatic replacement, protection of the Hero while enemy units remain, and defeat when the Hero dies. Exhaustion is a PvE loss condition as described in section 1.
+- **Source observation:** battle declarations distinguish ally/enemy teams, field positions, decks, caches, killed cards and leader-related slots. `BattleCardArray2D` and battlefield targeting methods imply positional structures, but do not prove starting layouts or legal positions. `DataDeckDefault` declares starting card IDs and a leader ID; it does not declare a universal deck-size rule.
+- **Open:** number of simultaneously deployed cards, row/column geometry, whether Hero protection has exceptions, reserve order, duplicate-card restrictions, setup order and edge cases when a Hero and other cards die together. A `godDeckPosition` editor range in stage configuration is specific to that field, not evidence of a universal six-slot board.
+- **Implementation direction:** separate immutable card definitions from uniquely identified battle instances. Keep each team's board and reserve explicit, and validate placement before generating a legal move. A reference signature is not permission to hard-code an unverified board layout.
+
+### 10.2 Turn, attack and death resolution
+
+- **Project target:** turn-based combat with Strength serving as both current combat durability and attack power. A card at zero Strength dies. Melee and ranged behavior follow section 1 as a design target.
+- **Source observation:** the reference exposes initial, maximum, current and modified Strength; damage outcomes include named evasion, block, parry, critical and armor flags. It has attack, defend, death, spawn and other trigger interfaces, plus targeting and effect-delivery subsystems. It also declares attack categories Melee, Ranged, Flying and Magic, and patterns Default, Cross, LineVertical, LineHorizontal, Random and All.
+- **Open:** exact damage and critical formulas, which Strength value is snapshotted for retaliation, flying/magic rules, pattern geometry, who acts first, how cards are selected, legal target priorities, timing of counters and simultaneous deaths. The C# method bodies are stubs and sampled ISIL contains unsupported instructions. Therefore these names do not validate the current proposed retaliation formula.
+- **Implementation direction:** before implementing advanced combat, specify the action lifecycle, state snapshots, damage/mitigation, death processing, replacement, victory checks, trigger ordering and tie handling in executable tests. Keep resolution independent from animations and visual callbacks.
+
+### 10.3 Abilities, targeting and effects
+
+- **Project target:** passive skills, faction interactions, healing, buffs, debuffs and on-attack/on-kill effects, with the four elemental concepts in section 2. Same-element immunity is currently a project target, not independently established by the reviewed source.
+- **Source observation:** ability configuration includes trigger categories, target type/count/filter/priority/tags, probability-related settings, usage limits, turn limits, duration and duration category, value and value type, suppression and mirroring. Card configuration has attack, two passive and leader ability lists, organized in level/ascension bundles. This describes expressiveness, not an actual list of active abilities or their precise rules.
+- **Open:** whether effects stack, refresh or replace; when duration ticks; how accuracy, chance and resistance interact; whether target tags are AND/OR; how limits reset; how passive disabling interacts with already-applied effects; and what happens if the source dies.
+- **Implementation direction:** represent each effect with source, target, value, duration, tags and an explicit removal policy. Resolve triggers through a bounded deterministic event queue; document and test recursion limits and same-event ordering. Do not assume that zero limits mean unlimited or disabled without defining it.
+
+### 10.4 Summoning, control, transformation and resurrection
+
+- **Source observation:** separate config types expose a summoned card/source/count, an opposing-side option, deck permission and skill inheritance; transformation exposes a target form and skill/effect/damage inheritance options; change-control exposes exchange/deck fields; resurrection exposes a turn-related parameter. Their declarations alone do not prove how any of these work.
+- **Open:** when and where a card enters, ownership after control changes, temporary versus permanent transformation, duplicate IDs, what survives death or transformation, and how resurrected units interact with a full board. These are not yet adopted mechanics beyond any explicit project targets above.
+- **Implementation direction:** design these as independently testable state transitions after baseline combat is stable. Show ownership and temporary state clearly; prevent invalid references and infinite summon/revive cycles.
+
+### 10.5 Progression and card configuration
+
+- **Project target:** rarity, stars, level caps, evolution, ascension, skill upgrades and foil as described in sections 3 and 6. All numerical limits and costs remain design assumptions until validated or deliberately finalized for Deck of Doom.
+- **Source observation:** card configuration has rarity, rank-related progression references, attack/class types, base and modifier stats, ability bundles and ascension data. Upgrade configuration exposes level-XP and sacrifice-price lists, evolution/ability-upgrade prices, ascension and soul-craft prices, and level-cap query signatures. Ascension data declares a Strength multiplier and several combat-stat modifiers.
+- **Open:** actual XP curves, maximum levels, rarity/star mapping, required materials, duplicate handling, reset behavior, stat formulas and the meaning of individual ascension values. A list or field declaration does not supply the values or prove the formulas in sections 3 and 6.
+- **Implementation direction:** put progression tables in versioned project-owned data, validate costs and max levels, preview irreversible sacrifices, and save changes atomically. Do not consume materials or delete cards on a failed validation.
+
+### 10.6 Equipment and sets
+
+- **Project target:** artifacts and accessories with set bonuses and upgrades, as described in section 5. The proposed slot counts, rank locks, faction restrictions and Mithril thresholds are not confirmed by this source pass.
+- **Source observation:** equipment configuration references a configurable maximum slot count, locked-slot data, rarity, stat generation, weighted item generation and set definitions. A set can declare a count-to-bonus, equipment effects and abilities. Pricing tables reference rank/level prices and several multiplier categories.
+- **Open:** actual number and names of slots, unlock conditions, whether bonuses stack, stat generation weights, upgrade odds and price formula, as well as the relationship between set faction and eligibility. Stub getters returning zero do not answer any of these.
+- **Implementation direction:** use typed slots and explicit compatible-item checks, derive applied set bonuses from currently equipped pieces, and recalculate stats consistently when equipment changes. Confirm upgrades and warn before costly or irreversible actions.
+
+### 10.7 Campaign, rewards and modes
+
+- **Project target:** campaign, dungeons, arena, tower and guild activities in section 7. The chapter/stage totals and reward sources are planning targets, not established by this code pass.
+- **Source observation:** campaign configuration separates chapters, difficulty-associated stage collections, map positions and loot-stage data. A stage declares a card composition, a random-position option, an exponent and fields named for two- and three-star thresholds. Stage-card data includes level, count, rank, ascension, combat-stat modifiers and leader flag. Loot uses entries, groups, packages and generation weights; one package type has CSV annotations.
+- **Open:** unlock dependencies, actual enemy placements, the meaning of star thresholds, whether loot rolls are independent or exclusive, drop rates, pity systems, reward guarantees, and which operations are local or server-authoritative. Do not derive a star formula from a field name.
+- **Implementation direction:** use project-owned stage definitions and a single validated reward transaction per completed battle; make replay and first-clear conditions explicit. Player-facing reward previews must distinguish guaranteed and chance-based rewards.
+
+### 10.8 Technical and verification requirements
+
+- Gameplay and simulation remain **GDScript**, with C/C++ reserved for visual effects and performance-sensitive work where useful. Target **Godot 4.7**, PC first at 1920 × 1080, then a separately designed phone layout.
+- Do not use hero or unit portraits until requested. Use original art, identity and names; the reference informs the design but its artwork and branding are not to be copied.
+- Build state machines, seeded randomness and automated tests for placement, legal targeting, action resolution, deaths, progression, equipment and rewards. Tests should state whether they validate a Deck of Doom decision or an independently verified reference behavior.
+- The present game and its existing tests must not be assumed to implement every planned mechanic above. Earlier Godot 4.2 headless runs are not Godot 4.7 or graphical validation.
+- Code-source study is ongoing; image, audio and model review proceeds in parallel at the user's request. The research index tracks review scope, not full behavioral understanding.
+
+## 11. Expanded progression and mode notes from interface study
+
+These are **reference-interface observations**, not newly finalized Deck of Doom rules. Exact behavior requires further source, data and runtime verification. Detailed declarations and paths: `reference-research/BROAD_CONFIG_AND_FEATURE_MAP.md`.
+
+### 11.1 Preparing and confirming card upgrades
+
+- Reference interfaces separate level-up preview queries (eligible sacrifices, XP gained, price and resulting progress) from the asynchronous upgrade request. Evolution similarly exposes readiness, sacrifice count and price before the evolve action. Ascension exposes price checks and a soul-mixing operation; ability upgrades expose per-slot availability and a cost query.
+- **What remains unknown:** valid sacrifice classes, exact XP and rounding, level-cap overflow, resource sufficiency rules, whether favorite/equipped cards are protected, how a failed or interrupted request is reconciled, and the precise server/local authority boundary.
+- **Deck of Doom design direction:** show a reversible preview with selected materials, cost and projected result; require confirmation before destructive actions; revalidate all conditions at commit time and preserve state on failure. The UI should report a clear reason when a material or card is unavailable. These are our design requirements, not claims that the reference behaves this way.
+
+### 11.2 Collection, decks and equipment management
+
+- Reference collection interfaces distinguish unit and hero pool capacities, card identity, deck membership and favorite state. Deck interfaces expose mode-specific decks, a leader, capacity, deck copies and batched card changes. Equipment-related config exposes set/slot/price concepts. Their exact capacity values and restrictions are not established.
+- **Deck of Doom design direction:** prevent accidental use of the same item in incompatible slots; make deck membership visible before sacrificing a card; preview the results of equipment and deck edits; keep each saved deck's identity distinct from its displayed name. Define explicit protections and whether cross-mode reuse is allowed before implementing them.
+- **Open:** whether equipping a card in multiple decks is allowed, how locked/favorite cards interact with sacrifice, whether auto-equip can be undone and under what conditions, and how full collection capacity affects rewards. Additional interfaces exist, but their runtime implementations still need review.
+
+### 11.3 Campaign stars and possible rewards
+
+- The reference `IFeatureCampaign` declares `StarsByCards(aliveCards, stageData)` and a separate `CountAliveCards(cards)` query. Together with the two named stage threshold fields, this supports investigating a survivor-based campaign rating. It does **not** tell us which cards count, the actual comparison operators, thresholds, or the complete formula. Sampled lower-level output has unsupported instructions and does not settle these points.
+- `IFeaturePossibleLoot` exposes campaign and dungeon possible-loot queries, including distinctions named limited/unlimited. A possible-loot display is not a guaranteed reward, and the meaning of each limit remains open.
+- **Deck of Doom design direction:** define stage objectives and rating rules before a fight; distinguish possible rewards from guaranteed rewards; ensure completing or replaying a stage cannot claim the same one-time reward twice. Star thresholds and reward tables remain project decisions until verified.
+
+### 11.4 Dungeon, tower and arena boundaries
+
+- Dungeon interfaces expose chapters, faction-related content and deck selection; tower interfaces expose floors, checkpoints, enemy-kill progress and reward queries; arena interfaces expose opponents, ratings, defense logs and league reward claims. These are capabilities suggested by signatures, not verified mechanics.
+- Tower checkpoint configuration contains fields named for floor ranges, caged units, monolith effects and reward lists. Arena configuration includes matchmaking/rating settings and fake-deck parameters. Actual frequencies, scoring, rewards, matchmaking and whether an opponent is a live player remain unknown.
+- **Deck of Doom design direction:** treat each mode as a separate ruleset layered on shared combat; keep mode-specific progress, eligibility, costs and reward claims explicit. Online and social features require their own architecture and are not implied to exist in the current PC build.
+
+### 11.5 Configuration provenance and trust
+
+- Reference code declares local JSON parsing/reference replacement, a configuration aggregation module and an addressable-bundle loader/cache interface. This does not establish which values are local, remote, missing or authoritative.
+- **Deck of Doom design direction:** store original versioned configuration data separately from saved player state, validate it at load time, and record the version used by a save or battle. Never execute a downloaded script or treat an incomplete decompiler stub as an authoritative game rule.
+
+### 11.6 Card experience after battles
+
+- **Source observation:** `DataFeatureCardLevelUp` declares separate campaign, dungeon and general after-battle card-XP progress queries. Their parameters include battle outcome, card IDs and timing/configuration data. This is evidence that the code models such calculations; it does not show which cards earn XP, whether a loss grants XP, how boosts work, or any numerical formula.
+- **Project direction:** if Deck of Doom adopts battle-earned card XP, specify eligible participants, win/loss behavior, caps and the exact reward breakdown; show the resulting card progression before committing rewards. Do not silently treat the declaration as a completed or reference-verified rule.
+
+## 12. Battle results, saved state and transactions
+
+These additions separate source-visible data contracts from the design of our own game. They do not assert that the reference client performs equivalent validation or that the current Deck of Doom code already implements these requirements. Further evidence is in `reference-research/REQUESTS_AND_STATE_REVIEW.md`.
+
+### 12.1 Battle completion and reward application
+
+- **Source observation:** the campaign completion request declares chapter, level, difficulty, win status, stars, a dead-card flag, autoplay information, effect records and defeated-enemy records. Its result declares card-level progress and reward items. Dungeon and tower completion requests have related but mode-specific fields.
+- **Source observation:** the campaign completion handler declares named operations for a win, post-battle card XP and mission triggering, but its exported C# bodies are stubs. Lower-level output contains many unsupported instructions, so these names do not establish execution order or the actual reward calculation.
+- **Deck of Doom design requirement:** represent a battle outcome separately from the reward preview and committed account state. On a valid completion, apply stage progress, card progression and rewards as one recoverable operation. A repeated completion request must not accidentally duplicate one-time rewards. Define the behavior for a loss, a retry, an interrupted save and a replay before shipping.
+- **Open reference questions:** source of truth for stars, client/server validation, exact XP eligibility, the order of mission updates and reward rolls, and failure/retry behavior.
+
+### 12.2 Upgrades, sacrifice and equipment changes
+
+- **Source observation:** level and ability-upgrade requests contain a target card, sacrifice-card IDs and resource counts; an evolution request contains a target and resource/rarity/amount tuples; ascension identifies a target card. Equipment changes contain card and equipment IDs, equip/unequip lists and flags. This reveals input shapes, not legal materials, exact costs or processing order.
+- **Deck of Doom design requirement:** check ownership, current card/item state, eligibility, selected quantities and sufficient resources immediately before an upgrade or transfer. Apply each operation consistently and make failures leave the player's prior state intact. Distinguish item identity from its definition, and present an explicit confirmation for destructive sacrifices.
+- **Open reference questions:** whether equipped, locked or favorite cards can be consumed; resource substitution rules; maximum amounts; exact safety checks; and whether a batch operation is all-or-nothing.
+
+### 12.3 Player state and provenance
+
+- **Source observation:** a campaign progress model declares status, starts, wins and stars; an equipment model declares unique identity, set, slot, rarity, rank, level and attributes; a resource root model declares a resource-type dictionary. Serialization annotations describe the reference export and are not a design requirement for our save format.
+- **Deck of Doom design requirement:** persist a versioned, validated player save containing owned cards and equipment, assignments, resources, decks and mode progress. Save enough information to resume safely and migrate future schema changes. Keep code-owned configuration separate from mutable player state and define handling for invalid or missing data.
+- **Open reference questions:** exact persistence layout, autosave timing, conflict resolution, remote synchronization, offline guarantees, and the details of historical save migrations.
+
+## 13. Visual interface, motion, VFX and asset direction
+
+The latest user direction is to study the reference's UI, motion, visual assets and models **alongside** the ongoing code review. These notes combine our intended design with explicitly labeled evidence; they do not claim that the reference game has been run or fully reconstructed. Detailed evidence, asset metadata and GLB node paths: `reference-research/VISUAL_INTERFACE_AND_ASSET_REVIEW.md`, `reference-research/reference-asset-metadata.tsv`, and `reference-research/SELECTED_UI_GLB_HIERARCHIES.md`.
+
+### 13.1 Art direction and platform
+
+- **Deck of Doom requirement:** dark-fantasy atmosphere, readable layered UI, original artwork and identity. Build for 1920 × 1080 PC first, with a separately designed phone layout afterward. Retain the two existing 720 × 1280 environmental backgrounds as separate files, not a merged panorama.
+- **Deck of Doom requirement:** during the current improvement pass, do not display hero or unit portraits; use intentional empty portrait areas and original environment/UI elements. Individual interface components should remain reusable rather than baked into a single whole-screen image.
+- **Reference evidence:** the provided project images are generated visual concepts, not verified Black Deck screenshots. Their hierarchy, framing and visual density can guide our UI design, but their depicted numbers and gameplay should not be treated as evidence.
+- **Current implementation gap:** `scripts/desktop.gd` still declares and draws a left navigation rail and preloads portrait assets. The user's current direction is bottom navigation and no displayed unit/hero portraits. This pass documents the mismatch but does not claim it has been fixed.
+
+### 13.2 Hub layout and navigation
+
+- **Source observation:** the exported main-menu hierarchy has separate background layers and nodes named clouds, birds, smoke, fire, ship, water, vignette, light and snow, plus grouped world actions, top resource regions, bottom UI and safe-area nodes. Those names do not establish exact rendered positions or runtime motion.
+- **Our direction:** keep the living environment visible; group battle destinations and town services clearly; put Shop, Deck and other primary navigation on the **bottom**, never as the primary left rail. Keep frequently relevant resources visible at the top, with secondary resources shown contextually rather than crowding the bar.
+- Each control should have distinct normal, hover, keyboard focus, pressed, selected, disabled/locked and notification states where applicable. A lock must explain how to unlock the feature. Use text or shape cues as well as color.
+- Support mouse and keyboard on PC, then build adequate touch targets for phone. Respect safe margins, tooltips, modal focus and a clear back action. Do not claim the source node hierarchy proves exact PC or phone coordinates.
+
+### 13.3 Living environment and accessibility
+
+- **Source observation:** hub animation declarations reference bird objects, logo/load transitions, cloud speed/delay/scale ranges, tween lists and cleanup. Their exported method bodies do not establish timing, trajectories, opacity or actual runtime behavior.
+- **Our direction:** combine a stationary painted environment with independently controlled fog/cloud layers, occasional embers, soft localized light and selective environmental movement. Avoid a uniformly pulsing screen or perpetual high-frequency flashing. Ambient effects should not obstruct text or hit targets.
+- Provide reduced-motion and effects-volume controls. Reduced motion should stop decorative drifting, shaking and parallax, while preserving essential action feedback through text, color and/or immediate changes. Pause, transitions and leaving a scene must clean up active tweens and temporary effects.
+
+### 13.4 Battle screen presentation
+
+- **Source observation:** the normal battle GLB has named ally/enemy position groups, a leader-labelled slot in each group, deck counters, a text bar, leave/autoplay/speed controls, separate card/effect/projectile layers and damage-effect nodes. Its card GLB has Strength text, pattern/ability icons, shield/status elements, rarity groups and status labels. These are presentation placeholders, not verified board rules, positions or slot caps.
+- **Our direction:** use clear opposing regions, a prominent active-turn indicator, readable Strength and status markers, unambiguous selected/valid targets and a concise battle event log. Keep core interactions unobscured by decorative art, popups, projectiles or floating numbers.
+- Separate render layers for environment, target indicators, cards with intentional empty portrait placeholders, back/front combat effects, floating results, persistent controls and modal dialogs. A layer name from the export does not prove exact rendering order in the original game.
+- The current battle logic has **one active front unit per side**, which is not the same as a fully modeled multi-position battlefield. Determine rules and tests before treating reference position nodes as implemented gameplay.
+
+### 13.5 Action timing, VFX and feedback
+
+- **Source observation:** UI declarations expose movement, melee/ranged attacks, projectile arrows, hit/full callbacks, damage bubbles, shields, status effects, deflection, shakes and per-card visual order. The C# bodies are stubs; exact animation speed, ease, effects and choreography remain unknown.
+- **Our direction:** simulation emits a structured action/outcome; the presentation chooses a matching readable effect. Required families include melee impact, ranged projectile, damage/critical/block indicators, healing, shield changes and distinct application/removal cues for fire, frost, poison and lightning. Preserve text-based alternatives and avoid using color alone.
+- Establish budgets for simultaneous particles, screen-space clutter and transient numbers. Temporary objects must expire or be recycled; don't let animation cancellation lose a simulation event. Autoplay and speed modes must remain readable and reduce or skip decoration rather than changing combat results.
+- The resource inventory found 54 audio files by name and format, but none were auditioned in this pass. Original sound design should eventually cover navigation, card actions, hits, statuses, rewards and music; do not reuse reference audio without appropriate rights.
+
+### 13.6 Deck, map, equipment and result interfaces
+
+- **Source observation:** exported UI node hierarchies contain deck tabs and sorting/filtering, campaign/dungeon map groups, equipment slots and actions, and victory/defeat/reward groups. Node counts or names alone do not prove deck size, equipment unlock rules, map progression, reward conditions or visibility.
+- **Our direction:** in deck building, keep the active lineup, card collection, sorting/filtering and power summary legible without obscuring each other. In equipment, distinguish empty, equipped, selected, locked and incompatible slots; preview changes and costs. In campaign, show a comprehensible path, stage state, difficulty, objectives and possible versus guaranteed rewards.
+- The results screen should clearly communicate win/loss, progress, card XP where adopted, rewards, next action and a safe way back. Ensure reward display is derived from the actual committed transaction, not a separate guess.
+
+### 13.7 3D models and technical asset provenance
+
+- **Source observation:** the archive contains 659 GLBs; 41 contain at least one mesh and none has a GLB animation object in this particular export. Many other GLBs carry UI hierarchy nodes without embedded meshes. This does not mean that the original UI lacked sprites, particles, Unity animation controllers or runtime movement: those may be external or omitted by export.
+- The asset metadata index identifies 1,002 image entries, 659 model entries, 54 audio entries and 27 font entries. The index is a technical inventory, not proof that all assets were visually studied, licensed for reuse or present in the live game.
+- **Our direction:** create original assets and 3D props as needed; use mesh-based elements selectively where depth genuinely improves the presentation. Verify model scale, transparent sorting, materials, performance and accessibility in Godot 4.7 on the intended PC environment. Do not import reference character art, original UI assets or audio as our own.
+
+## 14. Deep battle-board and feedback investigation
+
+This section distinguishes **current Deck of Doom behavior**, **reference evidence**, and **open design choices**. It does not silently replace the planned mechanics in sections 1–7 or claim the reverse-engineered original is fully understood. Detailed sources, limitations and a proposed test matrix: `reference-research/BATTLE_BOARD_AND_FEEDBACK_DEEP_DIVE.md`.
+
+### 14.1 What the reference board evidence does and does not show
+
+- **Observed export:** the normal battle UI model has six named position children under each team's position group; one on each side is named `Pos_1_Leader`. The separate Gods UI model also has six named children per side but labels a different position `Pos_4_altar`. These are scene placeholders, not proof of active unit count, occupancy, formation, placement priority or leader-protection rules.
+- **Important export limitation:** those position nodes have no explicit transforms in the inspected GLB JSON. Their exported default transform does not reveal the Unity UI anchors or screen coordinates. We cannot conclude that the original cards were stacked, arranged in a 2×3 grid, or positioned at any particular coordinates.
+- **Cross-source observation:** battle UI fields contain arrays of `RectTransform` references; battle logic declares board-array containers and a `GenerateArray` method taking those UI position arrays. This supports a relationship between authored positions and battle placement, but the stubbed method and incomplete low-level output do not establish array dimensions or how indexes map to visual slots.
+- **Our design direction:** keep gameplay slot IDs and occupancy independent from screen coordinates so the same simulation can support separate desktop and phone layouts. Choose the initial layout and slot graph only after stronger evidence or an explicit Deck of Doom design decision.
+
+### 14.2 Zones and card identity
+
+- **Source observation:** reference declarations distinguish deck, on-desk, cache, defeated-card queries, leader placement, summoning, control changes and mode-specific positioning. Their names do not prove the exact lifecycle, ordering or whether every zone is mutually exclusive.
+- **Our design requirement:** assign each in-battle card a stable instance identity; define its owning team, current zone and optional slot explicitly. A card must not occupy two active slots or belong to two exclusive zones at once. Moving, dying, summoning, transforming and changing control must update state consistently.
+- **Open decisions:** reserve order, vacancy-filling priority, full-board summon behavior, temporary cache meaning, removal/exile rules, whether summoned cards may enter a reserve, and whether transformed or resurrected cards retain identity. Do not collapse these cases into one discard list without specifying their differences.
+
+### 14.3 Targeting and attack patterns
+
+- **Source observation:** attack-pattern names include Default, Cross, LineVertical, LineHorizontal, Random and All. Separate declarations accept an attacker/target or a pattern/target/count; ability targeting also exposes target type, filter, tags, priority and count. Low-level output supports delegation from the explicit-pattern overload to a pattern-finding method, but that method contains many unsupported instructions.
+- **Unknown:** exact pattern geometry, whether Cross includes its center, orientation, edge clipping, target caps, random distribution, duplicate hits, neighbor/mirror rules, priority tie-breaking and the order in which filters are applied. A visual name is not enough to decide any of these.
+- **Our implementation requirement:** before adding true positional combat, define a documented board topology and a legal-action query. Use the same legality result for mouse, keyboard, AI and eventual touch input. Invalid actions must give feedback and must not silently consume a turn or random state unless that is an explicit rule.
+- **Preview requirement:** show the selected actor, chosen target and potentially affected positions without rolling random outcomes during hover. Revalidate at commitment if the state has changed; never display a guaranteed hit when the rules only support a possible target.
+
+### 14.4 Battle results versus visual playback
+
+- **Source observation:** reference interfaces separately name logical move/effect delivery and visual melee/ranged animations, with callbacks named for hit and full completion. They do not establish the real order of damage, visuals, callbacks, pauses or cancellation.
+- **Our design requirement:** compute and commit combat state through the rules system, then present the result as a sequence of identifiable events. Playing, skipping, canceling or accelerating visuals must not apply an action or reward twice. The view must reconcile with committed state if the player changes screens or uses reduced motion.
+- **Required tests:** the same valid action and random seed must produce the same battle result with normal, fast and reduced-motion presentation. Test simultaneous deaths, interrupted VFX, repeated callbacks, stale targets, full boards, empty reserves and terminal-state ties under an explicitly written policy.
+
+### 14.5 Current implementation and migration boundary
+
+- **Current code:** `scripts/battle.gd` has one active front unit per side, followed by the hero. A player attack automatically performs the next enemy action if the battle is not over. Melee retaliation uses the defender's Strength captured before damage; both heroes dying together currently results in player defeat. These are existing project behaviors, not verified reference facts.
+- **Current UI:** `scripts/desktop.gd` draws the two front cards and a central Attack button; its attack flash is centered rather than a traced source-to-target effect. It still draws portraits and left-side primary navigation. These are known gaps against the user's current presentation direction.
+- **Migration requirement:** do not present a multi-slot mockup as functional positional combat until formation, legal targeting, resolution, death/replacement and mode-specific rules exist in the model and are tested. Retain or deliberately revise existing behavior with regression tests; do not quietly treat old smoke tests as reference conformance.
+- **Validation limitation:** the project currently declares a Godot 4.2 feature string and prior smoke testing used a headless 4.2 build. Godot 4.7 remains the target; no current 4.7 graphical verification has been performed in this study pass.
+
+### 14.6 What card tap/press evidence adds
+
+- **Reference evidence:** `BattleCardUI` declares `OnTap` and `OnPress`; the battle-card feature declares corresponding interaction methods, card/UI lookups, a last-tapped-card field, card information, move-check and team-active helpers. Selected lower-level blocks contain named card lookup calls, but also many unsupported instructions.
+- **Still unknown:** whether tap attacks, selects, opens information or behaves differently by state/mode; whether press has a distinct gesture; and exactly when cards are highlighted. Do not imitate an inferred interaction as if it were verified.
+- **Deck of Doom requirement:** whichever interaction is chosen, separate inspection from destructive action, show valid targets and provide equivalent keyboard operation. Validate the selected action through the battle model, not just a glowing UI element.
+
+## 15. Detailed card progression, abilities and equipment
+
+The independent, expanded rules for these systems are linked at the top of this document. This section summarizes the latest cross-source findings and preserves the distinction between **reference evidence**, **project targets** and **open decisions**. None of the unverified numerical rules below should be silently treated as a fact about Black Deck.
+
+### 15.1 Card identity and progression axes
+
+- **Source observation:** card definitions, saved card instances and battle-facing card interfaces are distinct. The saved card interface exposes separate instance ID, config ID, rank, level, XP, ascension, ability levels, equipped items and foil level.
+- **Our design requirement:** represent a card's immutable definition separately from each owned copy and each temporary battle instance. Two copies of the same definition need independent IDs, levels, equipment and upgrade history. A battle outcome must not erase the persistent card unless an explicit game rule requests it.
+- **Source observation:** this snapshot defines separate rarity and rank enums. The max-level query accepts rank, rarity and a cap configuration; it does not prove the existing project proposal of `10 × stars`, starting-star values or the exact maximum level. Keep those as project targets pending evidence or a final balance decision.
+- **Open:** whether rarity can change, exact rank/star mapping, cap modifiers, overflow XP and whether equipped/favorite/deck-assigned copies can be sacrificed.
+
+### 15.2 Leveling, evolution, ascension and foil
+
+- **Leveling:** interfaces separate sacrifice/XP/price/progress queries from a level-up action; the request contains target, selected card IDs and resource counts. The data layer also declares battle-XP calculations. Exact XP curves, eligibility, battle recipients and costs are unknown.
+- **Evolution:** interfaces expose readiness, sacrifice count, eligible materials and prices, but the sampled handler and data-layer exports are incomplete. The proposed same-rank materials and level reset remain project rules to validate or finalize, not recovered behavior.
+- **Ascension:** data declares a Strength multiplier and several other stat modifiers, plus resource-price/mixing interfaces. Frequency, rarity eligibility, cost and exact formula remain unknown.
+- **Foil:** configuration exposes foil level, `Power`, critical-chance/damage fields and rarity-dependent price queries. It does not prove a particular Strength boost, eligibility or glow effect. Decide separately what is cosmetic and what changes gameplay.
+- **Transaction requirement for our game:** preview the exact result and cost; confirm destructive actions; revalidate ownership/materials/currency; apply a single recoverable change; prevent duplicate spending on repeated input. Define the result of overflow XP, save failure and interruption. These are requirements, not claims that the current implementation already meets them.
+
+### 15.3 Ability slots and effect lifecycle
+
+- **Source observation:** definitions expose attack, two passive and leader ability lists; the ability-slot enum also names Hero, Foil and Trait. Level/ascension bundles and per-slot ability-level queries exist. They do not prove that all slots are active on every card or specify unlock rules.
+- **Our design requirement:** separate ability definition, owned slot/level, per-battle trigger counters and individual effect instances. Specify target rules, trigger conditions, chance, duration, stacking, expiration, source/target ownership and suppression for each ability. Protect deterministic resolution from runaway trigger chains.
+- **Open:** exact filter order, chance/accuracy interaction, value snapshots and how status effects persist through death, transformation or control changes. Existing fire/frost/poison/lightning descriptions remain our planned rules, not confirmed source behavior.
+
+### 15.4 Equipment, accessories and set bonuses
+
+- **Source observation:** the current snapshot's equipment-slot enum names Sword, Helmet, Shield, Gloves, Chest, Foot, Ring, Necklace, Banner and Foil, in addition to sentinel values. This proves enum names only—not which are equippable, current slot counts or unlock thresholds.
+- **Source observation:** the pinned equipment-rarity enum ends at Legendary and does not contain Mythical. The earlier note about Mythical in recent updates is unverified for this snapshot; do not build it as a confirmed reference rarity.
+- Equipment data declares unique item IDs, slots, rarity/rank/level, set IDs and attributes; configuration includes slot locks, set counts/effects, stat generation and upgrade queries. Actual values, percentage formulas, set stacking, accessory unlocks, upgrade caps, prices and probabilities are unresolved. A method named `GetChanceKey` alone does not prove that upgrades can fail.
+- **Our requirements:** typed compatible slots; independently identified owned items; no duplication/loss on swap, unequip or card sacrifice; a shared stat calculator for preview and combat; clear set progress and upgrade/cost confirmation. Do not copy names or visual assets from the reference as our game's identity.
+
+### 15.5 Current implementation boundary and verification
+
+- `scripts/game_state.gd` currently has fixed card-definition dictionaries, three fixed artifacts, a six-item count cap, simplified +0–+3 artifact upgrades and a project-specific Strength calculation. It does **not** yet provide the complete owned-card, card-level, evolution, ascension, skill, accessory, typed-slot or set systems described above.
+- Its current direct JSON save reports failure but this source inspection does not establish atomic replacement or rollback of already-mutated state. Robust progression transaction behavior must be implemented and tested before being claimed.
+- Required coverage includes duplicate card/item instances; level-cap/XP boundaries; invalid or protected sacrifices; locked and incompatible slots; set thresholds; stat rounding; repeated clicks; save/load and failed writes; and consistent preview versus actual battle stats. Godot 4.7 graphical verification is still outstanding.
+
+## 16. Ten connected card systems: deeper planning pass
+
+Detailed observations, open choices and acceptance tests are in [Card acquisition, collection and mastery](rules/CARD_ACQUISITION_COLLECTION_AND_MASTERY.md); reference paths and limitations are in `reference-research/TEN_CARD_SYSTEMS_DEEP_DIVE.md`. These are design/research notes, not a claim that any of the ten systems is implemented or that its details match the original game.
+
+1. **Summoning:** the reference interface declares possible-card pools, rarity-rate queries, prices and a guarantee-related query. No actual percentages, guarantee cycle, purchase rules or monetization requirements are recovered. If Deck of Doom uses random draws, disclose the actual configured pool and probabilities, preserve deterministic transaction results and never award twice on replay.
+2. **Fragments:** reference declarations connect a card ID with shard counts, prices and limits. Exact costs and substitution rules are unknown. Our proposed deterministic redemption must identify the target, validate capacity and resources, and consume once only after confirmation.
+3. **Collection capacity:** reference interfaces distinguish unit and hero counts/maxima. Actual capacities and full-inventory behavior are unknown. Our collection must preserve independent card-instance identity and define overflow rather than silently losing rewards.
+4. **Decks and membership:** mode-specific deck, leader, membership and copy interfaces exist, but the exact reference composition and card-reuse restrictions are not established. Our deck-copy operation should copy assignments rather than duplicate owned cards, and stale or invalid assignments need clear feedback.
+5. **Account-level cap:** the source declares current/next card cap and rarity-named cap-bonus fields. Their values and interaction with rank/rarity are unknown; do not treat the `10 × stars` project target as a verified complete reference formula.
+6. **Traits:** support, sacrifices, resource prices and trait bonuses are modeled. Do not infer universal access or exact rarity eligibility from epic/legendary-named config lists. If adopted, trait changes require explicit costs, preview, protected-card policy and stat tests.
+7. **Foil:** upgrade/reset/possible-upgrade and essence-return queries exist, but reset amounts and stat formulas are unknown. Separate cosmetic treatment from any gameplay bonus and respect reduced-motion settings.
+8. **Fusion:** selected recipe slots can declare card ID, level, rank and ascension; timing and limit fields also exist. Those declarations do not establish actual recipes, consumption, schedules or refund behavior. If adopted, validate all ingredients together and do not consume the same card twice.
+9. **Auto-equip:** execute and undo interfaces exist; the scoring objective and undo guarantees are unverified. Our design should preview item moves and set/stat changes and avoid claiming a heuristic is objectively optimal.
+10. **Conversion and resources:** interfaces expose conversion amounts/prices and resource counts/caps. Exact rates, timers and authority remain unknown. Any project transaction must define stale previews, repeated input, failure and recovery before it is described as reliable.
+
+**Priority:** first establish unique owned-card/item IDs, versioned saves, a single stat calculator and a recoverable transaction layer. Then add card and equipment progression using explicit data and tests. Summoning, fragments, traits, foil, fusion, auto-equip and conversion are subsequent design/implementation decisions—not features already guaranteed by this research.
+
+## 17. Twenty critical research questions
+
+The evidence-backed [twenty-question research report](reference-research/TWENTY_RESEARCH_QUESTIONS.md) covers board layout, input, turn order, damage, effects, progression, equipment, summons, campaign, dungeons, tower, arena, guild boss, rewards and battle presentation. It distinguishes reference declarations from observed mechanics and records what remains unknown. In particular, formation, target selection, combat formulas, mode schedules and actual reward probabilities remain unresolved; earlier project ideas must not be presented as verified reference rules.
+
+## 18. Battle-flow translation research
+
+The [C# battle-flow to GDScript report](reference-research/CSHARP_BATTLE_FLOW_TO_GDSCRIPT.md) separates observed C# interfaces, sampled decompiler stubs and original project design. It maps field/position structures, card identity, AI move candidates, effect delivery and animation callbacks; none establishes a complete execution order. Our proposed GDScript simulation uses validated commands, explicit battle state, mode-specific rules and ordered presentation events, but remains a design to implement and test—not a verified copy of the reference. Current single-front-card behavior and hard-coded elemental rules are project choices, not established reference mechanics.
+
+## 19. Summoning and original characters
+
+The [summoning and character research](reference-research/SUMMONING_AND_CHARACTER_RESEARCH.md) maps reference C# character definitions, owned instances, battle representations, faction/class/attack enums, normal and fragment summon interfaces, requests, result views and summon-related assets. Single/ten summon UI and weighted-pool fields exist, but actual character rosters, rates, prices, guarantees and complete transaction behavior were not recovered. Do not represent guessed values as reference facts.
+
+For Deck of Doom, design original characters and factions as data, preserve distinct owned-card instance IDs, and plan configurable, transparent summon pools and a recoverable grant transaction. These are implementation goals, not existing features. Continue using empty frames and no hero/unit portraits during the current pass, as requested.
+
+## 20. Character variety, stats and equipment evidence
+
+The [portrait and combat-stat study](reference-research/CHARACTER_PORTRAITS_AND_COMBAT_STATS.md) visually reviews individual reference portraits and establishes a broad mix of humans, nonhuman humanoids, creatures, constructs and objects. Our roster must not be all-human; create original varied characters, while keeping hero/unit portraits out of the game during the current pass. Visual weapons and armor do not prove actual equipped inventory or abilities.
+
+The C# model exposes current/max Strength, HP-related UI, attack types/patterns, damage flags, equipment attributes and set configuration. It does not yet establish exact per-character HP/attack values, the relationship between Strength and attack, equipment restrictions or numerical formulas. Keep such specifics explicitly provisional until supported by reliable code or data.
+
+## 21. Ability, equipment and effects deep pass
+
+The [abilities, equipment and VFX research](reference-research/ABILITIES_EQUIPMENT_AND_VFX_DEEP_DIVE.md) inventories the reference ability-type enum, common trigger/target/value schema, selected specialized configs, equipment generation and upgrade interfaces, battle FX architecture, and eight visually inspected effect textures. These are evidence of supported data shapes and visual resources, not verified individual character kits, exact formulas or observed animation. For Deck of Doom, use original event-driven GDScript rules and original layered effects with explicit ordering, accessibility and tests; keep character portraits as placeholders during this pass.
+
+## 22. Character configuration and Deck of Doom application
+
+[Part 1: character configuration and project plan](reference-research/CHARACTER_CONFIGURATION_AND_DECK_OF_DOOM_PLAN.md) traces the C# definition schema, config collections, ID lookup declarations, entity serializer leads and owned/deck/battle representations. A recursive search of 2,758 extracted JSON files found none of seven specific configuration keys; this is not proof the underlying data is unavailable. Real per-character stats and ability mappings remain unknown.
+
+For our original GDScript game, the proposed architecture separates validated immutable definitions, unique owned instances, derived deck stats and transient battle state. A staged migration must preserve the existing version-3 save, selected cards, gear, coins, progress and settings, and must test failure/recovery before claiming safe transactions. Diverse original character concepts are planned, but no unit/hero portraits should appear during the current pass.
+
+## 23. Ability execution and GDScript application
+
+[Part 2: ability execution](reference-research/ABILITY_EXECUTION_AND_DECK_OF_DOOM_PLAN.md) separates ability configuration, per-card ability state, effect context, trigger/delivery APIs and presentation. Selected ISIL supports a narrow observation that `BattleCardEffect.TurnCompleted` advances its tracked turn only when the pause flag is clear; it does not establish when that method is called or when effects expire. Actual damage, targeting, trigger order and character ability assignments remain unresolved.
+
+For Deck of Doom, plan explicit ability/effect instances, event contexts, validated actions, bounded deterministic trigger queues, defined duration/stacking rules and independently skippable visual playback. These are project design proposals; preserve and test the existing rules until a replacement is ready.
+
+## 24. Equipment execution and Deck of Doom application
+
+[Part 3: equipment execution](reference-research/EQUIPMENT_EXECUTION_AND_DECK_OF_DOOM_PLAN.md) maps equipment instances, slots, stat generation, sets, upgrades, request schemas and upgrade presentation. Selected ISIL supports narrow lookup observations, but incomplete handler instructions do not establish full formulas, chances or transaction semantics. A targeted search of extracted JSON did not locate the eight checked equipment-table keys; this does not rule out other representations.
+
+Our proposed GDScript architecture separates item definitions and owned instances, uses one validated stat calculator and treats equip/upgrade/sell as recoverable operations. A future v3 save migration must preserve all three existing artifacts and assignments, including multiple legacy items per card; no item may be silently dropped when slot rules are introduced. This remains a design and test plan, not implemented functionality.
+
+## 25. Summoning execution and Deck of Doom application
+
+[Part 4: summoning execution](reference-research/SUMMON_EXECUTION_AND_DECK_OF_DOOM_PLAN.md) traces normal banner, fragment, gods-related and combat-summon declarations separately, including prices, index/weight, request/result, event and reveal structures. Selected ISIL contains unsupported operations and does not establish actual odds, guarantee thresholds or transaction order. Hypothetical numerical examples in the report are original illustrations, **not Black Deck or final project values**.
+
+The proposed original GDScript system requires validated versioned pools, unique owned-card instances, transparent effective rates, explicit optional guarantees, and a tested recoverable debit/grant/receipt transaction before connecting one/ten reveal UI. Combat summons remain transient; hero/unit portraits remain placeholders during the current pass. None of this is claimed as already implemented.
+
+## 26. Battle behavior and Deck of Doom application
+
+[Part 5: battle mechanics](reference-research/BATTLE_MECHANICS_AND_DECK_OF_DOOM_PLAN.md) examines position arrays and exported model nodes, deck/field queries, turns, targeting, AI, death/results and animation evidence. The normal exported model has six named nodes per side, but it does not establish a 2×3 formation or active capacity. Selected ISIL reveals a narrow attack-pattern delegation; incomplete conditions prevent reconstructing targeting, turn or victory rules.
+
+Our proposed GDScript battle separates stable identities, data-driven topology, legal actions, deterministic resolution and presentation. Turn order, formation, damage and mode endings remain project design choices until verified or explicitly adopted. Preserve current behavior behind tests while changing the engine; use empty character frames, original effects and the requested bottom navigation rather than the current portrait/left-rail mismatch.
+
+## 27. Presentation, motion, VFX and sound
+
+[Part 6: battle presentation](reference-research/BATTLE_PRESENTATION_VFX_MOTION_AUDIO_PLAN.md) records C# effect/animation hooks, six exported GLB hierarchies, static visual observations and limited audio-header inspection. The GLBs have no exported animation tracks/meshes/materials in this sample; this does not imply the original Unity game lacked them. Eleven inspected RIFF files have zero length fields; estimates made from patched in-memory headers are conditional and are not observed playback.
+
+Our proposed GDScript presentation consumes committed combat events without changing gameplay, supports original layered FX/audio and accessible reduced-motion/flash options, and must be graphically tested on Godot 4.7. The current desktop still displays portraits and left-rail navigation contrary to the current direction; fix these in the coordinated interface pass. Next: map screen arrangements, transitions, route links, back behavior and state flow using evidence, then apply an original PC-first bottom-navigation design.
+
+## 28. Project battle action: guard (first implementation)
+
+This is an **original, provisional Deck of Doom rule**, not a recovered Black Deck mechanic. During the current one-front-card battle, the player may choose **Attack** or **Guard**. Guard spends the player's action: status damage and passive processing happen normally, then—if that card survives and is not frozen—it guards for the immediately following enemy turn. The enemy's direct strike damage against that front card is halved, rounding up. Guard does not reduce damage-over-time ticks, cancel applied elemental effects, or reduce the defending card's melee retaliation. If the enemy cannot attack, the guard still expires at the end of that enemy turn. A frozen or defeated player card cannot establish guard. No action is accepted after the battle result.
+
+The desktop exposes Attack (Space) and Guard (G); existing one-active-card battle, automatic enemy turn and data model remain in place. This adds one meaningful choice but **does not complete** the planned positional, targeted multi-card battle system. Balance, descriptions and visual/audio feedback require real playtesting; no saved-game schema changed.
+
+## 29. Project battle action: swap (first implementation)
+
+This is an **original, provisional Deck of Doom choice**, not a verified Black Deck rule. The player may spend an action to exchange the current front unit with the next reserve. The withdrawing unit retains its current Strength and unexpired effects and becomes the next reserve; the newly deployed unit faces the enemy turn immediately. Before a swap, the active card processes its normal status ticks and passive; frost prevents the swap and consumes the turn, and a card defeated by its status is replaced instead. If there is no next reserve, a swap is rejected without advancing the turn. The hero cannot swap when no reserve remains. The desktop exposes Swap (S); this does not yet implement a multi-position battlefield or free target selection.
