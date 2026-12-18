@@ -1,5 +1,7 @@
 extends SceneTree
 
+var failures := 0
+
 const GAME = preload("res://scripts/game_state.gd")
 const BATTLE = preload("res://scripts/battle.gd")
 
@@ -10,6 +12,13 @@ func _initialize() -> void:
 	_check(game.deck_ready(), "starter deck has eight units")
 	_check(battle.start(game, 0), "valid battle starts")
 	_check(battle.player_units.size() == 8 and battle.enemy_units.size() == 8, "both sides have eight units")
+	_check(battle.start(game, 3), "fourth stage starts")
+	_check(battle.enemy_units[2].get("element") == "frost" and battle.enemy_units[3].get("element") == "poison", "drowned ford has its own elemental lineup")
+	_check(battle.start(game, 4), "fifth stage starts")
+	_check(battle.enemy_units[3].get("element") == "fire" and not battle.enemy_units[6].get("element", "") == "lightning", "ember vault has its own elemental lineup")
+	_check(battle.start(game, 5), "final stage starts without rarity overflow")
+	_check(battle.enemy_units[6].get("element") == "lightning", "final stage includes lightning")
+	_check(battle.start(game, 0), "reset to opening stage")
 	var melee = {"name": "Melee", "type": "melee", "strength": 8}
 	var target = {"name": "Target", "type": "melee", "strength": 5}
 	battle._strike(melee, target, true)
@@ -19,18 +28,18 @@ func _initialize() -> void:
 	battle._strike(ranged, target, true)
 	_check(ranged["strength"] == 8 and target["strength"] == 0, "ranged does not receive retaliation")
 	var elemental = battle._make_card({"name": "Frost card", "type": "ranged", "strength": 12, "element": "frost"})
-	battle._apply_element(elemental, "frost")
+	battle._apply_element(elemental, "frost", "player")
 	_check(elemental["effects"].is_empty(), "matching element grants immunity")
-	battle._apply_element(elemental, "fire")
+	battle._apply_element(elemental, "fire", "player")
 	_check(elemental["effects"]["fire"] == 2, "fire applies for two turns")
-	battle._tick_effects(elemental)
+	battle._tick_effects(elemental, "player")
 	_check(elemental["strength"] == 10 and elemental["effects"]["fire"] == 1, "fire deals strength damage")
-	battle._tick_effects(elemental)
+	battle._tick_effects(elemental, "player")
 	_check(elemental["strength"] == 8 and not elemental["effects"].has("fire"), "fire expires")
-	battle._apply_element(elemental, "poison")
-	battle._apply_element(elemental, "poison")
+	battle._apply_element(elemental, "poison", "player")
+	battle._apply_element(elemental, "poison", "player")
 	_check(elemental["effects"]["poison"] == 2, "reapplication refreshes without stacking")
-	battle._apply_element(elemental, "lightning")
+	battle._apply_element(elemental, "lightning", "player")
 	_check(elemental["effects"]["lightning"] == 2, "lightning silence is tracked")
 	var healer = battle._make_card({"name": "Healer", "type": "melee", "strength": 10, "passive": "regenerate"})
 	healer["strength"] = 5
@@ -42,9 +51,9 @@ func _initialize() -> void:
 	battle._apply_passive(healer, false)
 	_check(healer["strength"] == 10, "regeneration cannot exceed maximum")
 	var frozen_card = battle._make_card({"name": "Frozen", "type": "melee", "strength": 9})
-	battle._apply_element(frozen_card, "frost")
-	_check(battle._tick_effects(frozen_card), "frost skips the next action")
-	_check(not battle._tick_effects(frozen_card), "frost expires after one action")
+	battle._apply_element(frozen_card, "frost", "player")
+	_check(battle._tick_effects(frozen_card, "player"), "frost skips the next action")
+	_check(not battle._tick_effects(frozen_card, "player"), "frost expires after one action")
 	# Guard is an original tactical choice: one action for one reduced enemy strike.
 	_check(battle.start(game, 0), "fresh battle for guard")
 	battle.enemy_units[0]["type"] = "ranged"
@@ -75,6 +84,10 @@ func _initialize() -> void:
 	_check(not battle.guarding, "guard does not carry into a later enemy turn")
 	# Swap spends the player's action and exchanges the front with the next reserve.
 	_check(battle.start(game, 0), "fresh battle for swap")
+	var preview: Dictionary = battle.next_player_reserve()
+	_check(preview["id"] == "scout", "reserve preview identifies next unit")
+	preview["strength"] = 999
+	_check(battle.player_units[1]["strength"] == 8, "reserve preview cannot mutate battle state")
 	battle.enemy_front()["type"] = "ranged"
 	battle.player_front()["effects"]["lightning"] = 2
 	_check(battle.player_swap(), "swap with reserve succeeds")
@@ -114,13 +127,42 @@ func _initialize() -> void:
 	var history_size: int = battle.history.size()
 	battle.player_guard()
 	_check(battle.result == "defeat" and battle.history.size() == history_size, "guard cannot act after battle ends")
+	_check(battle.start(game, 0), "fresh battle for hero art")
+	_check(battle.hero_art_ready(), "rally is ready at battle start")
+	# Freeze the enemy so the counterattack cannot obscure the +3 measurement.
+	battle.enemy_front()["effects"]["frost"] = 1
+	var rally_front: int = int(battle.player_front()["strength"])
+	_check(battle.player_art(), "rally activates")
+	_check(int(battle.player_front()["strength"]) == rally_front + 3, "rally grants +3 strength to the front")
+	_check(str(battle.log_lines[0]).find("rally banner") >= 0, "rally reports the banner in the log")
+	var saw_buff := false
+	for event in battle.fx_events:
+		if str(event["kind"]) == "buff" and int(event["amount"]) == 3:
+			saw_buff = true
+	_check(saw_buff, "rally emits a +3 buff event")
+	_check(not battle.hero_art_ready() and battle.hero_art_cd == 4, "rally starts its cooldown")
+	battle.player_attack()
+	_check(battle.hero_art_cd == 3, "cooldown ticks after each player turn")
+	_check(not battle.player_art(), "rally is blocked during cooldown")
+	_check(battle.start(game, 0), "fresh battle for chosen-reserve swap")
+	var chosen: String = battle.player_units[2]["name"]
+	var old_front: String = battle.player_front()["id"]
+	_check(battle.player_swap_with(2), "swap with a chosen reserve succeeds")
+	_check(battle.player_front()["name"] == chosen, "chosen reserve takes the front")
+	_check(battle.player_units[2]["id"] == old_front, "withdrawn front returns to the chosen slot")
+	_check(not battle.player_swap_with(9), "out-of-range swap is rejected")
+	_check(not battle.player_swap_with(0), "zero-offset swap is rejected")
+	battle.player_attack()
+	_check(battle.fx_events.size() > 0, "combat emits presentation events")
+	_check(int(battle.fx_events[-1]["seq"]) >= 1, "fx events carry sequence stamps")
+	_check(str(battle.fx_events[-1]["side"]) in ["player", "enemy"], "fx events name the struck side")
 	game.selected.resize(7)
 	_check(not battle.start(game, 0), "incomplete deck cannot start battle")
-	print("Battle smoke tests passed")
-	quit(0)
+	if failures == 0:
+		print("Battle smoke tests passed")
+	quit(1 if failures > 0 else 0)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("Battle smoke test failed: " + message)
-		quit(1)
-		assert(condition, message)
+		failures += 1

@@ -21,6 +21,13 @@ var guarding := false
 var log_lines: Array = []
 var history: Array = []
 const MAX_HISTORY = 100
+# Hero art: original player-side ability with an explicit cooldown.
+const HERO_ART_CD := 4
+const HERO_ART_STRENGTH := 3
+var hero_art_cd := 0
+# Presentation-only events (seq-stamped by the UI); never affect rules.
+var fx_events: Array = []
+var fx_seq := 0
 
 func start(state, stage_index: int) -> bool:
 	if not state.deck_ready() or stage_index < 0 or stage_index >= DATA.STAGES.size():
@@ -31,23 +38,31 @@ func start(state, stage_index: int) -> bool:
 	enemy_index = 0
 	result = ""
 	guarding = false
+	hero_art_cd = 0
+	fx_events.clear()
+	fx_seq = 0
 	log_lines.clear()
 	history.clear()
 	for id in state.selected:
 		player_units.append(_make_card(state.modified_card(state.unit_by_id(id))))
 	var stage: Dictionary = DATA.STAGES[stage_index]
 	for i in range(stage["units"].size()):
-		var enemy := {"portrait": "hollow", "name": "Hollow " + str(i + 1), "strength": stage["units"][i], "type": "ranged" if i % 3 == 1 else "melee"}
-		enemy["rarity"] = ["common", "uncommon", "rare"][stage_index]
+		var enemy_names := ["Road Hollow", "Keep Watcher", "Court Revenant", "Drowned Shade", "Vault Ashling", "Cinder Sentinel"]
+		var enemy := {"portrait": "hollow", "name": enemy_names[stage_index] + " " + str(i + 1), "strength": stage["units"][i], "type": "ranged" if i % 3 == 1 else "melee"}
+		enemy["rarity"] = ["common", "uncommon", "rare"][mini(stage_index, 2)]
 		# Early opponents introduce elements gradually, with clear icons in battle.
 		if stage_index >= 1 and i in [2, 5]:
 			enemy["element"] = "fire" if i == 2 else "frost"
 		if stage_index >= 2 and i in [3, 6]:
 			enemy["element"] = "poison" if i == 3 else "lightning"
+		if stage.has("enemy_elements"):
+			enemy.erase("element")
+			if stage["enemy_elements"].has(i):
+				enemy["element"] = stage["enemy_elements"][i]
 		enemy_units.append(_make_card(enemy))
 	player_hero = _make_card(state.modified_card(DATA.HERO))
 	enemy_hero = _make_card({"portrait": "hollow", "name": "Hollow Lord", "strength": stage["hero"], "type": "melee", "rarity": "rare"})
-	log_lines = ["Your turn. Attack or guard against the enemy front card."]
+	log_lines = ["Your turn. Attack, guard, swap, or rally your front card."]
 	history.append_array(log_lines)
 	return true
 
@@ -69,22 +84,54 @@ func player_attack() -> void:
 func player_guard() -> void:
 	_player_action("guard")
 
+func hero_art_ready() -> bool:
+	return result == "" and hero_art_cd == 0
+
+func player_art() -> bool:
+	# Invalid requests do not consume a turn or change state.
+	if not hero_art_ready():
+		return false
+	_player_action("art")
+	return true
+
+func player_swap_offsets() -> Array:
+	# Reserves within reach of the picker, nearest first (up to three).
+	var offsets: Array = []
+	if result != "":
+		return offsets
+	var reachable: int = player_units.size() - player_index - 1
+	for offset in range(1, mini(3, reachable) + 1):
+		offsets.append(offset)
+	return offsets
+
 func can_player_swap() -> bool:
 	return result == "" and player_index + 1 < player_units.size()
 
-func player_swap() -> bool:
-	# Invalid requests do not consume a turn or change state.
+func next_player_reserve() -> Dictionary:
+	# Read-only snapshot for presentation; callers cannot change battle state.
 	if not can_player_swap():
+		return {}
+	return player_units[player_index + 1].duplicate(true)
+
+func player_swap() -> bool:
+	return player_swap_with(1)
+
+func player_swap_with(offset: int) -> bool:
+	# Swap the front with any reachable reserve; the chosen unit takes the front.
+	if result != "" or offset < 1 or player_index + offset >= player_units.size():
 		return false
-	_player_action("swap")
+	_player_action("swap", offset)
 	return true
 
-func _player_action(action: String) -> void:
+func _player_action(action: String, swap_offset: int = 1) -> void:
 	if result != "":
 		return
+	# Every committed player turn ticks the rally cooldown except the rally itself.
+	if action != "art" and hero_art_cd > 0:
+		hero_art_cd -= 1
 	log_lines.clear()
 	guarding = false
-	_take_turn(true, action)
+	_take_turn(true, action, swap_offset)
 	if result == "":
 		_take_turn(false)
 	# Guard protects only this enemy turn, even if the enemy could not attack.
@@ -95,10 +142,11 @@ func _player_action(action: String) -> void:
 	while history.size() > MAX_HISTORY:
 		history.pop_front()
 
-func _take_turn(is_player: bool, action: String = "attack") -> void:
+func _take_turn(is_player: bool, action: String = "attack", swap_offset: int = 1) -> void:
 	var attacker := player_front() if is_player else enemy_front()
+	var attacker_side := "player" if is_player else "enemy"
 	var silenced := int(attacker["effects"].get("lightning", 0)) > 0
-	var frozen := _tick_effects(attacker)
+	var frozen := _tick_effects(attacker, attacker_side)
 	_resolve_deaths()
 	if result != "":
 		return
@@ -113,22 +161,32 @@ func _take_turn(is_player: bool, action: String = "attack") -> void:
 		guarding = true
 		log_lines.append("%s guards against the next enemy strike." % attacker["name"])
 		return
+	if is_player and action == "art":
+		hero_art_cd = HERO_ART_CD
+		attacker["strength"] = int(attacker["strength"]) + HERO_ART_STRENGTH
+		log_lines.append("%s raises the rally banner: +%d Strength." % [attacker["name"], HERO_ART_STRENGTH])
+		_emit_fx("player", "buff", HERO_ART_STRENGTH, "")
+		return
 	if is_player and action == "swap":
-		var next_card: Dictionary = player_units[player_index + 1]
+		var swap_index := player_index + swap_offset
+		if swap_index >= player_units.size():
+			return
+		var next_card: Dictionary = player_units[swap_index]
 		player_units[player_index] = next_card
-		player_units[player_index + 1] = attacker
+		player_units[swap_index] = attacker
 		log_lines.append("%s withdraws. %s takes the front." % [attacker["name"], next_card["name"]])
 		return
 	var defender := enemy_front() if is_player else player_front()
 	_strike(attacker, defender, is_player)
 	_resolve_deaths()
 
-func _tick_effects(card: Dictionary) -> bool:
+func _tick_effects(card: Dictionary, side: String) -> bool:
 	var effects: Dictionary = card["effects"]
 	for element in ["fire", "poison"]:
 		if int(effects.get(element, 0)) > 0:
 			card["strength"] = maxi(0, int(card["strength"]) - DOT_DAMAGE)
 			log_lines.append("%s takes %d %s damage." % [card["name"], DOT_DAMAGE, element])
+			_emit_fx(side, "damage", DOT_DAMAGE, element)
 			_decrement_effect(effects, element)
 	var frozen := int(effects.get("frost", 0)) > 0
 	if frozen:
@@ -167,11 +225,14 @@ func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> voi
 	var side := "Your" if is_player else "Enemy"
 	var suffix := " · %d retaliation" % retaliation if retaliation > 0 else " · no retaliation"
 	log_lines.append("%s %s deals %d%s" % [side, attacker["name"], attack, suffix])
+	_emit_fx("enemy" if is_player else "player", "damage", attack, "")
+	if retaliation > 0:
+		_emit_fx("player" if is_player else "enemy", "damage", retaliation, "")
 	# An attack carries its element even if its attacker died to retaliation.
 	if int(defender["strength"]) > 0:
-		_apply_element(defender, str(attacker.get("element", "")))
+		_apply_element(defender, str(attacker.get("element", "")), "enemy" if is_player else "player")
 
-func _apply_element(defender: Dictionary, element: String) -> void:
+func _apply_element(defender: Dictionary, element: String, side: String) -> void:
 	if not ELEMENTS.has(element):
 		return
 	if defender.get("element", "") == element:
@@ -186,6 +247,13 @@ func _apply_element(defender: Dictionary, element: String) -> void:
 	# Reapplication refreshes rather than stacks.
 	effects[element] = duration
 	log_lines.append("%s suffers %s." % [defender["name"], element])
+	_emit_fx(side, "status", duration, element)
+
+func _emit_fx(side: String, kind: String, amount: int, element: String) -> void:
+	fx_seq += 1
+	fx_events.append({"seq": fx_seq, "side": side, "kind": kind, "amount": amount, "element": element})
+	while fx_events.size() > 12:
+		fx_events.pop_front()
 
 func _resolve_deaths() -> void:
 	if player_index < player_units.size() and int(player_units[player_index]["strength"]) <= 0:

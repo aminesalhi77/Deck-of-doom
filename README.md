@@ -1,48 +1,59 @@
 # Deck of Doom
 
-Open `project.godot` in **Godot 4.2 or newer** and press **F5**. The default PC interface uses a 1920 × 1080 landscape design canvas, opens maximized, and scales proportionally to the window. On other aspect ratios, unused space is letterboxed rather than stretching the artwork.
+An original PC-first dark-fantasy card game in development. Open `project.godot` in **Godot 4.7** and press **F5**. The desktop design canvas is 1920 × 1080. The game is not yet complete: battle now shows a formation (front unit, reserve minis, hero chips, a live 3D arena band) but units do not move between lanes.
 
-## Play the current campaign
+## Current playable loop
 
-1. Open **Deck** to choose exactly eight units. The hero is fixed. Tap a selected unit to remove it, then tap another to add it; units enter battle in selection order. Your lineup is saved locally.
-2. Open **Campaign**, then select an unlocked stage. Three stages are currently available; winning a stage unlocks the next. Progress is saved in `user://deck_of_doom_save.json`.
-3. Open **Items** to equip your three starter artifacts to a hero or unit. Use the arrows to choose a card; equip moves an artifact from its previous owner. Upgrades cost coins.
-4. Tap **Attack** to attack the enemy front card. After your attack and any immediate replacements, the enemy takes its turn. Back retreats without awarding progress.
+1. Use the **bottom navigation** or keys **1–6** to open World, Campaign, Deck, Summon, Market or Artifacts.
+2. In Deck, choose exactly eight units; selection order determines their initial battle order. The hero is currently fixed.
+3. In Campaign, use Previous/Next to browse six stages and choose an unlocked stage. Win to unlock the next stage and earn coins; keep at least six of your eight units alive for three stars (two for three to five), which pays up to +20 coins on the first clear. Cleared stages replay for a flat 20 and can improve your stored star rating.
+4. In battle choose **Attack** (Space), **Guard** (G), **Swap** (S) or **Rally** (R). Swap opens a picker of your nearest reserves; picking one deploys it and the old front joins the reserves (a single reserve deploys immediately). Rally gives your front +3 Strength and then cools down for four of your turns. Guard halves the following enemy direct strike, rounded up. The enemy then takes its turn. Damage numbers, slash arcs and status words float over the struck side; the field shows hero chips, the front units, up to two reserve minis each and a 3D arena band. Open the history with **H** or the battle field guide with **F1**. Leaving an active battle requires retreat confirmation.
+5. In Artifacts, equip or upgrade your owned relics with coins; the Market sells three additional relics once each (180/320/480 coins).
+6. In **Summon** (the Ashen Rite), spend coins on single (100) or ten (900) draws from a disclosed weighted pool. Ten-pulls guarantee a rare or better; duplicates refund 25 coins. The result commits and saves **before** the reveal animation starts, and the receipt history survives restart. Sealed cards in the Deck screen link here.
+7. The rite plays a **portal cinematic**: an original GLB arch with a shader vortex surface inside a live 3D SubViewport, camera dolly, teal-to-gold phase light and rising rune motes during the 0.9 s channel; the commit then fires a shockwave and gold bloom while each card flies from the portal to its slot with a rarity light column (epic/legendary also burst). Screen transitions sweep gold-edged panels across the seam. None of it has been seen rendered.
 
-Each side starts with one hero and eight units. One unit per side is active in this first combat implementation. Strength is both damage and health. Melee attackers take simultaneous retaliation equal to their target's Strength before damage; ranged attackers take no retaliation. Defeated units are immediately replaced in lineup order. A hero can be attacked only after all units on that side are defeated. The battle ends when a hero dies; simultaneous hero deaths count as a PvE defeat. First victories award 60, 90, and 120 coins for stages 1–3; replay wins award 20 coins. Replaying cleared stages is allowed. Some units carry an element and apply its effect when their attack leaves the target alive; a card is immune to its own element. To change your lineup order, remove and re-add units in the desired order.
+The current balance values (prices, weights, strengths, rewards) are provisional original project choices, disclosed in-game and in `GAME_RULES.md`.
 
-Drag the world or use the on-screen arrows / left and right keys to explore. Use the left navigation rail or keys 1–4 to open World, Campaign, Deck and Artifacts; Space attacks in battle. Open battle history with **H** or the History button; use the mouse wheel or arrow keys to scroll and Escape to close it. Escape returns to the world; leaving an active battle asks for confirmation. Use the **Motion: Full/Reduced** control on the navigation rail to disable screen fades, pulsing particles and attack flashes; the preference is saved locally. The coin balance is functional; gem and energy amounts remain placeholders.
+Strength currently acts as both attack damage and health. Melee attackers take simultaneous retaliation; ranged attackers do not. Fire, poison, frost and lightning have initial status rules documented in `GAME_RULES.md`. Defeated units are replaced automatically, and the hero is protected until units are exhausted.
 
-## Artifacts and rewards
+Both interfaces share the living-world background: separate scene art with drifting mist and cloud layers, moonlight rays, and independently breathing local glows at each place marker, driven by the optional native atmosphere class with a static fallback. Reduced-motion mode freezes the mist and glows. As with everything visual here, this has been verified logically in headless tests but not seen rendered.
 
-Items provides three unique starter artifacts: Ashen Blade (+2 Strength), Warden Plate (+3 Strength), and Rune Seal (+10% of base Strength, rounded down). Each artifact belongs to at most one card; selecting it on a different card moves it. Cards support up to six artifact slots. Artifacts upgrade to +3 for 25, 50, then 75 coins. Each upgrade adds 1 to a flat bonus or 5 percentage points to the Rune Seal. Percent bonuses add together and apply to the card’s base Strength; flat bonuses are added afterwards. Equipped bonuses apply at battle start and to the card’s maximum Strength.
+The current desktop displays **empty character frames**, not hero or unit portraits. The existing separate world backgrounds remain separate; bottom navigation, fog and the initial effect have not yet been visually approved in a real rendered Godot 4.7 session. Reduced-motion settings disable large motion and change the native attack effect to a stationary marker.
 
-These starter artifacts and stage rewards are initial balance values, not the complete planned loot, set-bonus, accessory, or gear progression systems. Coins, equipment, artifact levels, lineup and stage progress are saved locally. Older saves without these fields default to zero coins and unequipped starter items.
+## Save safety
 
-## Elemental effects
+Progress uses `user://deck_of_doom_save.json` in **version 4**, which adds the owned-unit collection, owned relics, lifetime summon count and the last 12 summon receipts. Version-3 saves load with the starter collection and upgrade automatically on the next write; versions newer than 4 still block writes. The game writes a temporary file beside the save and attempts to rename it over the previous file only after a successful write. If replacement fails, the previous file is retained and the UI reports failure; deck edits, equipment changes, upgrades, settings, and victory rewards are rolled back in memory. Invalid or newer-format saves are not overwritten, and the desktop shows a warning. Preserve the original save and restore a known-good copy manually if necessary. A victory whose save fails remains pending in the battle screen; retry saving or explicitly leave without the reward. This is not a full crash-recovery or concurrent-writer system, and it is not a guarantee against power loss.
 
-- **Fire and poison:** each deals 2 Strength at the start of the affected card’s turn for two turns. They can coexist.
-- **Frost:** skips the affected card’s next action.
-- **Lightning:** silences passive abilities for two actions. Gate Veteran has the initial Regenerate passive, restoring 1 Strength at the start of its action up to its original Strength. Silence suppresses this healing.
-- Effects refresh rather than stack when reapplied. Effects tick before acting; a unit defeated by damage over time is replaced but loses that action. These durations and values are initial implementation choices because the rules do not specify exact numbers.
+## Native effects
 
-Element icons on the left of a battle card show its innate element and immunity; icons and numbers on the right show active effects and remaining actions. Desktop battles use each card’s rarity frame with a softly pulsing, color-matched halo; elemental status icons have their own light cues, and attacks trigger a brief flash. Rarity is currently visual metadata only, not a full card-progression system.
+Gameplay, battle rules, progression and interface behavior are GDScript. An original C++ impact effect is available through a Godot 4.7 GDExtension; the included binary targets **Linux x86-64**. See [`native/effects/README.md`](native/effects/README.md) for build instructions, fallback limitations and platform support. The pinned `thirdparty/godot-cpp` submodule is needed to rebuild it. `game-ref` is a separate optional reference submodule and is not needed to play; do not use its artwork as game assets.
 
-## Current scope
-
-This is an incremental implementation, not the complete game in `GAME_RULES.md`. Three campaign stages, starter cards, deck selection, sequential battles, and local progress are implemented. The hero, eight starter units and the Hollow enemies have separate character portraits; two reserve units still use an icon fallback. The enemy portrait is shared across the currently implemented enemy cards. Basic elemental effects and one Regenerate passive are implemented. A first coin reward loop and three equippable, upgradeable artifacts are implemented. Further passive skills, artifact sets, accessories, the broader economy, account systems, and other destinations are not implemented yet. Campaign and starter card values are initial balance values. No C/C++ code is currently required; gameplay and UI behavior use GDScript.
-
-The battle UI deliberately has one attack action per turn and a single front unit per side. This is the current concrete interpretation of rules that do not specify a battlefield size or targeting flow; it can be expanded as battle design develops.
+```sh
+git submodule update --init thirdparty/godot-cpp
+```
 
 ## Tests
 
-After importing the project in Godot, run:
+After importing the project in Godot 4.7:
 
 ```sh
+godot --headless --path . --script res://tests/campaign_flow_smoke.gd
+godot --headless --path . --script res://tests/summon_transaction_smoke.gd
+godot --headless --path . --script res://tests/shop_transaction_smoke.gd
+godot --headless --path . --script res://tests/summon_ui_smoke.gd
+godot --headless --path . --script res://tests/reward_transaction_smoke.gd
+godot --headless --path . --script res://tests/save_integrity_smoke.gd
+godot --headless --path . --script res://tests/native_effect_smoke.gd
 godot --headless --path . --script res://tests/desktop_smoke.gd
 godot --headless --path . --script res://tests/hub_smoke.gd
 godot --headless --path . --script res://tests/battle_smoke.gd
 godot --headless --path . --script res://tests/progression_smoke.gd
 ```
 
-The tests cover desktop transitions, the saved motion preference, desktop and hub navigation and battle history, combat, elemental effects, equipment, rewards and save round-trips. They do not substitute for an actual playthrough or visual testing on devices.
+The campaign-flow smoke test follows one deterministic route using the starter deck, twelve opening-stage replays and two fully upgraded artifacts. It establishes that this route can clear the six stages, not that the economy or difficulty is well balanced.
+
+The native-extension test requires a supported platform and the extension to load. Headless tests do not verify graphics, animation quality, audio, accessibility, balance or behavior on a real CachyOS desktop.
+
+See [`DECK_OF_DOOM_ROADMAP.md`](DECK_OF_DOOM_ROADMAP.md), [`GAME_RULES.md`](GAME_RULES.md) and `reference-research/` for the production plan, project rules and research limitations.
+
+On the desktop deck screen, use the small arrows on a selected unit to change its battle order; click elsewhere on the card to add or remove it.

@@ -10,6 +10,9 @@ const SANS = preload("res://assets/fonts/DejaVuSans.ttf")
 const LEFT_WORLD = preload("res://assets/backgrounds/main-left.png")
 const RIGHT_WORLD = preload("res://assets/backgrounds/main-right.png")
 const CIRCLE = preload("res://assets/ui/buttons/circle.png")
+const WORLD_CLOUDS = preload("res://assets/production/world/clouds-alpha.png")
+const WORLD_RAYS = preload("res://assets/production/world/light-rays-alpha.png")
+const WORLD_LIGHT = preload("res://assets/production/world/light-glow-alpha.png")
 const HERO_FRAME = preload("res://assets/cards/frames/hero-rare.png")
 const UNIT_FRAME = preload("res://assets/cards/frames/unit-common.png")
 const ICONS = {
@@ -87,12 +90,20 @@ var attack_flash := 0.0
 var game = GAME_STATE.new()
 var battle = BATTLE.new()
 var stage_index := 0
+var campaign_page := 0
+const STAGES_PER_PAGE := 3
 var inventory_card_index := 0
 var battle_reward := 0
+var battle_reward_claimed := false
+var battle_reward_pending := false
 var notice := ""
+var native_atmosphere: Object
 
 func _ready() -> void:
 	game.load_save()
+	# Optional native presentation class; the static fallback keeps the hub usable.
+	if ClassDB.class_exists("DeckAtmosphereEffect"):
+		native_atmosphere = ClassDB.instantiate("DeckAtmosphereEffect")
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
 	grab_focus()
@@ -119,6 +130,7 @@ func _draw_world() -> void:
 	draw_texture_rect(RIGHT_WORLD, Rect2(720 - world_offset, 0, 720, 1280), false)
 	# The overlay lets labels remain readable while retaining the scenery.
 	draw_rect(Rect2(0, 0, 720, 1280), Color(0.015, 0.025, 0.035, 0.24))
+	_draw_world_atmosphere()
 	draw_rect(Rect2(0, 112, 720, 84), Color(0.025, 0.039, 0.047, 0.66))
 	draw_line(Vector2(40, 196), Vector2(680, 196), Color(0.77, 0.67, 0.45, 0.25), 1)
 	var heading := "THE WILDS" if world_offset < 360 else "THE SETTLEMENT"
@@ -129,20 +141,46 @@ func _draw_world() -> void:
 	# Restrained motion: a quiet shimmer over the water, never across the HUD.
 	var shimmer := 0.025 + 0.012 * sin(elapsed * 0.8)
 	draw_rect(Rect2(0, 975, 720, 2), Color(0.43, 0.78, 0.8, shimmer))
-	for place in PLACES:
+	for i in range(PLACES.size()):
+		var place: Dictionary = PLACES[i]
 		var p: Vector2 = place["pos"] - Vector2(world_offset, 0)
 		if p.x < -140 or p.x > 860:
 			continue
-		_draw_place(place, p)
+		_draw_place(place, p, i)
 	# Page indicator does not imply that the backgrounds are a single picture.
 	draw_circle(Vector2(350, 1070), 4.5, GOLD if world_offset < 360 else Color("596668"))
 	draw_circle(Vector2(370, 1070), 4.5, GOLD if world_offset >= 360 else Color("596668"))
 	_text(SANS, "WILDS", Rect2(251, 1059, 80, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(SANS, "TOWN", Rect2(389, 1059, 80, 20), 11, MUTED)
 
-func _draw_place(place: Dictionary, p: Vector2) -> void:
+func _atmosphere_state() -> Vector3:
+	if native_atmosphere != null:
+		return native_atmosphere.sample(elapsed, world_offset, game.reduced_motion)
+	# Static, readable fallback when the platform has no native effect build.
+	return Vector3(0, 0, 0.65)
+
+func _draw_world_atmosphere() -> void:
+	var atmosphere := _atmosphere_state()
+	# Cropped source windows keep the mist inside the portrait page while it drifts.
+	var cloud_size := WORLD_CLOUDS.get_size()
+	draw_texture_rect_region(WORLD_CLOUDS, Rect2(0, 0, 720, 640), Rect2(40.0 + atmosphere.x, 0, 664.0, cloud_size.y), Color(1, 1, 1, 0.15))
+	# A slower lower bank gives the valley a second depth plane.
+	var lower := Vector3(0, 0, 0.65)
+	if native_atmosphere != null:
+		lower = native_atmosphere.sample(elapsed * 0.6 + 7.0, world_offset * 0.7, game.reduced_motion)
+	draw_texture_rect_region(WORLD_CLOUDS, Rect2(0, 640, 720, 640), Rect2(90.0 + lower.x, 0, 664.0, cloud_size.y), Color(0.78, 0.86, 1.0, 0.09))
+	var rays_size := WORLD_RAYS.get_size()
+	draw_texture_rect_region(WORLD_RAYS, Rect2(0, 0, 720, 660), Rect2(40.0 + atmosphere.y, 0, 643.0, rays_size.y), Color(1, 1, 1, 0.13 * atmosphere.z))
+
+func _draw_place(place: Dictionary, p: Vector2, index: int) -> void:
 	var radius: float = place["r"]
 	var is_featured: bool = place["id"] == "campaign"
+	# Locally illuminated place: a warm breathing glow behind the marker.
+	var lamp := 0.65
+	if native_atmosphere != null:
+		lamp = native_atmosphere.sample_lantern(index, elapsed, game.reduced_motion)
+	var glow_r := radius + 42.0
+	draw_texture_rect_region(WORLD_LIGHT, Rect2(p - Vector2.ONE * glow_r, Vector2.ONE * glow_r * 2.0), Rect2(Vector2.ZERO, WORLD_LIGHT.get_size()), Color(1.0, 0.66, 0.30, 0.20 * lamp))
 	draw_circle(p + Vector2(0, 5), radius + 10, Color(0.01, 0.02, 0.025, 0.48))
 	draw_circle(p, radius - 6, Color(0.035, 0.055, 0.062, 0.88))
 	draw_texture_rect(CIRCLE, Rect2(p - Vector2.ONE * (radius + 8), Vector2.ONE * (radius + 8) * 2), false)
@@ -254,7 +292,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_ESCAPE and modal != "":
 		if modal == "battle":
-			modal = "campaign"
+			if battle_reward_pending:
+				notice = "Reward not saved. Retry before leaving."
+			else:
+				modal = "campaign"
 		else:
 			modal = ""
 		get_viewport().set_input_as_handled()
@@ -358,9 +399,12 @@ func _draw_campaign_screen() -> void:
 	_text(SANS, "CHAPTER I  /  THE ASHEN ROAD", Rect2(43, 146, 600, 22), 13, GOLD)
 	_text(SERIF, "Beyond the ruins", Rect2(43, 178, 630, 40), 28, INK)
 	_text(SANS, "Clear each battle to open the next stage.", Rect2(43, 235, 620, 24), 14, MUTED)
-	for i in range(GAME_STATE.STAGES.size()):
+	for slot in range(STAGES_PER_PAGE):
+		var i: int = campaign_page * STAGES_PER_PAGE + slot
+		if i >= GAME_STATE.STAGES.size():
+			break
 		var stage: Dictionary = GAME_STATE.STAGES[i]
-		var rect := Rect2(42, 315 + i * 184, 636, 157)
+		var rect := Rect2(42, 315 + slot * 184, 636, 157)
 		var unlocked: bool = i <= game.completed
 		var done: bool = i < game.completed
 		_draw_box(rect, Color("1a2b30") if unlocked else Color("111d22"), Color(GOLD, 0.65) if unlocked else Color("3b494a"))
@@ -368,9 +412,12 @@ func _draw_campaign_screen() -> void:
 		_text(SERIF_BOLD, stage["name"], Rect2(62, rect.position.y + 48, 455, 32), 22, INK if unlocked else MUTED)
 		_text(SANS, stage["subtitle"], Rect2(62, rect.position.y + 95, 380, 21), 13, MUTED)
 		_text(SANS, "CLEARED" if done else ("PLAY  ›" if unlocked else "LOCKED"), Rect2(505, rect.position.y + 102, 146, 22), 13, GOLD if unlocked else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "DECK  %d / 8 UNITS" % game.selected.size(), Rect2(43, 923, 300, 24), 14, GOLD)
+	_draw_button(Rect2(42, 895, 180, 48), "PREVIOUS", campaign_page > 0)
+	_text(SANS, "PAGE %d / %d" % [campaign_page + 1, ceili(float(GAME_STATE.STAGES.size()) / STAGES_PER_PAGE)], Rect2(235, 907, 250, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(Rect2(498, 895, 180, 48), "NEXT", (campaign_page + 1) * STAGES_PER_PAGE < GAME_STATE.STAGES.size())
+	_text(SANS, "DECK  %d / 8 UNITS" % game.selected.size(), Rect2(43, 955, 300, 24), 14, GOLD)
 	if notice != "":
-		_text(SANS, notice, Rect2(43, 969, 634, 25), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, notice, Rect2(43, 995, 634, 25), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_button(Rect2(140, 1154, 440, 68), "EDIT YOUR DECK", false)
 
 func _draw_battle_screen() -> void:
@@ -401,8 +448,8 @@ func _draw_battle_screen() -> void:
 	else:
 		_text(SERIF_BOLD, "VICTORY" if battle.result == "victory" else "DEFEAT", Rect2(60, 1025, 600, 34), 25, GOLD if battle.result == "victory" else Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
 		if battle.result == "victory":
-			_text(SANS, "+%d COINS" % battle_reward, Rect2(40, 1068, 640, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(Rect2(140, 1101, 440, 75), "RETURN TO CAMPAIGN", true)
+			_text(SANS, "REWARD NOT SAVED" if battle_reward_pending else "+%d COINS" % battle_reward, Rect2(40, 1068, 640, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(140, 1101, 440, 75), "RETRY REWARD SAVE" if battle_reward_pending else "RETURN TO CAMPAIGN", true)
 
 func _draw_battle_card(card: Dictionary, rect: Rect2, is_hero: bool) -> void:
 	var glow := Color("65c9d8") if is_hero else Color("b59b69")
@@ -442,6 +489,9 @@ func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 
 func _game_click(pos: Vector2) -> void:
 	if Rect2(0, 0, 135, 105).has_point(pos):
+		if modal == "battle" and battle_reward_pending:
+			notice = "Reward not saved. Retry before leaving."
+			return
 		modal = "campaign" if modal == "battle" else ""
 		notice = ""
 		return
@@ -450,7 +500,7 @@ func _game_click(pos: Vector2) -> void:
 			var rect := Rect2(40 + (i % 2) * 325, 409 + int(i / 2) * 120, 315, 106)
 			if rect.has_point(pos):
 				if not game.toggle_unit(GAME_STATE.UNITS[i]["id"]):
-					notice = "Remove a unit before adding another."
+					notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
 				else:
 					notice = "Lineup saved." if game.last_save_ok else "Could not save lineup on this device."
 				return
@@ -462,15 +512,24 @@ func _game_click(pos: Vector2) -> void:
 			modal = "deck"
 			notice = ""
 			return
-		for i in range(GAME_STATE.STAGES.size()):
-			if Rect2(42, 315 + i * 184, 636, 157).has_point(pos):
+		if Rect2(42, 895, 180, 48).has_point(pos):
+			campaign_page = maxi(0, campaign_page - 1)
+			return
+		if Rect2(498, 895, 180, 48).has_point(pos):
+			campaign_page = mini(ceili(float(GAME_STATE.STAGES.size()) / STAGES_PER_PAGE) - 1, campaign_page + 1)
+			return
+		for slot in range(STAGES_PER_PAGE):
+			var i: int = campaign_page * STAGES_PER_PAGE + slot
+			if i >= GAME_STATE.STAGES.size():
+				break
+			if Rect2(42, 315 + slot * 184, 636, 157).has_point(pos):
 				if i > game.completed:
 					notice = "Clear the previous stage first."
 				elif not game.deck_ready():
 					notice = "Select eight units in your deck first."
 				elif battle.start(game, i):
 					stage_index = i
-					battle_reward = 0
+					_reset_battle_reward()
 					modal = "battle"
 					notice = ""
 				return
@@ -481,16 +540,43 @@ func _game_click(pos: Vector2) -> void:
 			battle.player_attack()
 			attack_flash = 0.6
 			if battle.result == "victory":
-				battle_reward = game.mark_stage_won(stage_index)
+				_claim_battle_reward()
+		elif battle_reward_pending:
+			_claim_battle_reward()
 		else:
 			modal = "campaign"
 			notice = "+%d coins earned." % battle_reward if battle.result == "victory" else "Your deck can try again."
 			if not game.last_save_ok:
 				notice = "Could not save progress on this device."
 
+# One reward attempt per resolved battle; failed saves can be retried safely.
+func _reset_battle_reward() -> void:
+	battle_reward = 0
+	battle_reward_claimed = false
+	battle_reward_pending = false
+
+func _claim_battle_reward() -> bool:
+	if battle.result != "victory":
+		return false
+	if battle_reward_claimed:
+		return true
+	var survivors: int = battle.player_units.size() - battle.player_index
+	var reward: int = game.mark_stage_won(stage_index, survivors)
+	if not game.last_save_ok:
+		battle_reward_pending = true
+		notice = "Reward not saved. Retry or restore your save."
+		return false
+	battle_reward = reward
+	battle_reward_claimed = true
+	battle_reward_pending = false
+	notice = ""
+	return true
+
 func _inventory_cards() -> Array:
 	var cards: Array = [GAME_STATE.HERO]
-	cards.append_array(GAME_STATE.UNITS)
+	for unit in game.all_units():
+		if game.owned.has(unit["id"]):
+			cards.append(unit)
 	return cards
 
 func _draw_inventory_screen() -> void:
@@ -544,11 +630,13 @@ func _inventory_click(pos: Vector2) -> void:
 			if game.toggle_artifact(id, cards[inventory_card_index]["id"]):
 				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
 			else:
-				notice = "This card has no free artifact slots."
+				notice = "This card has no free artifact slots." if game.last_save_ok else "Could not save; equipment unchanged."
 			return
 		if Rect2(345, y + 108, 310, 43).has_point(pos):
 			if game.upgrade_artifact(id):
 				notice = "Artifact upgraded." if game.last_save_ok else "Could not save on this device."
+			elif not game.last_save_ok:
+				notice = "Could not save; upgrade unchanged."
 			elif game.upgrade_cost(id) < 0:
 				notice = "This artifact is at maximum level."
 			else:

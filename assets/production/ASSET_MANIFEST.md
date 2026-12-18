@@ -30,3 +30,62 @@ These candidates are not yet integrated into the game. Existing project icons ar
 ## Godot 4.7 import check
 
 The local custom Godot 4.7 rendererless editor completed headless import of the image assets and `octagonal-pedestal-blockout.glb`. This checks an import path only, not appearance, normals, visual scale, color, transparency edges or runtime GPU compatibility. The same build has no system-font backend, renderer or audio, and is not a substitute for visual review.
+
+## Living-world candidate batch
+
+The original `assets/backgrounds/main-left.png` and `main-right.png` were retained unchanged. Static inspection showed a black stripe/smeared edge in the old left panel, and the old two landscapes are not demonstrably a continuous scene.
+
+- `world/wilds-panel.png` and `world/settlement-no-moon.png` are two separately generated original landscape candidates. `settlement-panel.png` is the earlier source candidate that contained a second moon; the moon was removed in the edited candidate.
+- `world/settlement-leading-fade.png` derives from the moonless image with alpha ramped across its left edge. It is drawn in a 120-pixel overlapping region with the wilds page; the original images are not merged. This is a visual blend of independently generated geography, **not a mathematically seamless matched panorama**. Inspect mid-swipe in a real renderer; rivers/mountains may not align and the join may need original art revision.
+- `world/clouds-alpha.png` and `world/light-rays-alpha.png` are transparent derivatives of their individually generated black-background sources. Their corners test transparent, but soft edges and actual color need visual review. `world/light-glow-alpha.png` is an original procedural radial transparent mask, used to place restrained warm light on settlement windows.
+- The desktop uses the candidate landscapes, cloud/ray overlays and localized glows. A native C++ effect supplies bounded drift/light modulation; reduced motion is stationary. No lightning strike, volumetric 3D lighting, animated water or real-time shadows are implemented in this pass.
+- Godot 4.7 headless import and interaction/motion-state tests passed, but no rendered screenshot, animation, performance or user approval is available yet. Source overlays are retained separately for future refinement.
+
+### Mid-swipe inspection
+
+A temporary, static ImageMagick viewport reconstruction was used to inspect the two candidate crops and overlap. An initial diagnostic accidentally flattened transparency onto white; it was corrected and was never installed in the project. The corrected diagnostic had no white stripe, but the river and mountain geometry remain only an approximate match. This is **not** a Godot render, an animation review, or a merged panorama asset. The original separate images remain unchanged.
+
+The hub also renders small drifting warm glows from the existing transparent radial light mask, with positions/opacity supplied by the C++ atmosphere extension. They disappear in reduced-motion mode. Their visual density and placement remain unreviewed in a real renderer.
+
+### Water glints
+
+The hub now places twenty small, soft blue highlights at manually selected river coordinates across the two candidate panels. The glints reuse `world/light-glow-alpha.png`; no new opaque background image is involved. Positions move with the associated panel and are clipped to its viewport. C++ controls their small drift and opacity; reduced-motion mode keeps them still. These are decorative highlights—not a flowing-water shader, physical reflections or a water simulation. Their alignment was checked on static diagnostic images with temporary colored markers; those markers are not game assets. The animation and exact alignment remain unverified in an actual renderer.
+
+### Local lights and cloud depth
+
+The hub uses the existing transparent radial light mask at nine image-space points selected from warm-lit window clusters in the two candidate backgrounds. A C++ curve gives each a different slow, bounded brightness; reduced motion is constant. A second faint cloud bank uses the same transparent cloud asset at a different motion phase. These are approximate decorative overlays, not physically emitted light or independently animated objects. Their visual alignment, intensity, readability and performance remain unverified in a renderer; no new images were generated in this pass.
+
+## Deck / Summon / Market additions
+
+| File | Purpose | Provenance and status |
+|---|---|---|
+| `summon/summon-chamber-source.png` | Summon screen backdrop (altar chamber) | Generated individually from prompt; viewed once; not reviewed in-engine. |
+| `summon/summon-circle-source.png`, `summon/summon-circle.png` | Rotating rune circle (keyed derivative) | Generated line art, black keyed to alpha with 30% fuzz; slight edge fringe possible; unverified in-engine. |
+| `deck/deck-table-v2-source.png` | Deck/Market slate tabletop backdrop | Second attempt after the first prompt produced a room scene (rejected, deleted); viewed once; unverified in-engine. |
+| `shop/icon-{ember-idol,tide-charm,grave-bell}-source.png` and keyed `icon-*.png` | Market relic icons | Generated individually, keyed to alpha, viewed once; unverified in-engine. |
+| `fx/fx-ring.png`, `fx/fx-spark.png`, `fx/light-shaft.png` | Summon VFX sprites | Procedural ImageMagick gradients with keyed soft edges (exact alpha intent, no AI fringe); unverified in-engine. |
+
+The Summon screen's 3D gate is built at runtime from primitive meshes (no asset file). Existing `ui/buttons/primary|secondary(-hover).png` surfaces are now stretched behind every desktop button. No portraits were generated; cards keep empty frames.
+
+## Battle formation additions (pass 2)
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `battle/battle-backdrop-source.png` | Battlefield backdrop (ruined causeway, teal moonlight, empty center for cards) | Generated individually; viewed once; not reviewed in-engine; drawn under a 30% dark veil and the 3D band. |
+| `battle/icon-rally-source.png`, `battle/icon-rally.png` | RALLY hero-art button icon (tattered war banner) | Generated individually, keyed to alpha with 32% fuzz; viewed once; unverified in-engine. |
+| `battle/fx-slash.png` | Slash arc over the struck side (first 0.4 s of damage events) | Procedural ImageMagick stroked arc with 5 px blur, black keyed to alpha; corner pixel verified transparent; unverified in-engine. |
+| `models/octagonal-pedestal-blockout.glb` | 3D arena pedestal (normalized to 5 units by measured AABB, cylinder fallback) | Original primitive blockout authored for this project; framing unverified. |
+
+The 3D arena rings/obelisks/ground/camera/lights are built at runtime from primitive meshes. Reduced motion parks the arena rotation and the floating numbers. No portraits were generated; fronts and minis keep empty frames.
+
+## Summon portal additions (pass 3)
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `models/summon-portal-arch.glb` | Original portal arch in the gate SubViewport (plinth, pillars, nine voussoirs, rune keystone, emissive trim ring; 17 meshes) | Authored programmatically with trimesh (original blockout, not derived from reference art); AABB-normalized at runtime with primitive-pillar fallback; framing unverified in-engine. |
+| `fx/fx-shockwave.png` | Reveal shockwave ring (260→1760 px) and epic/legendary burst rings | Procedural ImageMagick stroked circle, blurred and black-keyed; viewed once; unverified in-engine. |
+| `fx/fx-rune-mote.png` | Rising 3D portal particles and 2D chamber dust motes | Procedural soft diamond, black-keyed; viewed once; unverified in-engine. |
+| `fx/fx-beam.png` | Rarity light columns over cards during fly-in (rare+ taller) | Procedural column × vertical gradient multiply, fuzz-keyed; viewed once; unverified in-engine. |
+| `shaders/portal_vortex.gdshader` | Vortex surface on `VortexDisc`; `u_time`/`u_progress` uniforms | Hand-written additive spatial shader (polar swirl harmonics); appearance unverified. |
+
+The gate still carries the two rune rings and glow caps; particles are CPUParticles3D with a billboard quad. Camera dolly, light ramp and motes freeze under reduced motion. Reveal choreography values (0.45 s fly, 0.55 s shock, 0.9 s beam window) are original and untested for feel.

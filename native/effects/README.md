@@ -27,3 +27,13 @@ c++ -std=c++17 -Wall -Wextra -Werror -pedantic native/effects/impact_burst.cpp n
 ```
 
 After importing the project in Godot 4.7, run `godot --headless --path . --script res://tests/native_effect_smoke.gd` and the other smoke tests. Only read spark indices below `count()`; the adapter safely returns zero for invalid indices. Reduced motion emits one stationary fading marker. Visual review must verify legibility and non-motion feedback.
+
+## Living-world atmosphere
+
+`DeckAtmosphereEffect` is a presentation-only C++ GDExtension class returning bounded cloud drift, light-ray drift and a gentle brightness value from elapsed time and page offset. Reduced motion returns fixed values. The desktop uses those values to draw transparent image layers and localized lights; this does not implement physical light propagation or gameplay logic. The Linux x86-64 binary was rebuilt for this change. The atmosphere smoke test checks movement, reduced motion and intensity bounds; actual rendering and performance still need visual testing.
+
+The atmosphere class also samples a bounded set of slowly drifting ember positions and opacity. It returns no moving embers in reduced-motion mode and safely rejects invalid indices. The desktop clips their transparent glow sprites to the world viewport. These are visual cues only; no simulation state, rewards or RNG are changed.
+
+`DeckAtmosphereEffect.sample_water_glint` supplies bounded, deterministic offsets and opacity for decorative river highlights. Its reduced-motion result is stationary, invalid indices return zero, and it has no knowledge of game rules. Godot places the transparent glints at image-space anchors and clips them to each panel and the world viewport. This is an initial visual effect rather than a fluid simulation or GPU shader.
+
+`sample_lantern` gives each of nine artwork-anchored light sources a separate slow, low-contrast brightness curve; reduced motion fixes each light at a constant value. Invalid indices return zero. These are decorative alpha glows, not physical lighting or shadows. An additional faint cloud layer samples the existing C++ atmosphere at a different phase to create depth.

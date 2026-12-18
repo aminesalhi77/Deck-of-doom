@@ -1,5 +1,7 @@
 extends SceneTree
 
+var failures := 0
+
 const GAME = preload("res://scripts/game_state.gd")
 const BATTLE = preload("res://scripts/battle.gd")
 const TEST_SAVE = "user://deck_of_doom_progression_test.json"
@@ -17,6 +19,10 @@ func _initialize() -> void:
 	_check(state.modified_card(GAME.HERO)["strength"] == 18, "artifact cannot be on two cards")
 	_check(state.toggle_artifact("rune_seal", "warden"), "equip percentage artifact")
 	_check(state.modified_card(state.unit_by_id("warden"))["strength"] == 16, "flat and percentage bonus")
+	_check(state.move_unit("scout", -1) and state.selected[0] == "scout", "move unit earlier")
+	_check(not state.move_unit("scout", -1) and state.selected[0] == "scout", "cannot move earlier than first slot")
+	_check(state.move_unit("scout", 1) and state.selected[0] == "warden", "move unit later")
+	_check(not state.move_unit("scout", 2), "invalid direction rejected")
 	var battle = BATTLE.new()
 	_check(battle.start(state, 0), "start a battle with equipped cards")
 	_check(battle.player_units[0]["strength"] == 16, "battle uses equipped strength")
@@ -33,12 +39,16 @@ func _initialize() -> void:
 	again.save_path = TEST_SAVE
 	again.load_save()
 	_check(again.completed == 1 and again.coins == 155, "reward and progression persist")
+	_check(restored.mark_stage_won(1, 7) == 110, "first clear pays the three-star bonus")
+	_check(int(restored.stars.get("1", 0)) == 3, "three stars recorded for the stage")
+	_check(restored.mark_stage_won(1, 1) == 20 and int(restored.stars.get("1", 0)) == 3, "replay pays flat and keeps best stars")
+	_check(restored.mark_stage_won(0, 7) == 20 and int(restored.stars.get("0", 0)) == 3, "replay raises stored stars without extra coins")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
-	print("Progression smoke tests passed")
-	quit(0)
+	if failures == 0:
+		print("Progression smoke tests passed")
+	quit(1 if failures > 0 else 0)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("Progression smoke test failed: " + message)
-		quit(1)
-		assert(condition, message)
+		failures += 1
