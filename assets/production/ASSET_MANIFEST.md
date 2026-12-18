@@ -111,3 +111,29 @@ Town service icons reuse `ui/icons/{campaign,forge,shop,summon}.png`. Medallion 
 | `models/arena-totem.glb` | Circuit totem trophy in a 470x400 SubViewport (plinth, tiers, shaft, gold rings, four-spike crown, finial; 11 meshes) | Authored programmatically with trimesh (original blockout); AABB-normalized at runtime; framing unverified. |
 
 The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_ICONS` quads at runtime (no new files). Reduced motion parks totem/showcase spin and bob; the purchase FX still plays (documented gap).
+
+
+## Interface kit & reference pass (pass 6)
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `ui/kit/plate-9.png` | Nine-slice ink-navy panel behind every large surface (`_draw_box` >= 96x44) | Procedural ImageMagick: gradient + roundrect alpha clip + gold/dark/inner strokes; corner probe alpha 0, center 1. |
+| `ui/kit/gilt-9.png` | Gilt-framed plate: results overlay, relic ledger | Same recipe, double gold frame; corner 0 / center 1. |
+| `ui/kit/inset-9.png` | Recessed wells (reserved) | Same recipe; corner 0 / center 1. |
+| `ui/kit/chip-9.png` | Pill chips (reserved) | Same recipe; corner 0 / center 1. |
+| `ui/kit/vignette.png` | Screen veil on every page (under navigation) | Radial ellipse alpha mask (corner ~0.78, center 0, header zone ~0.17), blurred; regenerated with a wide ellipse after the first crop darkened titles. |
+| `ui/kit/header-rule.png` | Gold ornament rule under section titles | Gradient lines + diamond; corner alpha 0, diamond 1. |
+| `ui/kit/card-face.png` | Woven navy face inside portrait wells (deck grid/detail, summon reveal) | Gradient + noise + inner stroke; corner 0 / center 1. |
+| `production/fx/fx-glow-gold.png` | Light pools behind campaign/inventory/shop cards, showcases, stage icons | Solid color + white-to-black radial as alpha; center 1 / corner 0. |
+| `production/fx/fx-glow-violet.png` | Active bottom-nav glow (pulsing) | Same recipe, violet. |
+| `production/fx/fx-glow-teal.png` | Reserved portal/teal accent | Same recipe, teal. |
+| `ui/buttons/{primary,secondary}{,-hover,-pressed}.png` | Regenerated button faces (navy+gold / gold gradient), nine-sliced at runtime | Gradient + roundrect alpha clip + rim/top-light strokes; no diagonal shine (the pass-5 artifact is gone); corners 0 / centers 1. |
+| `production/arena/arena-source.png` | Arena page backdrop — **content corrected this pass** (was cross-wired with the shop) | Same file as pass 5, swapped back into place; identity confirmed by mean-RGB/lower-strip statistics, not by image display. |
+| `production/shop/shop-front-source.png` | Market backdrop — content corrected (now the lantern hall) | Same procedure. |
+
+`assets/backgrounds/main-left.png` / `main-right.png` (portrait-era concepts carrying foreign UI labels) are no longer drawn by the PC interface; the page band now uses `production/world/wilds-panel.png`. The phone hub still references them (out of scope). Nothing from `game-ref` is shipped.
+
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `fx/fx-mist-strip.png` | Two-layer drifting fog on page backdrops and the battle causeway | Procedural ImageMagick: soft mid-band + isotropic blur + light noise; corner alpha 0.002, center 0.46; unverified in-engine. |

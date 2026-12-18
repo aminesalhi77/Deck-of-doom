@@ -183,6 +183,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_atmos_t += delta
 	if native_impact != null:
 		native_impact.advance(delta)
 	_update_summon(delta)
@@ -204,6 +205,8 @@ func _process(delta: float) -> void:
 			transition_active = false
 	var hand := _is_interactive(get_local_mouse_position())
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hand else Control.CURSOR_ARROW
+	if not game.reduced_motion:
+		queue_redraw()
 
 func _transition_to(destination: String) -> void:
 	if modal == "battle" and destination != "battle" and native_impact != null:
@@ -223,7 +226,9 @@ func _transition_to(destination: String) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
 	# Background texture remains separate from the two interactive world pages.
-	draw_texture_rect_region(LEFT_WORLD, Rect2(0, 96, 1920, 862), Rect2(0, 220, 720, 760), Color(0.19, 0.22, 0.23, 0.35))
+	# Original wilds art grounds every page; the portrait-era concept textures
+	# (which carried foreign UI labels) are no longer displayed on PC.
+	draw_texture_rect_region(WORLD_WILDS, Rect2(0, 96, 1920, 862), Rect2(0, 130, 1376, 590), Color(0.19, 0.22, 0.23, 0.30))
 	_draw_desktop_header()
 	if modal == "":
 		_draw_desktop_world()
@@ -243,6 +248,7 @@ func _draw() -> void:
 			_: _draw_desktop_unavailable()
 		draw_set_transform(Vector2.ZERO)
 		page_draw_active = false
+	_screen_veil()
 	_draw_desktop_navigation()
 	if history_open and modal == "battle":
 		_draw_history()
@@ -292,6 +298,9 @@ func _draw_desktop_navigation() -> void:
 		var rect := _nav_rect(i)
 		var active: bool = modal == item["id"]
 		var hover := _hovered(rect)
+		if active and TEX_GLOW_VIOLET != null:
+			var pulse := 0.30 + 0.10 * sin(_atmos_t * 2.4)
+			draw_texture_rect(TEX_GLOW_VIOLET, Rect2(rect.position + Vector2(-8, -8), rect.size + Vector2(16, 16)), false, Color(1, 1, 1, pulse))
 		draw_rect(rect, Color("293e40") if active else (Color("23383d") if hover else Color("17282e")))
 		draw_rect(rect, Color(GOLD, 0.8 if active else 0.32), false, 2 if active else 1)
 		if active:
@@ -452,6 +461,8 @@ func _section_header(kicker: String, title: String, subtitle: String) -> void:
 	_text(SANS, kicker, Rect2(305, 135, 1200, 22), 12, GOLD)
 	_text(SERIF, title, Rect2(305, 168, 1300, 48), 32, INK)
 	_text(SANS, subtitle, Rect2(305, 220, 1400, 23), 14, MUTED)
+	if TEX_RULE != null:
+		draw_texture_rect(TEX_RULE, Rect2(305, 243, 460, 20), false, Color(1, 1, 1, 0.9))
 
 func _draw_desktop_campaign() -> void:
 	_section_header("CHAPTER I  /  THE ASHEN ROAD", "Beyond the ruins", "Win each battle to unlock the next stage. Keep more units alive for up to 3 stars and a bigger first-clear bonus.")
@@ -462,11 +473,16 @@ func _draw_desktop_campaign() -> void:
 		var stage: Dictionary = GAME_STATE.STAGES[i]
 		var rect := Rect2(305 + slot * 526, 303, 496, 477)
 		var unlocked: bool = i <= game.completed
+		draw_rect(rect.grow(7), Color(0, 0, 0, 0.45))
+		if TEX_GLOW_GOLD != null:
+			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-30, -26), rect.size + Vector2(60, 56)), false, Color(1, 0.86, 0.55, 0.15 if unlocked else 0.05))
 		var cleared: bool = i < game.completed
 		_draw_box(rect, Color("1e3439") if unlocked and _hovered(rect) else (Color("16272d") if unlocked else Color("111d22")), Color(GOLD, 0.9) if unlocked and _hovered(rect) else (Color(GOLD, 0.7) if unlocked else Color("39494c")))
 		_text(SANS, "STAGE 0%d" % (i + 1), Rect2(rect.position.x + 30, 333, 420, 20), 13, GOLD if unlocked else MUTED)
 		var intel := "NO ELEMENTS" if i == 0 else ("FIRE / FROST" if i == 1 else ("FROST / POISON / LIGHTNING" if i == 3 else ("FIRE / FROST / POISON" if i == 4 else "ALL FOUR ELEMENTS")))
 		_text(SANS, "HERO %d  ·  %s" % [stage["hero"], intel], Rect2(rect.position.x + 30, 359, 436, 20), 10, MUTED)
+		if TEX_GLOW_GOLD != null:
+			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position.x + 125, 357, 245, 245), false, Color(1, 0.88, 0.55, 0.16 if unlocked else 0.05))
 		draw_texture_rect(ICONS["campaign" if i == 0 else ("dungeon" if i == 1 else "arena")], Rect2(rect.position.x + 155, 387, 185, 185), false, Color(1, 1, 1, 1 if unlocked else 0.35))
 		# Best star rating for this stage, painted over the intel art.
 		var stars_earned := int(game.stars.get(str(i), 0))
@@ -558,6 +574,7 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 	draw_rect(rect, Color(GOLD, 0.9 if hover else (0.75 if selected else 0.35)), false, 2 if (hover or selected) else 1)
 	var portrait := Rect2(rect.position.x + 14, rect.position.y + 14, 152, 138)
 	draw_rect(portrait, Color("17282d"))
+	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
 	draw_rect(portrait.grow(-2), Color(glow, 0.25), false, 1)
 	draw_line(portrait.position + Vector2(8, 8), portrait.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
 	draw_line(Vector2(portrait.end.x - 8, portrait.position.y + 8), Vector2(portrait.position.x + 8, portrait.end.y - 8), Color(GOLD, 0.10), 1)
@@ -601,6 +618,7 @@ func _draw_deck_detail(id: String) -> void:
 	_text(SANS, "CARD DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var portrait := Rect2(1580, 302, 200, 275)
 	draw_rect(portrait, Color("17282d"))
+	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
 	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(1570, 292, 220, 300), false)
 	_text(SERIF_BOLD, unit["name"], Rect2(1510, 604, 340, 26), 19, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -656,6 +674,9 @@ func _draw_desktop_inventory() -> void:
 		var level := int(game.upgrades.get(id, 0))
 		var owner: String = game.equipment.get(id, "")
 		var equipped := owner == card_id
+		draw_rect(rect.grow(7), Color(0, 0, 0, 0.45))
+		if TEX_GLOW_GOLD != null:
+			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-24, -18), rect.size + Vector2(48, 40)), false, Color(1, 0.86, 0.55, 0.30 if equipped else 0.14))
 		_draw_box(rect, Color("182b30"), Color(GOLD, 0.65) if equipped else Color("435456"))
 		draw_texture_rect(RELIC_ICONS.get(id, ICONS["forge"]), Rect2(rect.position.x + 75, 411, 100, 100), false)
 		_text(SERIF_BOLD, "%s  +%d" % [item["name"], level], Rect2(rect.position.x + 10, 527, 230, 26), 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -669,6 +690,30 @@ func _draw_desktop_inventory() -> void:
 	_text(SANS, "%d COINS" % game.coins, Rect2(305, 839, 450, 24), 15, GOLD)
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 885, 1200, 24), 13, MUTED)
+	# Relic ledger: fills the open right side with collection bookkeeping.
+	var ledger_x := 305.0 + float(relics.size()) * 263.0 + 18.0
+	if ledger_x + 260.0 <= 1870.0:
+		var ledger := Rect2(ledger_x, 391.0, 1870.0 - ledger_x, 375.0)
+		_nine_slice(TEX_GILT, ledger, 18.0)
+		var lx := ledger.position.x + 28.0
+		var lw := ledger.size.x - 56.0
+		_text(SANS, "RELIC LEDGER", Rect2(lx, 415, lw, 22), 14, GOLD)
+		draw_texture_rect(TEX_RULE, Rect2(lx, 442, minf(lw, 420.0), 16), false, Color(1, 1, 1, 0.9))
+		var upgrade_total := 0
+		for up in game.upgrades.values():
+			upgrade_total += int(up)
+		var rows := [
+			["RECOVERED", "%d  /  %d" % [relics.size(), GAME_STATE.ARTIFACTS.size()]],
+			["EQUIPPED", str(game.equipment.size())],
+			["UPGRADES BOUGHT", str(upgrade_total)],
+			["COIN PURSE", str(game.coins)],
+		]
+		for row_i in range(rows.size()):
+			var row_y := 486 + row_i * 44
+			_text(SANS, str(rows[row_i][0]), Rect2(lx, row_y, lw * 0.6, 20), 12, MUTED)
+			_text(SERIF_BOLD, str(rows[row_i][1]), Rect2(lx, row_y - 4, lw, 26), 18, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+			draw_line(Vector2(lx, row_y + 30), Vector2(lx + lw, row_y + 30), Color(GOLD, 0.25), 1)
+		_text(SANS, "Relics remember their keepers.", Rect2(lx, 676, lw, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _open_results(victory: bool) -> void:
 	results_open = true
@@ -681,6 +726,7 @@ func _update_results(delta: float) -> void:
 
 func _draw_results_overlay() -> void:
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.94))
+	_nine_slice(TEX_GILT, Rect2(540, 96, 1100, 800), 18.0)
 	var survivors: int = battle.player_units.size() - battle.player_index
 	var arena_mode := battle_arena_tier >= 0
 	if results_victory:
@@ -838,6 +884,9 @@ func _draw_desktop_town() -> void:
 	for i in range(services.size()):
 		var entry: Array = services[i]
 		var rect: Rect2 = (_town_services()[i][0] as Rect2)
+		draw_rect(rect.grow(7), Color(0, 0, 0, 0.45))
+		if TEX_GLOW_GOLD != null:
+			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-24, -18), rect.size + Vector2(48, 40)), false, Color(1, 0.86, 0.55, 0.16))
 		var hovered := _hovered(rect)
 		_draw_box(rect, Color("1e3439") if hovered else Color("16272d"), Color(GOLD, 0.85) if hovered else Color(GOLD, 0.5))
 		draw_texture_rect(ICONS.get(str(entry[2]), ICONS["town"]), Rect2(rect.position.x + 175, rect.position.y + 30, 150, 150), false, Color(1, 1, 1, 0.95))
@@ -1050,6 +1099,7 @@ func _draw_battle_field() -> void:
 		lamp_b = native_atmosphere.sample_lantern(8, elapsed, game.reduced_motion)
 	draw_texture_rect(WORLD_LIGHT, Rect2(320, 640, 300, 140), true, Color(1.0, 0.62, 0.27, 0.16 * lamp_a))
 	draw_texture_rect(WORLD_LIGHT, Rect2(1560, 640, 300, 140), true, Color(1.0, 0.62, 0.27, 0.16 * lamp_b))
+	_draw_mist_bands(470.0, 0.12)
 	draw_rect(band, Color(GOLD, 0.35), false, 1)
 
 func _draw_battle_reserve_minis() -> void:
@@ -1259,6 +1309,23 @@ func _ring_mesh(radius: float, thickness: float) -> TorusMesh:
 	torus.inner_radius = radius - thickness
 	torus.outer_radius = radius + thickness
 	return torus
+
+func _style_arch(root: Node3D) -> void:
+	# The raw GLB ships pale default stone; restyle to dark basalt so the gate
+	# reads as part of the ashen chamber instead of a cream blob.
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		if mesh_node == null:
+			continue
+		var mat := StandardMaterial3D.new()
+		var mesh_name := String(mesh_node.name).to_lower()
+		if "pillar" in mesh_name or "voussoir" in mesh_name or "keystone" in mesh_name or "arch" in mesh_name:
+			mat.albedo_color = Color("5a544b")
+		else:
+			mat.albedo_color = Color("494340")
+		mat.roughness = 0.85
+		mat.metallic = 0.06
+		mesh_node.material_override = mat
 
 func _node_bounds(node: Node3D) -> AABB:
 	var bounds := AABB()
@@ -1774,12 +1841,13 @@ func _hovered(rect: Rect2) -> bool:
 # A button remains legible without relying on motion or color alone.
 func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 	var hover := _hovered(rect)
-	# Generated button surfaces; the border/label treatment is unchanged.
+	# Nine-slice keeps the gold rim crisp at every button size.
 	var surface: Texture2D = BUTTON_PRIMARY_HOVER if primary and hover else (BUTTON_PRIMARY if primary else (BUTTON_SECONDARY_HOVER if hover else BUTTON_SECONDARY))
-	draw_texture_rect(surface, rect, true)
-	draw_rect(rect, Color(GOLD, 1.0 if hover else 0.8), false, 2 if hover else 1)
-	draw_line(rect.position + Vector2(6, 5), Vector2(rect.end.x - 6, rect.position.y + 5), Color(INK, 0.16 if hover else 0.07), 1)
-	_text(SERIF_BOLD, label, Rect2(rect.position.x, rect.position.y + (rect.size.y - 22) / 2, rect.size.x, 26), 15, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_nine_slice(surface, rect, 24.0)
+	var label_color := Color("241703") if primary else Color("efe4cd")
+	if hover:
+		label_color = Color("160e02") if primary else Color("fff6e2")
+	_text(SERIF_BOLD, label, Rect2(rect.position.x, rect.position.y + (rect.size.y - 22) / 2, rect.size.x, 26), 15, label_color, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _is_interactive(pos: Vector2) -> bool:
 	if battle_guide_open:
@@ -1966,7 +2034,7 @@ func _update_summon_portal(delta: float) -> void:
 		summon_vortex_mat.set_shader_parameter("u_progress", summon_portal_progress)
 	if summon_camera != null:
 		# Camera pushes through the arch while the circle answers.
-		summon_camera.position.z = 6.4 - 1.3 * minf(summon_portal_progress, 1.0)
+		summon_camera.position.z = 7.2 - 1.3 * minf(summon_portal_progress, 1.0)
 	if summon_portal_light != null:
 		var heat := clampf(summon_portal_progress / 1.6, 0.0, 1.0)
 		summon_portal_light.light_color = Color("7fd4de").lerp(Color("ffd9a0"), heat)
@@ -2007,9 +2075,37 @@ func _begin_summon_reveal() -> void:
 		if native_impact != null:
 			native_impact.start(1050.0, 545.0, false)
 
+func _ambience_time() -> float:
+	return 0.0 if (game != null and game.reduced_motion) else _atmos_t
+
+func _draw_mist_bands(base_y: float, alpha: float) -> void:
+	# Two fog bands slide across the plate in opposite rhythms.
+	if TEX_MIST == null:
+		return
+	var t := _ambience_time()
+	for layer in range(2):
+		var speed := 16.0 + float(layer) * 11.0
+		var off := fmod(t * speed + float(layer) * 613.0, 1024.0)
+		for k in range(3):
+			var tile_x := -894.0 + off + float(k) * 1024.0
+			draw_texture_rect(TEX_MIST, Rect2(tile_x, base_y + float(layer) * 150.0, 1024, 220), false, Color(0.78, 0.88, 0.94, alpha * (1.0 if layer == 0 else 0.7)))
+
 func _draw_page_backdrop(texture: Texture2D) -> void:
-	draw_texture_rect(texture, Rect2(130, 0, 1920, 1080), true)
-	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.015, 0.025, 0.035, 0.42))
+	# The plate breathes: a slow pan keeps the painting alive (still when reduced).
+	var t := _ambience_time()
+	var drift := Vector2(sin(t * 0.11) * 10.0, cos(t * 0.07) * 6.0)
+	draw_texture_rect(texture, Rect2(114 + drift.x, -16 + drift.y, 1952, 1112), true)
+	draw_rect(Rect2(114, -16, 1952, 1112), Color(0.015, 0.025, 0.035, 0.42))
+	_draw_mist_bands(540.0, 0.13)
+	# Moonlight shaft sways gently overhead.
+	var sway := sin(t * 0.35) * 24.0
+	var pulse := 0.09 + 0.05 * (0.5 + 0.5 * sin(t * 0.6))
+	draw_texture_rect(LIGHT_SHAFT, Rect2(830 + sway, -60, 520, 640), true, Color(0.85, 0.95, 1.0, pulse))
+	# Torch pools breathe at the flanks.
+	var f1 := 0.5 + 0.5 * sin(t * 7.3) * sin(t * 3.1 + 1.7)
+	var f2 := 0.5 + 0.5 * sin(t * 6.1 + 2.2) * sin(t * 2.7 + 0.6)
+	draw_texture_rect(WORLD_LIGHT, Rect2(150, 80, 340, 210), true, Color(1.0, 0.62, 0.28, 0.10 + 0.14 * f1))
+	draw_texture_rect(WORLD_LIGHT, Rect2(1630, 120, 320, 190), true, Color(1.0, 0.60, 0.26, 0.08 + 0.12 * f2))
 
 func _draw_desktop_summon() -> void:
 	_draw_page_backdrop(SUMMON_CHAMBER)
@@ -2096,6 +2192,9 @@ func _draw_summon_ritual() -> void:
 	draw_texture_rect(SUMMON_CIRCLE, Rect2(-265, -265, 530, 530), false, Color(1, 1, 1, circle_alpha))
 	draw_set_transform(PAGE_CENTER_OFFSET)
 	if summon_viewport != null:
+		if TEX_GLOW_TEAL != null:
+			var pool := 0.30 + (0.25 if summon_phase == "channel" else 0.0)
+			draw_texture_rect(TEX_GLOW_TEAL, Rect2(center.x - 310, center.y - 310, 620, 620), false, Color(1, 1, 1, pool))
 		draw_texture_rect(summon_viewport.get_texture(), Rect2(center.x - 260, center.y - 260, 520, 520), false)
 	draw_texture_rect(WORLD_LIGHT, Rect2(center.x - 190, center.y + 110, 380, 150), true, Color(0.45, 0.85, 0.9, 0.16 + (0.10 if summon_phase == "channel" else 0.0)))
 	if summon_phase == "channel":
@@ -2180,6 +2279,7 @@ func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
 	draw_rect(rect, Color("15262c"))
 	var portrait := Rect2(rect.position + Vector2(12, 12), Vector2(144, 128))
 	draw_rect(portrait, Color("17282d"))
+	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
 	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 148, 156, 20), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2235,7 +2335,11 @@ func _draw_desktop_shop() -> void:
 		var rect := Rect2(305 + i * 526, 330, 496, 430)
 		# Soft drop shadow grounds each relic card on the table.
 		draw_rect(rect.grow(7), Color(0, 0, 0, 0.5))
+		if TEX_GLOW_GOLD != null:
+			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-20, -14), rect.size + Vector2(40, 28)), false, Color(1, 0.86, 0.55, 0.16))
 		_draw_box(rect, Color("182b30") if not owned else Color("15241f"), Color(GOLD, 0.7) if not owned else Color("4a5b50"))
+		if TEX_GLOW_GOLD != null:
+			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position.x + 143, 321, 210, 210), false, Color(1, 0.9, 0.62, 0.24))
 		if i < shop_showcases.size() and shop_showcases[i] != null:
 			var showcase: Dictionary = shop_showcases[i]
 			draw_texture_rect((showcase["view"] as SubViewport).get_texture(), Rect2(rect.position.x + 178, 356, 140, 140), false)
@@ -2422,6 +2526,7 @@ func _build_summon_gate() -> void:
 				arch_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
 				arch_3d.position.y += -0.79 - bounds.position.y
 				arch_3d.position.z -= bounds.position.z + bounds.size.z * 0.5
+			_style_arch(arch_3d)
 	else:
 		# Fallback: two primitive pillars if the model cannot load.
 		for x in [-1.15, 1.15]:
@@ -2503,7 +2608,7 @@ func _build_summon_gate() -> void:
 	summon_portal_light.position = Vector3(0, 1.6, 0.6)
 	summon_gate.add_child(summon_portal_light)
 	summon_camera = Camera3D.new()
-	summon_camera.position = Vector3(0, 1.5, 6.4)
+	summon_camera.position = Vector3(0, 1.7, 7.2)
 	summon_camera.rotation_degrees = Vector3(-8, 0, 0)
 	summon_camera.fov = 45.0
 	summon_viewport.add_child(summon_camera)
