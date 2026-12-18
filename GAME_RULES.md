@@ -630,3 +630,55 @@ The ARENA world marker previously showed a "not implemented" placeholder; it is 
 ### Honest limits
 
 None of this has been seen rendered: totem framing, showcase pedestal composition, coin/shockwave FX feel, backdrop fit and bout-row balance are unverified (rendererless build). Bout purses, modifiers and flavor text are original and untuned; there is no bout history, ranking or repeat reward — every entry pays the same purse. The phone hub has no arena screen. Reduced motion parks the totem spin, showcase spin/bob and the totem's idle motion, but the purchase FX still plays (known gap, like the star slam).
+
+
+## 35. Interface design system and reference review (implemented)
+
+### Why this pass exists
+
+Real-renderer screenshots showed every screen reading as "one generated illustration with flat dark boxes floated on top", a broken summon gate (pale blob), a swapped market/arena backdrop, button surface artifacts and empty regions. The user directed a redesign modeled on the Black Deck reference — inspecting its code and assets for things never looked at — while the project ground rules (``reference-research/RESEARCH_LOG.md``) still forbid copying reference source, art, branding or exact UI assets.
+
+### Reference inspection (read-only)
+
+- The ``game-ref`` submodule (black_deck_re @ 16d344fa, 939 MB) was initialized for study only. Inventoried: ``images/`` (1,002 files — button state sets, ``Vignette.png``/``SquareVignette.png``, Unity nine-slice ``*.9.png`` panels), ``fonts/`` (Orbitron/Roboto/Fira/Noto — none reused), ``models/`` (659 GLBs), audio, source exports.
+- Re-read ``reference-research/VISUAL_INTERFACE_AND_ASSET_REVIEW.md`` and friends: layered backdrops with named vignette/light layers, stateful button sets, rarity glow groups on cards, deliberate draw layering (backdrop → markers → cards → effects → overlays), and the explicit direction that portrait-era textures must not be displayed during this pass.
+- The eight ``reference/*.jpeg`` concepts (user-provided) set the visual target: ink-navy surfaces, gold hairline frames, gold display titles with ornament rules, gold primary buttons, glowing bottom nav.
+
+### Generated interface kit (all original, alpha-verified by pixel probe)
+
+``assets/ui/kit/``: ``plate-9.png`` (ink-navy gradient, gold hairline, dark rim, rounded — nine-slice source), ``gilt-9.png`` (double gold frame for key panels), ``inset-9.png`` (recessed wells), ``chip-9.png`` (pills), ``vignette.png`` (1920×1080, corner alpha ~0.78 → center 0), ``header-rule.png`` (fading gold lines + diamond), ``card-face.png`` (navy weave), plus ``assets/production/fx/fx-glow-{gold,violet,teal}.png`` (radial pools, center alpha 1 → corner 0). The button set (``primary/secondary`` × base/hover/pressed, 480×120) was regenerated clean — navy+gold and gold-gradient faces with no diagonal shine — and the old artifacts are gone.
+
+### Code system (hit rects unchanged; all test coordinates preserved)
+
+- ``hub.gd`` gains ``_nine_slice(tex, rect, border, modulate)`` (true 9-slice, corners fixed at border size), ``_plate``, ``_screen_veil`` (vignette + atmosphere) and ``_draw_atmosphere`` (16 warm dust motes with per-seed drift and twinkle; skipped under reduced motion). ``_draw_box`` now renders any surface ≥ 96×44 as the textured plate and keeps flat fills for bars and chips.
+- ``desktop.gd``: ``_draw_button`` nine-slices the generated surfaces at every size with contrast-correct labels (dark navy on gold, cream on navy); section headers draw the gold ornament rule; the active nav item gains a pulsing violet glow; campaign/inventory/shop cards get drop shadows plus gold light pools; portrait wells (deck grid, deck detail, summon reveal) sit on the woven card face under the placeholder cross; the results overlay is framed by a gilt plate; the artifacts screen gains a **Relic Ledger** gilt panel in the former empty right half (recovered/equipped/upgrades/purse rows — display only, no new hit targets).
+- ``_screen_veil`` runs once per frame between page content and navigation, so vignette and motes sit under the chrome. Motion-full builds queue a redraw each frame for the ambient drift; reduced-motion builds do not.
+
+### Backdrop swap fix
+
+The committed ``arena-source.png``/``shop-front-source.png`` were cross-wired: the Market drew the sand-ring arena and the Arena drew the merchant hall. Swapped back and verified with objective statistics (arena: bright teal-warm mean, lower-strip 0.36; shop: dark warm mean, lower-strip 0.09) because in-session image display proved unreliable for content verification.
+
+### Summon gate and background hygiene
+
+- ``_style_arch`` restyles every ``MeshInstance3D`` under the portal arch to dark basalt (name-based slightly lighter pillars/voussoirs) so the GLB stops reading as a cream blob; the summon camera pulls back to (0, 1.7, 7.2) with the channel dolly base updated in step (the smoke test asserts only that the dolly moves closer, which still holds).
+- The global page band no longer draws the portrait-era ``main-left.png`` concept (which carried foreign UI labels); it now uses our own ``wilds-panel.png`` at low tint. The phone hub still uses the old portraits (out of PC scope).
+
+### Honest limits
+
+None of the new surfaces, glows, motes, ledger layout or the restyled gate have been seen rendered — verification is by alpha probes, pixel statistics and the 12 headless suites. The ledger assumes up to six relics; with four or five owned it narrows but stays inside the frame. Continuous ambient redraw cost on low-end GPUs is unmeasured. The phone hub was not touched. Reference files were studied only; nothing from ``game-ref`` is shipped.
+
+
+## 36. Ambience: moving backgrounds, mist, embers and light (implemented)
+
+The follow-up reference set (user-provided Gemini concepts) shows the target: scenes that *move* — drifting fog, torch flicker, rising sparks, swaying light. Implemented as a pure presentation layer on top of §35, all original code and assets, all hit rects unchanged, everything frozen under reduced motion (the ambience clock reads zero, so every effect parks in a fixed pose).
+
+- **Breathing backdrop**: `_draw_page_backdrop` now pans the page painting ±10 × 6 px on a slow sine (drawn oversized so no edge ever shows) instead of a static stretch. Applies to Artifacts, Town, Arena, Summon and Market.
+- **Drifting mist**: new `assets/production/fx/fx-mist-strip.png` (1024 × 256 soft fog band, corner alpha ~0.002, center ~0.46). `_draw_mist_bands` slides two layers across the plate at different speeds (16 and 27 px/s, phase-offset) — pages get it over the backdrop, the battle causeway gets it inside the field band with cards drawing above.
+- **Swaying moonlight shaft**: the generated `light-shaft.png` now drifts ±24 px and pulses 0.09–0.14 alpha over the page center instead of sitting still.
+- **Torch flicker**: two warm `light-glow` pools at the flanks breathe on multiplied sines (7.3 Hz × 3.1 Hz and 6.1 Hz × 2.7 Hz) — independent of the native atmosphere sampler, so headless builds flicker too.
+- **Rising embers**: the global atmosphere pass lifts ten warm sparks from the lower edge with lateral wobble, per-spark flicker and a fade toward the top (alpha 0 → 0.5), on every screen including world and battle.
+- **Time gate**: `_ambience_time()` returns 0 under reduced motion (or before `game` exists), which freezes pan, mist, sway and flicker at a composed static pose; the continuous `queue_redraw` also stops, so reduced-motion builds do not pay for ambience.
+
+### Honest limits
+
+Nothing has been seen rendered: pan speed, mist density, shaft placement over headers, flicker frequency and ember readability are tuned by numbers, not by eye. The battle field keeps its static backdrop band (the live 3D arena layer inside it would desync from a panning plate) and relies on its existing native lantern sampling plus the new mist/embers. Market showcase, arena totem and portal cinematic motion are unchanged from earlier passes.

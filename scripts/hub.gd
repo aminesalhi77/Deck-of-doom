@@ -481,8 +481,76 @@ func _draw_battle_card(card: Dictionary, rect: Rect2, is_hero: bool) -> void:
 			_text(SANS, "%d" % effects[effect], Rect2(icon_pos.x + 42, icon_pos.y + 13, 30, 20), 14, INK)
 			row += 1
 
+# --- Pass-6 interface kit: nine-slice plates, veil and ambient motes. ---
+const TEX_PANEL := preload("res://assets/ui/kit/plate-9.png")
+const TEX_GILT := preload("res://assets/ui/kit/gilt-9.png")
+const TEX_INSET := preload("res://assets/ui/kit/inset-9.png")
+const TEX_CHIP := preload("res://assets/ui/kit/chip-9.png")
+const TEX_VIGNETTE := preload("res://assets/ui/kit/vignette.png")
+const TEX_RULE := preload("res://assets/ui/kit/header-rule.png")
+const TEX_CARD_FACE := preload("res://assets/ui/kit/card-face.png")
+const TEX_GLOW_GOLD := preload("res://assets/production/fx/fx-glow-gold.png")
+const TEX_GLOW_VIOLET := preload("res://assets/production/fx/fx-glow-violet.png")
+const TEX_GLOW_TEAL := preload("res://assets/production/fx/fx-glow-teal.png")
+const TEX_MIST := preload("res://assets/production/fx/fx-mist-strip.png")
+
+var _atmos_t := 0.0
+
+func _nine_slice(tex: Texture2D, rect: Rect2, border: float, modulate: Color = Color.WHITE) -> void:
+	if rect.size.x < 2.0 or rect.size.y < 2.0:
+		return
+	var sw := float(tex.get_width())
+	var sh := float(tex.get_height())
+	var bx := minf(border, rect.size.x * 0.5)
+	var by := minf(border, rect.size.y * 0.5)
+	var sx := minf(border, sw * 0.5)
+	var sy := minf(border, sh * 0.5)
+	draw_texture_rect_region(tex, Rect2(rect.position, Vector2(bx, by)), Rect2(0, 0, sx, sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(rect.size.x - bx, 0.0), Vector2(bx, by)), Rect2(sw - sx, 0.0, sx, sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(0.0, rect.size.y - by), Vector2(bx, by)), Rect2(0.0, sh - sy, sx, sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(rect.size.x - bx, rect.size.y - by), Vector2(bx, by)), Rect2(sw - sx, sh - sy, sx, sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(bx, 0.0), Vector2(rect.size.x - 2.0 * bx, by)), Rect2(sx, 0.0, sw - 2.0 * sx, sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(bx, rect.size.y - by), Vector2(rect.size.x - 2.0 * bx, by)), Rect2(sx, sh - sy, sw - 2.0 * sx, sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(0.0, by), Vector2(bx, rect.size.y - 2.0 * by)), Rect2(0.0, sy, sx, sh - 2.0 * sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(rect.size.x - bx, by), Vector2(bx, rect.size.y - 2.0 * by)), Rect2(sw - sx, sy, sx, sh - 2.0 * sy), modulate)
+	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(bx, by), Vector2(rect.size.x - 2.0 * bx, rect.size.y - 2.0 * by)), Rect2(sx, sy, sw - 2.0 * sx, sh - 2.0 * sy), modulate)
+
+func _plate(rect: Rect2, gilt: bool = false) -> void:
+	_nine_slice(TEX_GILT if gilt else TEX_PANEL, rect, 18.0)
+
+func _screen_veil() -> void:
+	# Vignette plus drifting dust motes: one pass under the navigation.
+	if TEX_VIGNETTE != null:
+		draw_texture_rect(TEX_VIGNETTE, Rect2(0, 0, 1920, 1080), false, Color(1, 1, 1, 0.9))
+	_draw_atmosphere()
+
+func _draw_atmosphere() -> void:
+	if game == null or game.reduced_motion:
+		return
+	for i in range(16):
+		var seedf := float(i) * 47.0
+		var drift := 10.0 + float(i % 5) * 6.0
+		var x := fmod(seedf * 173.0 + _atmos_t * drift, 2000.0) - 40.0
+		var y := fmod(seedf * 89.0 - _atmos_t * (4.0 + float(i % 4) * 3.0) + 1100.0, 1140.0) - 30.0
+		var twinkle := 0.5 + 0.5 * sin(_atmos_t * 1.6 + seedf)
+		var alpha := 0.05 + 0.09 * twinkle
+		var radius := 2.0 + float(i % 3) * 1.5
+		draw_circle(Vector2(x, y), radius, Color(1.0, 0.83, 0.55, alpha))
+	# Rising embers: warm sparks lifting off the lower edge, fading toward the top.
+	for i in range(10):
+		var eseed := float(i) * 91.0
+		var ex := 140.0 + fmod(eseed * 137.0 + sin(_atmos_t * 0.8 + eseed) * 46.0, 1660.0)
+		var ey := 1055.0 - fmod(_atmos_t * (24.0 + float(i % 4) * 8.0) + eseed * 53.0, 1100.0)
+		var fade := clampf(ey / 420.0, 0.0, 1.0)
+		var eflicker := 0.45 + 0.55 * (0.5 + 0.5 * sin(_atmos_t * 6.0 + eseed * 3.0))
+		draw_circle(Vector2(ex, ey), 2.0 + float(i % 3), Color(1.0, 0.56, 0.22, 0.5 * fade * eflicker))
+
 func _draw_box(rect: Rect2, fill: Color, border: Color) -> void:
-	draw_rect(rect, fill)
+	# Large surfaces become textured plates; bars and chips stay flat.
+	if rect.size.x >= 96.0 and rect.size.y >= 44.0 and TEX_PANEL != null:
+		_nine_slice(TEX_PANEL, rect, 18.0)
+	else:
+		draw_rect(rect, fill, true)
 	draw_rect(rect, border, false, 1)
 
 func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
