@@ -100,3 +100,14 @@ The gate still carries the two rune rings and glow caps; particles are CPUPartic
 | `models/records-medallion.glb` | Town trophy in a 430x250 SubViewport (star, inset, ring, stem, plinth; 6 meshes) | Authored programmatically with trimesh (extruded polygon + primitives); AABB-normalized at runtime; framing unverified. |
 
 Town service icons reuse `ui/icons/{campaign,forge,shop,summon}.png`. Medallion spin and trophy light are runtime-only; reduced motion parks the spin.
+
+## Arena Circuit & Market additions (pass 5)
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `arena/arena-source.png` | Arena page backdrop (sand ring, banners, brazier light) | Generated individually from prompt; content↔filename verified via md5/fresh-path reads after a parallel-generation path swap incident; not reviewed in-engine. |
+| `shop/shop-front-source.png` | Market page backdrop (lantern hall, center table) | Generated individually from prompt; same swap-verification procedure; not reviewed in-engine. |
+| `fx/fx-coins.png` | Purchase celebration coins, results purse burst | Procedural ImageMagick: gold discs + rim strokes + keyed holes on one canvas, black fuzz-keyed; corner probe transparent, separate-channel alpha mean 0.19; unverified in-engine. |
+| `models/arena-totem.glb` | Circuit totem trophy in a 470x400 SubViewport (plinth, tiers, shaft, gold rings, four-spike crown, finial; 11 meshes) | Authored programmatically with trimesh (original blockout); AABB-normalized at runtime; framing unverified. |
+
+The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_ICONS` quads at runtime (no new files). Reduced motion parks totem/showcase spin and bob; the purchase FX still plays (documented gap).

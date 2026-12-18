@@ -48,6 +48,7 @@ godot --headless --path . --script res://tests/desktop_smoke.gd
 godot --headless --path . --script res://tests/hub_smoke.gd
 godot --headless --path . --script res://tests/battle_smoke.gd
 godot --headless --path . --script res://tests/progression_smoke.gd
+godot --headless --path . --script res://tests/arena_flow_smoke.gd
 ```
 
 The campaign-flow smoke test follows one deterministic route using the starter deck, twelve opening-stage replays and two fully upgraded artifacts. It establishes that this route can clear the six stages, not that the economy or difficulty is well balanced.

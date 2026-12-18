@@ -66,6 +66,40 @@ func start(state, stage_index: int) -> bool:
 	history.append_array(log_lines)
 	return true
 
+func start_arena(state, tier: int) -> bool:
+	# Exhibition bouts mirror start() but trade stage progression for a fixed purse.
+	if not state.deck_ready() or tier < 0 or tier >= DATA.ARENA_BOUTS.size():
+		return false
+	player_units.clear()
+	enemy_units.clear()
+	player_index = 0
+	enemy_index = 0
+	result = ""
+	guarding = false
+	hero_art_cd = 0
+	fx_events.clear()
+	fx_seq = 0
+	log_lines.clear()
+	history.clear()
+	for id in state.selected:
+		player_units.append(_make_card(state.modified_card(state.unit_by_id(id))))
+	var bout: Dictionary = DATA.ARENA_BOUTS[tier]
+	var base_strength := [6, 5, 7, 5, 6, 4, 7, 5]
+	for i in range(8):
+		var enemy := {"portrait": "hollow", "name": "Circuit Fighter %d" % (i + 1), "strength": base_strength[i] + int(bout["modifier"]), "type": "ranged" if i % 3 == 1 else "melee"}
+		enemy["rarity"] = ["common", "uncommon", "rare"][mini(tier, 2)]
+		# Elements join the circuit as the tiers get harder.
+		if tier >= 1 and i == 2:
+			enemy["element"] = "fire"
+		if tier >= 2 and i == 5:
+			enemy["element"] = "frost"
+		enemy_units.append(_make_card(enemy))
+	player_hero = _make_card(state.modified_card(DATA.HERO))
+	enemy_hero = _make_card({"portrait": "hollow", "name": str(bout["hero"]), "strength": 12 + tier * 4, "type": "melee", "rarity": "rare"})
+	log_lines = ["The circuit bell rings. Exhibition rules: purse only, no stars."]
+	history.append_array(log_lines)
+	return true
+
 func _make_card(source: Dictionary) -> Dictionary:
 	var card := source.duplicate(true)
 	card["max_strength"] = int(card["strength"])

@@ -24,6 +24,14 @@ const STAGES = [
 	{"name": "Throne of Cinders", "subtitle": "The road's last sentinel", "enemy_elements": {2: "fire", 3: "poison", 5: "frost", 6: "lightning"}, "hero": 22, "units": [10, 11, 11, 12, 11, 12, 12, 14]},
 ]
 
+# The Ashen Circuit: three fixed exhibition bouts with fixed purses.
+# Bouts never touch stage progress or stars; they only pay coins.
+const ARENA_BOUTS = [
+	{"id": "scrappy", "name": "SCAFFOLD SCRAPPY", "purse": 30, "modifier": 0, "hero": "Scrapyard Lead"},
+	{"id": "iron", "name": "IRON CIRCUIT", "purse": 60, "modifier": 2, "hero": "Iron Marshal"},
+	{"id": "champion", "name": "CHAMPION'S ROUND", "purse": 100, "modifier": 4, "hero": "The Uncrowned"},
+]
+
 # Starter artifacts have price 0 (always owned); relics with a price are sold in the Market.
 const ARTIFACTS = [
 	{"id": "ash_blade", "name": "Ashen Blade", "flat": 2, "percent": 0, "price": 0},
@@ -520,3 +528,15 @@ func mark_stage_won(index: int, units_remaining: int = -1) -> int:
 		stars = old_stars
 		return 0
 	return reward
+
+# Exhibition purses are transactional: the save must succeed or the coins revert.
+func award_coins(amount: int) -> bool:
+	last_save_ok = true
+	if amount <= 0:
+		return false
+	var old_coins := coins
+	coins = mini(999999999, coins + amount)
+	if not save():
+		coins = old_coins
+		return false
+	return true

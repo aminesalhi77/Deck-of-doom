@@ -96,6 +96,8 @@ var inventory_card_index := 0
 var battle_reward := 0
 var battle_reward_claimed := false
 var battle_reward_pending := false
+# >= 0 while an Ashen Circuit exhibition bout is the active battle (-1 = campaign).
+var battle_arena_tier := -1
 var notice := ""
 var native_atmosphere: Object
 
@@ -559,6 +561,18 @@ func _claim_battle_reward() -> bool:
 	if battle.result != "victory":
 		return false
 	if battle_reward_claimed:
+		return true
+	if battle_arena_tier >= 0:
+		# Exhibition purses pay in coins only; stage progress and stars stay untouched.
+		var purse: int = int(GAME_STATE.ARENA_BOUTS[battle_arena_tier]["purse"])
+		if not game.award_coins(purse):
+			battle_reward_pending = true
+			notice = "Reward not saved. Retry or restore your save."
+			return false
+		battle_reward = purse
+		battle_reward_claimed = true
+		battle_reward_pending = false
+		notice = ""
 		return true
 	var survivors: int = battle.player_units.size() - battle.player_index
 	var reward: int = game.mark_stage_won(stage_index, survivors)

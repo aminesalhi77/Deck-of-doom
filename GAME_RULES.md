@@ -606,3 +606,27 @@ The inventory now draws over a generated **vault backdrop** (niche wall with emp
 ### Honest limits
 
 None of this has been seen rendered: medallion framing, slam timing feel, rays look, pip readability, service-card balance over the hall backdrop and vault fit are unverified. The phone hub has no results overlay or town screen. There is no lifetime coin-earned stat (only current coins). Reduced motion still plays the star slam (documented gap).
+
+## 34. Arena Circuit and Market Showcase (implemented)
+
+### The Ashen Circuit (arena world place)
+
+The ARENA world marker previously showed a "not implemented" placeholder; it is now a full screen with three exhibition bouts:
+
+- **Bouts** (`game_state.ARENA_BOUTS`, fixed values): SCAFFOLD SCRAPPY — 30-coin purse, +0 strength, rival "Scrapyard Lead" (12); IRON CIRCUIT — 60 coins, +2, "Iron Marshal" (16); CHAMPION'S ROUND — 100 coins, +4, "The Uncrowned" (20). Rarities scale common → uncommon → rare; fire joins at slot 3 from tier 2, frost at slot 6 from tier 3 (tier index 0/1/2).
+- **`battle.start_arena(state, tier)`** mirrors `start()` (same reset block, eight-unit lines from base `[6,5,7,5,6,4,7,5]` + bout modifier, "Circuit Fighter N" names) but never reads STAGES and returns false for an unknown tier. It requires `deck_ready()`.
+- **Entering a bout**: ENTER button per row (1600, row_y+55, 230 × 50) sets `stage_index = -1`, `battle_arena_tier = tier`, resets the reward ledger and transitions to battle. Campaign battles set `battle_arena_tier = -1` at start, so the flag can never leak between modes.
+- **Paying out**: `_claim_battle_reward` takes the arena branch first when `battle_arena_tier >= 0` — it pays `ARENA_BOUTS[tier]["purse"]` through `game.award_coins(amount)` (transactional: coins are added, `save()` runs, and a failed save rolls the balance back and sets `battle_reward_pending` for the existing retry flow). Stage progress, stars and `mark_stage_won` are never touched: a won bout leaves `completed` and `stars` unchanged; a lost bout pays nothing (claim refuses non-victories).
+- **Battle header** shows "THE ASHEN CIRCUIT / <bout>" with purse instead of a stage line; the inline victory label reads "VICTORY · +N COINS" (or "PURSE NOT SAVED"). No star rating is shown for bouts.
+- **Results overlay (arena mode)**: "BOUT WON" + circuit line, a generated `fx-coins` burst behind the 0.8 s purse count-up, "The circuit pays in full. No stars are kept here." and RETURN TO ARENA; defeat shows "BOUT LOST" with the circuit line. Continue routes back to the arena screen; ESC from an arena battle also returns to the arena. The survivor pips are shared with the campaign layout.
+- **Arena screen**: generated sand-ring backdrop with lantern warmth, the circuit totem panel (original `arena-totem.glb` in a 470 × 400 SubViewport — plinth, tiers, shaft, gold rings, four-spike crown and finial under warm key/rim/ember light, rotating except under reduced motion), and three bout rows (830, 300/480/660, 1035 × 160) with purse, rival and modifier details plus hover lift.
+
+### Market showcase
+
+- The Market page now draws over a generated `shop-front-source.png` backdrop (lantern hall) instead of the slate table; all hit rects are unchanged (cards 305+i·526, 330, 496 × 430; BUY at +73, 660, 350 × 56).
+- Each for-sale relic card gets a **3D showcase**: a 240 × 240 SubViewport holding the shared `octagonal-pedestal-blockout.glb` plinth with a billboarded `RELIC_ICONS` quad above it, warm and cool OmniLights, slow spin with a small bob (both frozen under reduced motion), drawn into the existing 140 × 140 icon rect. A soft drop shadow (7 px grow, 50% black) grounds each card.
+- **Purchase celebration** (`shop_fx_index` / `shop_fx_t`): a successful buy starts a 0.9 s effect on that card — an expanding `fx-shockwave` ring, three staggered rising `fx-coins` sprites and a gold card flash; the effect retires itself. The state resets on the next successful purchase; failures start nothing.
+
+### Honest limits
+
+None of this has been seen rendered: totem framing, showcase pedestal composition, coin/shockwave FX feel, backdrop fit and bout-row balance are unverified (rendererless build). Bout purses, modifiers and flavor text are original and untuned; there is no bout history, ranking or repeat reward — every entry pays the same purse. The phone hub has no arena screen. Reduced motion parks the totem spin, showcase spin/bob and the totem's idle motion, but the purchase FX still plays (known gap, like the star slam).
