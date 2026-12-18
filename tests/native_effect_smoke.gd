@@ -43,6 +43,36 @@ func _initialize() -> void:
 	_check(is_equal_approx(atmosphere.sample_lantern(2, 0.0, true), atmosphere.sample_lantern(2, 90.0, true)), "reduced-motion lanterns remain still")
 	_check(atmosphere.sample_lantern(-1, 0.0, false) == 0.0 and atmosphere.sample_lantern(9, 0.0, false) == 0.0, "invalid lantern indices are rejected")
 	atmosphere = null
+	# Pass-7 motion adapters share the same presentation-only contract.
+	_check(ClassDB.class_exists("DeckArcMotion"), "arc motion class registered")
+	if ClassDB.class_exists("DeckArcMotion"):
+		var arc: Object = ClassDB.instantiate("DeckArcMotion")
+		arc.configure(0.0, 0.0, 100.0, 0.0, 40.0, 1.0, 1.0, false)
+		_check(arc.is_valid() and not arc.is_reduced(), "arc configured")
+		var p0: Vector2 = arc.sample(0.0)
+		var p1: Vector2 = arc.sample(1.0)
+		_check(absf(p0.x) < 0.01 and absf(p0.y) < 0.01, "arc starts at origin")
+		_check(absf(p1.x - 100.0) < 0.01 and arc.sample_alpha(1.0) < 0.01, "arc ends faded at target")
+		var pm: Vector2 = arc.sample(0.5)
+		_check(pm.y < -10.0, "arc lifts upward on screen")
+		arc.configure(0.0, 0.0, 10.0, 10.0, 5.0, 1.0, 1.0, true)
+		var pc: Vector2 = arc.sample(0.0)
+		var pd: Vector2 = arc.sample(1.0)
+		_check(pc == pd and arc.is_reduced(), "reduced arc is a frozen pose")
+		arc = null
+	_check(ClassDB.class_exists("DeckShakeField"), "shake field class registered")
+	if ClassDB.class_exists("DeckShakeField"):
+		var shake: Object = ClassDB.instantiate("DeckShakeField")
+		shake.trigger(6.0, 0.3, false)
+		_check(shake.is_active(), "shake activates")
+		shake.advance(0.35)
+		_check(not shake.is_active() and shake.offset_x() == 0.0, "shake expires to stillness")
+		shake.trigger(6.0, 0.3, true)
+		shake.advance(0.05)
+		_check(not shake.is_active() and shake.offset_y() == 0.0, "reduced-motion shake never moves")
+		shake.clear()
+		_check(not shake.is_active(), "shake clear resets the field")
+		shake = null
 	if failures == 0:
 		print("Native GDExtension smoke tests passed")
 	quit(1 if failures > 0 else 0)

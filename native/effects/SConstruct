@@ -3,5 +3,6 @@
 env = SConscript("../../thirdparty/godot-cpp/SConstruct", {"api_version": "4.7"})
 env.Append(CPPPATH=["."])
 library = env.SharedLibrary("bin/libdeck_effects{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
-    source=["impact_burst.cpp", "godot_impact_effect.cpp", "register_types.cpp"])
+    source=["impact_burst.cpp", "godot_impact_effect.cpp", "arc_motion.cpp",
+            "shake_field.cpp", "godot_fx_motion.cpp", "register_types.cpp"])
 Default(library)

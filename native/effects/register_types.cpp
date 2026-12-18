@@ -1,4 +1,5 @@
 #include "godot_impact_effect.hpp"
+#include "godot_fx_motion.hpp"
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
@@ -8,6 +9,8 @@ static void initialize_effects(ModuleInitializationLevel level) {
     if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(DeckImpactEffect);
         GDREGISTER_CLASS(DeckAtmosphereEffect);
+        GDREGISTER_CLASS(DeckArcMotion);
+        GDREGISTER_CLASS(DeckShakeField);
     }
 }
 static void uninitialize_effects(ModuleInitializationLevel) {}

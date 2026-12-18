@@ -1,0 +1,559 @@
+extends Node2D
+## Presentation-only FX director (GAME_RULES section 37).
+##
+## Pools sprite bursts, floating text, coin flights, projectiles, glows and
+## card dissolves, and owns the screen-shake field. Every entry point takes
+## only screen coordinates and visual parameters: this node never reads or
+## writes combat state, rewards or saves. When reduced motion is on, flights
+## resolve instantly, shake stays zero and pulses hold a static pose.
+##
+## Positions are root/screen space. Callers inside the page transform must add
+## desktop.PAGE_CENTER_OFFSET themselves (the overlay pass draws in root space).
+
+const COIN_SPIN := preload("res://assets/ui/coins/coin-spin.png")
+const BURSTS := {
+	"fire": preload("res://assets/production/fx/burst-fire.png"),
+	"frost": preload("res://assets/production/fx/burst-frost.png"),
+	"lightning": preload("res://assets/production/fx/burst-lightning.png"),
+	"poison": preload("res://assets/production/fx/burst-poison.png"),
+}
+const SPARK := preload("res://assets/production/fx/hit-spark.png")
+const STAR := preload("res://assets/production/fx/star-burst.png")
+const SHIELD := preload("res://assets/production/fx/shield-hex.png")
+const ARROW_UP := preload("res://assets/production/fx/arrow-up.png")
+const ARROW_DOWN := preload("res://assets/production/fx/arrow-down.png")
+const GLOWS := {
+	"gold": preload("res://assets/production/fx/fx-glow-gold.png"),
+	"teal": preload("res://assets/production/fx/fx-glow-teal.png"),
+	"violet": preload("res://assets/production/fx/fx-glow-violet.png"),
+	"green": preload("res://assets/production/fx/fx-glow-green.png"),
+	"blue": preload("res://assets/production/fx/fx-glow-blue.png"),
+	"steel": preload("res://assets/production/fx/fx-glow-steel.png"),
+	"ember": preload("res://assets/production/fx/fx-glow-ember.png"),
+}
+const SHEEN_SHADER := preload("res://shaders/button_sheen.gdshader")
+const SHIMMER_SHADER := preload("res://shaders/frame_shimmer.gdshader")
+const GLOW_PULSE_SHADER := preload("res://shaders/glow_pulse.gdshader")
+const DISSOLVE_SHADER := preload("res://shaders/card_dissolve.gdshader")
+const NOISE_TEX := preload("res://shaders/fx-dissolve-noise.png")
+const TEXT_FONT := preload("res://assets/fonts/DejaVuSerif-Bold.ttf")
+
+const POOL_BURSTS := 14
+const POOL_COINS := 22
+const POOL_TEXTS := 12
+const POOL_GLOWS := 8
+const POOL_DISSOLVE := 4
+
+var game = null
+
+var _time := 0.0
+var _bursts: Array = []
+var _coins: Array = []
+var _texts: Array = []
+var _glows: Array = []
+var _dissolves: Array = []
+var _flights: Array = []
+var _shake_native: Object = null
+var _shake_fallback := {"active": false, "elapsed": 0.0, "intensity": 0.0, "duration": 0.0}
+var _arc_native_class := ""
+var _sheen_sprite: Sprite2D = null
+var _sheen_mat: ShaderMaterial = null
+var _shimmer_sprite: Sprite2D = null
+var _shimmer_mat: ShaderMaterial = null
+var _glow_mat: ShaderMaterial = null
+
+
+class FloatText:
+	extends Control
+	var text := ""
+	var color := Color.WHITE
+	var font: Font = null
+	var font_size := 22
+	var age := 0.0
+	var duration := 1.2
+	var rise := 54.0
+
+	func _process(delta: float) -> void:
+		if not visible:
+			return
+		age += delta
+		queue_redraw()
+		if age >= duration:
+			visible = false
+
+	func _draw() -> void:
+		if font == null or text == "":
+			return
+		var t := clampf(age / duration, 0.0, 1.0)
+		var alpha := 1.0 - t * t
+		var y := -rise * t
+		draw_string(font, Vector2(-160.0, y), text, HORIZONTAL_ALIGNMENT_CENTER, 320.0,
+				font_size, Color(color, alpha))
+
+
+func setup(state) -> void:
+	game = state
+	if ClassDB.class_exists("DeckArcMotion"):
+		_arc_native_class = "DeckArcMotion"
+	if ClassDB.class_exists("DeckShakeField"):
+		_shake_native = ClassDB.instantiate("DeckShakeField")
+	_build_pools()
+
+
+func _ready() -> void:
+	z_index = 40
+	_build_pools()
+
+
+func _build_pools() -> void:
+	if _bursts.size() > 0:
+		return
+	for i in range(POOL_BURSTS):
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 2
+		add_child(s)
+		_bursts.append(s)
+	for i in range(POOL_COINS):
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 3
+		add_child(s)
+		_coins.append(s)
+	for i in range(POOL_TEXTS):
+		var t := FloatText.new()
+		t.visible = false
+		t.z_index = 4
+		add_child(t)
+		_texts.append(t)
+	for i in range(POOL_GLOWS):
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 1
+		if _glow_mat == null:
+			_glow_mat = ShaderMaterial.new()
+			_glow_mat.shader = GLOW_PULSE_SHADER
+		s.material = _glow_mat
+		add_child(s)
+		_glows.append(s)
+	for i in range(POOL_DISSOLVE):
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 5
+		var mat := ShaderMaterial.new()
+		mat.shader = DISSOLVE_SHADER
+		mat.set_shader_parameter("noise_tex", NOISE_TEX)
+		s.material = mat
+		add_child(s)
+		_dissolves.append(s)
+	_sheen_sprite = Sprite2D.new()
+	_sheen_sprite.visible = false
+	_sheen_sprite.z_index = 6
+	_sheen_mat = ShaderMaterial.new()
+	_sheen_mat.shader = SHEEN_SHADER
+	_sheen_sprite.material = _sheen_mat
+	add_child(_sheen_sprite)
+	_shimmer_sprite = Sprite2D.new()
+	_shimmer_sprite.visible = false
+	_shimmer_sprite.z_index = 6
+	_shimmer_mat = ShaderMaterial.new()
+	_shimmer_mat.shader = SHIMMER_SHADER
+	_shimmer_sprite.material = _shimmer_mat
+	add_child(_shimmer_sprite)
+
+
+func _reduced() -> bool:
+	return game != null and game.reduced_motion
+
+
+func _process(delta: float) -> void:
+	if not _reduced():
+		_time += delta
+	_update_flights(delta)
+	_update_bursts(delta)
+	_update_shake(delta)
+	_update_glows(delta)
+	_update_dissolves(delta)
+	if _sheen_mat != null:
+		_sheen_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
+	if _shimmer_mat != null:
+		_shimmer_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
+	if _glow_mat != null:
+		_glow_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
+
+
+# --- Public FX entry points -------------------------------------------------
+
+func burst(kind: String, pos: Vector2, scale := 1.0) -> void:
+	# Elemental bursts play a 4-frame strip; combat sprites show one frame.
+	var sprite: Sprite2D = _pop(_bursts)
+	if sprite == null:
+		return
+	var atlas: Texture2D = null
+	var frames := 1
+	if BURSTS.has(kind):
+		atlas = BURSTS[kind]
+		frames = 4
+	elif kind == "spark":
+		atlas = SPARK
+	elif kind == "star":
+		atlas = STAR
+	elif kind == "shield":
+		atlas = SHIELD
+	elif kind == "arrow_up":
+		atlas = ARROW_UP
+	elif kind == "arrow_down":
+		atlas = ARROW_DOWN
+	else:
+		return
+	sprite.texture = atlas
+	sprite.hframes = frames
+	sprite.frame = 0
+	sprite.position = pos
+	sprite.scale = Vector2.ONE * scale
+	sprite.modulate = Color(1, 1, 1, 1)
+	sprite.visible = true
+	_burst_life[sprite] = {"t": 0.0, "dur": 0.34 if frames > 1 else 0.45, "frames": frames}
+
+
+func float_text(pos: Vector2, text: String, color: Color, size := 22) -> void:
+	var label: FloatText = null
+	for t in _texts:
+		if not t.visible:
+			label = t
+			break
+	if label == null:
+		return
+	label.text = text
+	label.color = color
+	label.font_size = size
+	label.font = TEXT_FONT
+	label.position = pos
+	label.age = 0.0
+	label.duration = 1.25
+	label.rise = 0.0 if _reduced() else 54.0
+	label.visible = true
+	label.queue_redraw()
+
+
+func coins(from: Vector2, to: Vector2, count: int, done: Callable = Callable()) -> void:
+	if count <= 0:
+		if done.is_valid():
+			done.call()
+		return
+	if _reduced():
+		# Instant settlement: no flight, callback fires on the next frame.
+		if done.is_valid():
+			done.call()
+		return
+	var n := mini(count, 8)
+	for i in range(n):
+		var sprite: Sprite2D = null
+		for s in _coins:
+			if not s.visible:
+				sprite = s
+				break
+		if sprite == null:
+			break
+		var jitter := Vector2(randf_range(-26.0, 26.0), randf_range(-18.0, 18.0))
+		var cfg := {
+			"x0": from.x, "y0": from.y, "x1": to.x + jitter.x, "y1": to.y + jitter.y,
+			"peak": randf_range(70.0, 150.0), "dur": randf_range(0.55, 0.8),
+			"turns": randf_range(1.0, 2.0), "reduced": false,
+		}
+		sprite.texture = COIN_SPIN
+		sprite.hframes = 8
+		sprite.frame = 0
+		sprite.scale = Vector2.ONE
+		sprite.modulate = Color(1, 1, 1, 1)
+		sprite.visible = true
+		_flights.append({
+			"sprite": sprite, "cfg": cfg, "native": _make_arc(cfg),
+			"t": -float(i) * 0.07, "kind": "coin",
+			"done": done if i == 0 else Callable(),
+		})
+
+
+func projectile(from: Vector2, to: Vector2, kind: String, done: Callable = Callable()) -> void:
+	if _reduced():
+		# Skip-to-impact: land the burst immediately, no travel.
+		burst(kind, to, 1.15)
+		if done.is_valid():
+			done.call()
+		return
+	if not BURSTS.has(kind):
+		kind = "fire"
+	var sprite: Sprite2D = null
+	for s in _bursts:
+		if not s.visible:
+			sprite = s
+			break
+	if sprite == null:
+		return
+	sprite.texture = BURSTS[kind]
+	sprite.hframes = 4
+	sprite.frame = 0
+	sprite.position = from
+	sprite.scale = Vector2.ONE * 0.85
+	sprite.modulate = Color(1, 1, 1, 1)
+	sprite.visible = true
+	var cfg := {
+		"x0": from.x, "y0": from.y, "x1": to.x, "y1": to.y,
+		"peak": 60.0, "dur": 0.42, "turns": 0.0, "reduced": false,
+	}
+	_flights.append({
+		"sprite": sprite, "cfg": cfg, "native": _make_arc(cfg),
+		"t": 0.0, "kind": "projectile", "element": kind,
+		"done": done,
+	})
+	_burst_life.erase(sprite)
+
+
+func glow(kind: String, pos: Vector2, size := 220.0, duration := 0.9) -> void:
+	var sprite: Sprite2D = null
+	for s in _glows:
+		if not s.visible:
+			sprite = s
+			break
+	if sprite == null:
+		return
+	var tex: Texture2D = GLOWS.get(kind, GLOWS["gold"])
+	sprite.texture = tex
+	sprite.position = pos
+	sprite.scale = Vector2.ONE * (size / 256.0)
+	sprite.modulate = Color(1, 1, 1, 0.95)
+	sprite.visible = true
+	_glow_life[sprite] = {"t": 0.0, "dur": duration, "base": size / 256.0}
+
+
+func dissolve(rect: Rect2, texture: Texture2D) -> void:
+	var sprite: Sprite2D = null
+	for s in _dissolves:
+		if not s.visible:
+			sprite = s
+			break
+	if sprite == null:
+		return
+	sprite.texture = texture
+	sprite.position = rect.get_center()
+	sprite.scale = Vector2.ONE
+	# Stretch the texture to the card rect (frames are authored at card size).
+	if texture != null and texture.get_width() > 0:
+		sprite.scale = Vector2(rect.size.x / texture.get_width(),
+				rect.size.y / texture.get_height())
+	sprite.visible = true
+	_dissolve_life[sprite] = {"t": 0.0, "dur": 0.55}
+	var mat := sprite.material as ShaderMaterial
+	if mat != null:
+		mat.set_shader_parameter("progress", 0.0)
+
+
+func set_sheen(rect: Rect2, texture: Texture2D, on: bool) -> void:
+	if _sheen_sprite == null:
+		return
+	_sheen_sprite.visible = on and texture != null and not _reduced()
+	if not _sheen_sprite.visible:
+		return
+	_sheen_sprite.texture = texture
+	_sheen_sprite.position = rect.get_center()
+	if texture != null and texture.get_width() > 0:
+		_sheen_sprite.scale = Vector2(rect.size.x / texture.get_width(),
+				rect.size.y / texture.get_height())
+	else:
+		_sheen_sprite.scale = Vector2.ONE
+
+
+func set_shimmer(rect: Rect2, texture: Texture2D, on: bool) -> void:
+	if _shimmer_sprite == null:
+		return
+	_shimmer_sprite.visible = on and texture != null and not _reduced()
+	if not _shimmer_sprite.visible:
+		return
+	_shimmer_sprite.texture = texture
+	_shimmer_sprite.position = rect.get_center()
+	if texture != null and texture.get_width() > 0:
+		_shimmer_sprite.scale = Vector2(rect.size.x / texture.get_width(),
+				rect.size.y / texture.get_height())
+	else:
+		_shimmer_sprite.scale = Vector2.ONE
+
+
+func shake(intensity: float, duration: float) -> void:
+	if _reduced():
+		return
+	if _shake_native != null:
+		_shake_native.trigger(intensity, duration, false)
+		return
+	_shake_fallback = {"active": true, "elapsed": 0.0, "intensity": intensity,
+			"duration": duration}
+
+
+func shake_offset() -> Vector2:
+	if _reduced():
+		return Vector2.ZERO
+	if _shake_native != null:
+		if not _shake_native.is_active():
+			return Vector2.ZERO
+		return Vector2(_shake_native.offset_x(), _shake_native.offset_y())
+	if not _shake_fallback["active"]:
+		return Vector2.ZERO
+	var e: float = float(_shake_fallback["elapsed"]) / maxf(0.001, float(_shake_fallback["duration"]))
+	if e >= 1.0:
+		_shake_fallback["active"] = false
+		return Vector2.ZERO
+	var envelope := (1.0 - e) * (1.0 - e)
+	var i: float = float(_shake_fallback["intensity"])
+	return Vector2(i * envelope * sin(float(_shake_fallback["elapsed"]) * 47.0 + 1.3),
+			i * envelope * sin(float(_shake_fallback["elapsed"]) * 61.0 + 0.7) * 0.8)
+
+
+func clear_all() -> void:
+	for s in _bursts + _coins + _glows + _dissolves:
+		s.visible = false
+	for t in _texts:
+		t.visible = false
+	_flights.clear()
+	_burst_life.clear()
+	_glow_life.clear()
+	_dissolve_life.clear()
+	if _shake_native != null:
+		_shake_native.clear()
+	_shake_fallback["active"] = false
+	if _sheen_sprite != null:
+		_sheen_sprite.visible = false
+	if _shimmer_sprite != null:
+		_shimmer_sprite.visible = false
+
+
+# --- Internals --------------------------------------------------------------
+
+var _burst_life: Dictionary = {}
+var _glow_life: Dictionary = {}
+var _dissolve_life: Dictionary = {}
+
+
+func _pop(pool: Array) -> Sprite2D:
+	for s in pool:
+		if not s.visible:
+			return s
+	return null
+
+
+func _make_arc(cfg: Dictionary) -> Object:
+	if _arc_native_class == "":
+		return null
+	var arc: Object = ClassDB.instantiate(_arc_native_class)
+	arc.configure(cfg["x0"], cfg["y0"], cfg["x1"], cfg["y1"], cfg["peak"],
+			cfg["dur"], cfg["turns"], cfg["reduced"])
+	return arc
+
+
+func _sample_arc(item: Dictionary, t: float) -> Dictionary:
+	var cfg: Dictionary = item["cfg"]
+	var native: Object = item["native"]
+	if native != null:
+		return {"pos": native.sample(t), "spin": native.sample_spin(t),
+				"scale": native.sample_scale(t), "alpha": native.sample_alpha(t)}
+	# GDScript fallback mirrors native/effects/arc_motion.cpp exactly.
+	var clamped := clampf(t / maxf(0.001, float(cfg["dur"])), 0.0, 1.0)
+	var inv := 1.0 - clamped
+	var cx := (float(cfg["x0"]) + float(cfg["x1"])) * 0.5
+	var cy := (float(cfg["y0"]) + float(cfg["y1"])) * 0.5 - float(cfg["peak"])
+	var x := inv * inv * float(cfg["x0"]) + 2.0 * inv * clamped * cx + clamped * clamped * float(cfg["x1"])
+	var y := inv * inv * float(cfg["y0"]) + 2.0 * inv * clamped * cy + clamped * clamped * float(cfg["y1"])
+	var alpha := 1.0 if clamped < 0.75 else clampf((1.0 - clamped) / 0.25, 0.0, 1.0)
+	return {"pos": Vector2(x, y), "spin": float(cfg["turns"]) * TAU * clamped,
+			"scale": 1.0 + 0.25 * sin(TAU * 0.5 * clamped), "alpha": alpha}
+
+
+func _update_flights(delta: float) -> void:
+	var done_list: Array = []
+	for item in _flights.duplicate():
+		item["t"] = float(item["t"]) + delta
+		var cfg: Dictionary = item["cfg"]
+		var dur: float = float(cfg["dur"])
+		var t: float = float(item["t"])
+		if t < 0.0:
+			item["sprite"].visible = false
+			continue
+		var sample := _sample_arc(item, t)
+		var sprite: Sprite2D = item["sprite"]
+		sprite.visible = true
+		sprite.position = sample["pos"]
+		sprite.modulate = Color(1, 1, 1, float(sample["alpha"]))
+		if item["kind"] == "coin":
+			var spin: float = float(sample["spin"])
+			sprite.frame = int(absf(spin) / TAU * 8.0) % 8
+			sprite.scale = Vector2.ONE * float(sample["scale"])
+		else:
+			# Projectile: animate the elemental strip while travelling.
+			var f := clampi(int(t / dur * 4.0), 0, 3)
+			sprite.frame = f
+			sprite.scale = Vector2.ONE * 0.85
+		if t >= dur:
+			if item["kind"] == "projectile":
+				burst(str(item["element"]), Vector2(item["cfg"]["x1"], item["cfg"]["y1"]), 1.15)
+			sprite.visible = false
+			_burst_life.erase(sprite)
+			var done: Callable = item["done"]
+			if done.is_valid():
+				done_list.append(done)
+			_flights.erase(item)
+	for done in done_list:
+		done.call()
+
+
+func _update_shake(delta: float) -> void:
+	if _shake_native != null:
+		_shake_native.advance(delta)
+		return
+	if _shake_fallback["active"]:
+		_shake_fallback["elapsed"] = float(_shake_fallback["elapsed"]) + delta
+
+
+func _update_glows(delta: float) -> void:
+	for sprite in _glows.duplicate():
+		if not sprite.visible or not _glow_life.has(sprite):
+			continue
+		var life: Dictionary = _glow_life[sprite]
+		life["t"] = float(life["t"]) + delta
+		var t: float = float(life["t"]) / float(life["dur"])
+		if t >= 1.0:
+			sprite.visible = false
+			_glow_life.erase(sprite)
+			continue
+		# Quick pop in, gentle fade out.
+		var base: float = float(life["base"])
+		var s := base * (0.6 + 0.55 * minf(t * 3.0, 1.0))
+		sprite.scale = Vector2.ONE * s
+		sprite.modulate = Color(1, 1, 1, (1.0 - t) * 0.95)
+
+
+func _update_dissolves(delta: float) -> void:
+	for sprite in _dissolves.duplicate():
+		if not sprite.visible or not _dissolve_life.has(sprite):
+			continue
+		var life: Dictionary = _dissolve_life[sprite]
+		life["t"] = float(life["t"]) + delta
+		var t: float = clampf(float(life["t"]) / float(life["dur"]), 0.0, 1.0)
+		var mat := sprite.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("progress", t)
+		if t >= 1.0:
+			sprite.visible = false
+			_dissolve_life.erase(sprite)
+
+
+func _update_bursts(delta: float) -> void:
+	for sprite in _bursts.duplicate():
+		if not sprite.visible or not _burst_life.has(sprite):
+			continue
+		var life: Dictionary = _burst_life[sprite]
+		life["t"] = float(life["t"]) + delta
+		var t: float = float(life["t"]) / float(life["dur"])
+		if int(life["frames"]) > 1:
+			sprite.frame = clampi(int(t * float(life["frames"])), 0, int(life["frames"]) - 1)
+		sprite.modulate = Color(1, 1, 1, 1.0 - clampf((t - 0.55) / 0.45, 0.0, 1.0))
+		if t >= 1.0:
+			sprite.visible = false
+			_burst_life.erase(sprite)
