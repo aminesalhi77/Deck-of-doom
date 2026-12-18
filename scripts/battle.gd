@@ -8,6 +8,8 @@ const DOT_DAMAGE = 2
 const DOT_TURNS = 2
 const FROST_TURNS = 1
 const LIGHTNING_TURNS = 2
+# Original Deck of Doom rule: guard spends the action to halve the next enemy strike.
+const GUARD_DIVISOR = 2
 var player_units: Array = []
 var enemy_units: Array = []
 var player_hero: Dictionary = {}
@@ -15,6 +17,7 @@ var enemy_hero: Dictionary = {}
 var player_index := 0
 var enemy_index := 0
 var result := ""
+var guarding := false
 var log_lines: Array = []
 var history: Array = []
 const MAX_HISTORY = 100
@@ -27,6 +30,7 @@ func start(state, stage_index: int) -> bool:
 	player_index = 0
 	enemy_index = 0
 	result = ""
+	guarding = false
 	log_lines.clear()
 	history.clear()
 	for id in state.selected:
@@ -43,7 +47,7 @@ func start(state, stage_index: int) -> bool:
 		enemy_units.append(_make_card(enemy))
 	player_hero = _make_card(state.modified_card(DATA.HERO))
 	enemy_hero = _make_card({"portrait": "hollow", "name": "Hollow Lord", "strength": stage["hero"], "type": "melee", "rarity": "rare"})
-	log_lines = ["Your turn. Attack the enemy front card."]
+	log_lines = ["Your turn. Attack or guard against the enemy front card."]
 	history.append_array(log_lines)
 	return true
 
@@ -60,19 +64,38 @@ func enemy_front() -> Dictionary:
 	return enemy_units[enemy_index] if enemy_index < enemy_units.size() else enemy_hero
 
 func player_attack() -> void:
+	_player_action("attack")
+
+func player_guard() -> void:
+	_player_action("guard")
+
+func can_player_swap() -> bool:
+	return result == "" and player_index + 1 < player_units.size()
+
+func player_swap() -> bool:
+	# Invalid requests do not consume a turn or change state.
+	if not can_player_swap():
+		return false
+	_player_action("swap")
+	return true
+
+func _player_action(action: String) -> void:
 	if result != "":
 		return
 	log_lines.clear()
-	_take_turn(true)
+	guarding = false
+	_take_turn(true, action)
 	if result == "":
 		_take_turn(false)
+	# Guard protects only this enemy turn, even if the enemy could not attack.
+	guarding = false
 	if result != "":
 		log_lines.append("Victory." if result == "victory" else "Defeat.")
 	history.append_array(log_lines)
 	while history.size() > MAX_HISTORY:
 		history.pop_front()
 
-func _take_turn(is_player: bool) -> void:
+func _take_turn(is_player: bool, action: String = "attack") -> void:
 	var attacker := player_front() if is_player else enemy_front()
 	var silenced := int(attacker["effects"].get("lightning", 0)) > 0
 	var frozen := _tick_effects(attacker)
@@ -85,6 +108,16 @@ func _take_turn(is_player: bool) -> void:
 	_apply_passive(attacker, silenced)
 	if frozen:
 		log_lines.append("%s is frozen and misses a turn." % attacker["name"])
+		return
+	if is_player and action == "guard":
+		guarding = true
+		log_lines.append("%s guards against the next enemy strike." % attacker["name"])
+		return
+	if is_player and action == "swap":
+		var next_card: Dictionary = player_units[player_index + 1]
+		player_units[player_index] = next_card
+		player_units[player_index + 1] = attacker
+		log_lines.append("%s withdraws. %s takes the front." % [attacker["name"], next_card["name"]])
 		return
 	var defender := enemy_front() if is_player else player_front()
 	_strike(attacker, defender, is_player)
@@ -125,6 +158,9 @@ func _decrement_effect(effects: Dictionary, element: String) -> void:
 
 func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> void:
 	var attack := int(attacker["strength"])
+	if not is_player and guarding:
+		attack = ceili(float(attack) / GUARD_DIVISOR)
+		log_lines.append("Guard reduces the incoming strike to %d." % attack)
 	var retaliation := int(defender["strength"]) if attacker["type"] == "melee" else 0
 	defender["strength"] = maxi(0, int(defender["strength"]) - attack)
 	attacker["strength"] = maxi(0, int(attacker["strength"]) - retaliation)

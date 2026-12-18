@@ -1,0 +1,29 @@
+# C++ effects GDExtension
+
+Deck of Doom's gameplay, rules, saves and UI routing remain GDScript. This directory implements an original, presentation-only C++17 impact burst and a Godot 4.7 GDExtension adapter. C++ receives only visual coordinates, elapsed time and the reduced-motion preference: it cannot change combat state or grant rewards. The desktop requests a burst on an attack and draws its returned spark positions; it clears the burst on leaving battle. If the class is not available the existing simple GDScript flash remains as a gameplay-independent fallback.
+
+## Installed target
+
+- The repository includes `bin/libdeck_effects.linux.template_release.x86_64.so`, a Linux x86-64 build used for both debug and release configurations. Source and reproducible build instructions are included. This is a deliberately committed runtime artifact so that the intended Linux PC build can load without compiling on first open.
+- `deck_effects.gdextension` targets **Godot 4.7 or newer**. Other OS/CPU targets are not supplied yet and require matching builds and descriptor entries. Opening the project on an unsupported target can report a missing compatible GDExtension library; the fallback does not suppress Godot's loader error.
+- The `thirdparty/godot-cpp` submodule is pinned to a specific commit with a 4.7 API description. Initialize it before rebuilding: `git submodule update --init thirdparty/godot-cpp`.
+- A source-built rendererless Godot 4.7 passed the native GDExtension and desktop integration smoke tests. A fresh headless editor import also completed, though the minimal editor reports missing fontconfig. One earlier import of the existing cache aborted on shutdown; a subsequent editor run and fresh-project import exited successfully. Real GPU rendering, the effect's appearance, audio and native compatibility on actual CachyOS still need verification.
+
+## Rebuild on Linux x86-64
+
+Install a C++17 compiler, Python and SCons, initialize the submodule, then from the repository root:
+
+```sh
+scons -C native/effects platform=linux target=template_release arch=x86_64 build_profile=build_profile.json -j2
+```
+
+Only the Linux x86-64 binary is currently included; rebuild from source for another ABI or platform. `build_profile.json` limits the Godot C++ bindings while retaining the base classes needed by the bindings themselves.
+
+Standalone native core test (build output outside the repository):
+
+```sh
+c++ -std=c++17 -Wall -Wextra -Werror -pedantic native/effects/impact_burst.cpp native/effects/test_impact_burst.cpp -o /tmp/deck-impact-test
+/tmp/deck-impact-test
+```
+
+After importing the project in Godot 4.7, run `godot --headless --path . --script res://tests/native_effect_smoke.gd` and the other smoke tests. Only read spark indices below `count()`; the adapter safely returns zero for invalid indices. Reduced motion emits one stationary fading marker. Visual review must verify legibility and non-motion feedback.

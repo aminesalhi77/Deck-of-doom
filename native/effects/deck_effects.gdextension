@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "deck_effects_library_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+linux.debug.x86_64 = "res://native/effects/bin/libdeck_effects.linux.template_release.x86_64.so"
+linux.release.x86_64 = "res://native/effects/bin/libdeck_effects.linux.template_release.x86_64.so"

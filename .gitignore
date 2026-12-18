@@ -1,2 +1,6 @@
 .godot/
 *.import
+*.os
+.sconsign.dblite
+*.gd.uid
+*.gdextension.uid
