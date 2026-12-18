@@ -27,6 +27,11 @@ const TOWN_HALL = preload("res://assets/production/town/town-hall-source.png")
 const VAULT_BG = preload("res://assets/production/vault/vault-backdrop-source.png")
 const FX_STAR_RAYS = preload("res://assets/production/fx/fx-star-rays.png")
 const RECORDS_MEDALLION = preload("res://assets/production/models/records-medallion.glb")
+const ARENA_BG = preload("res://assets/production/arena/arena-source.png")
+const ARENA_TOTEM = preload("res://assets/production/models/arena-totem.glb")
+const SHOP_FRONT = preload("res://assets/production/shop/shop-front-source.png")
+const FX_COINS = preload("res://assets/production/fx/fx-coins.png")
+const PEDESTAL = preload("res://assets/production/models/octagonal-pedestal-blockout.glb")
 const RARITY_COLORS = {
 	"common": Color("a9b9c5"),
 	"uncommon": Color("78ce9b"),
@@ -138,6 +143,13 @@ var results_t := 0.0
 var results_victory := true
 var town_viewport: SubViewport = null
 var town_medallion_spin: Node3D = null
+# Arena screen: circuit totem viewport.
+var arena_viewport: SubViewport = null
+var arena_totem_spin: Node3D = null
+# Market showcase pedestals and the purchase celebration.
+var shop_showcases: Array = []
+var shop_fx_index := -1
+var shop_fx_t := 0.0
 # Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
 var battle_arena: SubViewport = null
 var battle_arena_spin: Node3D = null
@@ -166,6 +178,8 @@ func _ready() -> void:
 	_build_summon_gate()
 	_build_battle_arena()
 	_build_town_viewport()
+	_build_arena_viewport()
+	_build_shop_showcases()
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -176,6 +190,9 @@ func _process(delta: float) -> void:
 	_update_battle_fx()
 	_update_results(delta)
 	_update_town(delta)
+	_update_arena(delta)
+	_update_shop(delta)
+	_update_shop_fx(delta)
 	if game.reduced_motion and not dragging:
 		world_offset = target_offset
 	if transition_active:
@@ -221,6 +238,7 @@ func _draw() -> void:
 			"shop": _draw_desktop_shop()
 			"inventory": _draw_desktop_inventory()
 			"town": _draw_desktop_town()
+			"arena": _draw_desktop_arena()
 			"battle": _draw_desktop_battle()
 			_: _draw_desktop_unavailable()
 		draw_set_transform(Vector2.ZERO)
@@ -664,34 +682,54 @@ func _update_results(delta: float) -> void:
 func _draw_results_overlay() -> void:
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.94))
 	var survivors: int = battle.player_units.size() - battle.player_index
+	var arena_mode := battle_arena_tier >= 0
 	if results_victory:
 		var stars: int = game.stars_for(survivors)
-		_text(SERIF_BOLD, "STAGE %02d CLEARED" % (stage_index + 1), Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, str(GAME_STATE.STAGES[stage_index]["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		if arena_mode:
+			var won_bout: Dictionary = GAME_STATE.ARENA_BOUTS[battle_arena_tier]
+			_text(SERIF_BOLD, "BOUT WON", Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "%s  ·  THE ASHEN CIRCUIT" % str(won_bout["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_text(SERIF_BOLD, "STAGE %02d CLEARED" % (stage_index + 1), Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, str(GAME_STATE.STAGES[stage_index]["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		# Three stars slam in sequence with a rays burst behind each earned star.
-		for i in range(3):
-			var start := 0.15 + float(i) * 0.3
-			var slam := clampf((results_t - start) / 0.28, 0.0, 1.0)
-			if slam <= 0.0:
-				continue
-			var c1 := 1.70158
-			var c3 := c1 + 1.0
-			var eased := 1.0 + c3 * pow(slam - 1.0, 3.0) + c1 * pow(slam - 1.0, 2.0)
-			var star_scale := 0.4 + 0.6 * eased
-			var center := Vector2(950 + i * 140, 350)
-			var earned := i < stars
-			if earned and slam < 1.0:
-				var ray_size := 130.0 + slam * 250.0
-				draw_texture_rect(FX_STAR_RAYS, Rect2(center - Vector2.ONE * ray_size * 0.5, Vector2.ONE * ray_size), false, Color(1, 0.95, 0.8, 0.75 * (1.0 - slam)))
-			var star_rect := Rect2(center - Vector2.ONE * 46.0 * star_scale, Vector2.ONE * 92.0 * star_scale)
-			draw_texture_rect(STAR_ICON, star_rect, false, Color(1, 1, 1, 1.0 if earned else 0.16))
+		if not arena_mode:
+			for i in range(3):
+				var start := 0.15 + float(i) * 0.3
+				var slam := clampf((results_t - start) / 0.28, 0.0, 1.0)
+				if slam <= 0.0:
+					continue
+				var c1 := 1.70158
+				var c3 := c1 + 1.0
+				var eased := 1.0 + c3 * pow(slam - 1.0, 3.0) + c1 * pow(slam - 1.0, 2.0)
+				var star_scale := 0.4 + 0.6 * eased
+				var center := Vector2(950 + i * 140, 350)
+				var earned := i < stars
+				if earned and slam < 1.0:
+					var ray_size := 130.0 + slam * 250.0
+					draw_texture_rect(FX_STAR_RAYS, Rect2(center - Vector2.ONE * ray_size * 0.5, Vector2.ONE * ray_size), false, Color(1, 0.95, 0.8, 0.75 * (1.0 - slam)))
+				var star_rect := Rect2(center - Vector2.ONE * 46.0 * star_scale, Vector2.ONE * 92.0 * star_scale)
+				draw_texture_rect(STAR_ICON, star_rect, false, Color(1, 1, 1, 1.0 if earned else 0.16))
 		var coins_shown := int(float(battle_reward) * clampf(results_t / 0.8, 0.0, 1.0))
+		if arena_mode:
+			# The purse itself is the trophy: a coin burst behind the count-up.
+			var burst := clampf(results_t / 0.6, 0.0, 1.0)
+			var burst_size := 260.0 + burst * 180.0
+			draw_texture_rect(FX_COINS, Rect2(Vector2(950, 380) - Vector2.ONE * burst_size * 0.5, Vector2.ONE * burst_size), false, Color(1, 0.95, 0.8, 0.85 * (1.0 - burst)))
 		_text(SERIF_BOLD, "+%d COINS" % coins_shown, Rect2(590, 452, 1000, 56), 40, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		var verdict := "The Ashen Road remembers." if stars >= 3 else ("The road takes its due." if stars == 2 else "Every scar is a lesson.")
-		_text(SANS, "%d / 3 STARS  ·  %s" % [stars, verdict], Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		if arena_mode:
+			_text(SANS, "The circuit pays in full. No stars are kept here.", Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			var verdict := "The Ashen Road remembers." if stars >= 3 else ("The road takes its due." if stars == 2 else "Every scar is a lesson.")
+			_text(SANS, "%d / 3 STARS  ·  %s" % [stars, verdict], Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_text(SERIF_BOLD, "THE ROAD CONTINUES", Rect2(590, 170, 1000, 48), 34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "Defeat at Stage %02d  ·  %s" % [stage_index + 1, str(GAME_STATE.STAGES[stage_index]["name"])], Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		if arena_mode:
+			var lost_bout: Dictionary = GAME_STATE.ARENA_BOUTS[battle_arena_tier]
+			_text(SERIF_BOLD, "BOUT LOST", Rect2(590, 170, 1000, 48), 34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "%s  ·  The circuit keeps its coins." % str(lost_bout["name"]), Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_text(SERIF_BOLD, "THE ROAD CONTINUES", Rect2(590, 170, 1000, 48), 34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "Defeat at Stage %02d  ·  %s" % [stage_index + 1, str(GAME_STATE.STAGES[stage_index]["name"])], Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(SANS, "Your deck will remember this. The circle still answers.", Rect2(590, 380, 1000, 26), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	# Survivor pips: fallen first, survivors lit.
 	var pip_start := 1090.0 - 8.0 * 44.0 * 0.5 + 22.0
@@ -701,7 +739,7 @@ func _draw_results_overlay() -> void:
 		draw_circle(pip_center, 11.0, Color(GOLD, 0.85) if alive else Color(0.12, 0.15, 0.16, 0.9))
 		draw_circle(pip_center, 11.0, Color(GOLD, 0.35), false, 1.5)
 	_text(SANS, "SURVIVORS  %d / %d" % [survivors, battle.player_units.size()], Rect2(590, 618, 1000, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_button(Rect2(940, 800, 300, 56), "RETURN TO CAMPAIGN", true)
+	_draw_button(Rect2(940, 800, 300, 56), "RETURN TO ARENA" if arena_mode else "RETURN TO CAMPAIGN", true)
 
 func _build_town_viewport() -> void:
 	# Town trophy: original records-medallion GLB under warm/cool gallery light.
@@ -816,9 +854,123 @@ func _desktop_town_click(pos: Vector2) -> void:
 			_navigate(str(entry[1]))
 			return
 
+func _arena_bout_rects() -> Array:
+	return [
+		Rect2(830, 300, 1035, 160),
+		Rect2(830, 480, 1035, 160),
+		Rect2(830, 660, 1035, 160),
+	]
+
+func _build_arena_viewport() -> void:
+	# Circuit totem: original arena-totem GLB under firelight.
+	arena_viewport = SubViewport.new()
+	arena_viewport.size = Vector2i(470, 400)
+	arena_viewport.transparent_bg = true
+	arena_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(arena_viewport)
+	var scene_root := Node3D.new()
+	arena_viewport.add_child(scene_root)
+	arena_totem_spin = Node3D.new()
+	scene_root.add_child(arena_totem_spin)
+	var totem := ARENA_TOTEM
+	if totem is PackedScene:
+		var instance: Node = totem.instantiate()
+		if instance is Node3D:
+			var idol := instance as Node3D
+			arena_totem_spin.add_child(idol)
+			var bounds := _node_bounds(idol)
+			var longest: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
+			if longest > 0.001:
+				var factor := 2.9 / longest
+				idol.scale = Vector3.ONE * factor
+				bounds = _node_bounds(idol)
+				idol.position.x -= bounds.position.x + bounds.size.x * 0.5
+				idol.position.y -= bounds.position.y
+				idol.position.z -= bounds.position.z + bounds.size.z * 0.5
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 1.9, 5.4)
+	camera.rotation_degrees = Vector3(-6, 0, 0)
+	camera.fov = 42.0
+	arena_viewport.add_child(camera)
+	camera.current = true
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-38, -25, 0)
+	key_light.light_color = Color("ffd9a6")
+	key_light.light_energy = 1.5
+	arena_viewport.add_child(key_light)
+	var rim := OmniLight3D.new()
+	rim.position = Vector3(-2.4, 3.0, -1.4)
+	rim.light_color = Color("7fb8d8")
+	rim.light_energy = 12.0
+	rim.omni_range = 8.0
+	arena_viewport.add_child(rim)
+	var ember := OmniLight3D.new()
+	ember.position = Vector3(1.8, 1.2, 2.0)
+	ember.light_color = Color("ffb066")
+	ember.light_energy = 10.0
+	ember.omni_range = 7.0
+	arena_viewport.add_child(ember)
+
+func _update_arena(delta: float) -> void:
+	if arena_totem_spin != null and modal == "arena" and not game.reduced_motion:
+		arena_totem_spin.rotation.y += delta * 0.35
+
+func _draw_desktop_arena() -> void:
+	_draw_page_backdrop(ARENA_BG)
+	_section_header("THE ASHEN CIRCUIT", "Exhibition bouts", "Three fixed bouts, fixed purses. No stars, no stage progress — coin and crowns only.")
+	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Circuit totem trophy in its own viewport.
+	_draw_box(Rect2(305, 300, 470, 550), Color("101d23", 0.94), Color(GOLD, 0.45))
+	_text(SERIF_BOLD, "CIRCUIT TOTEM", Rect2(325, 320, 430, 30), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	if arena_viewport != null:
+		draw_texture_rect(arena_viewport.get_texture(), Rect2(325, 356, 430, 400), false)
+	_text(SANS, "BOUTS PAY INTO YOUR PURSE", Rect2(325, 776, 430, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Exhibition rules: no stars, no stage progress.", Rect2(325, 802, 430, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	# Lantern warmth on the backdrop (image-space anchors on the lit brazier).
+	var lamp_a := 0.7
+	var lamp_b := 0.7
+	if native_atmosphere != null:
+		lamp_a = native_atmosphere.sample_lantern(6, elapsed, game.reduced_motion)
+		lamp_b = native_atmosphere.sample_lantern(7, elapsed, game.reduced_motion)
+	draw_texture_rect(WORLD_LIGHT, Rect2(1420, 140, 300, 160), true, Color(1.0, 0.6, 0.26, 0.20 * lamp_a))
+	draw_texture_rect(WORLD_LIGHT, Rect2(260, 120, 260, 140), true, Color(1.0, 0.6, 0.26, 0.14 * lamp_b))
+	# Three bout rows with ENTER buttons.
+	var rects := _arena_bout_rects()
+	var flavor := ["Clean scrap. No elements yet.", "Fire joins the circuit.", "Fire and frost both. Bring your best."]
+	for tier in range(rects.size()):
+		var rect: Rect2 = rects[tier]
+		var bout: Dictionary = GAME_STATE.ARENA_BOUTS[tier]
+		var hovered := _hovered(rect)
+		_draw_box(rect, Color("1e3439") if hovered else Color("16272d"), Color(GOLD, 0.85) if hovered else Color(GOLD, 0.5))
+		_text(SERIF_BOLD, str(bout["name"]), Rect2(rect.position.x + 30, rect.position.y + 22, 700, 34), 24, INK)
+		_text(SANS, "PURSE  %d COINS   ·   RIVAL %s   ·   +%d STRENGTH" % [int(bout["purse"]), str(bout["hero"]), int(bout["modifier"])], Rect2(rect.position.x + 30, rect.position.y + 64, 900, 22), 13, GOLD)
+		_text(SANS, flavor[tier], Rect2(rect.position.x + 30, rect.position.y + 96, 900, 22), 12, MUTED)
+		_draw_button(Rect2(1600, rect.position.y + 55, 230, 50), "ENTER BOUT", true)
+	if notice != "":
+		_text(SANS, notice, Rect2(305, 872, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _desktop_arena_click(pos: Vector2) -> void:
+	var rects := _arena_bout_rects()
+	for tier in range(rects.size()):
+		if Rect2(1600, rects[tier].position.y + 55, 230, 50).has_point(pos):
+			if not game.deck_ready():
+				notice = "Select exactly eight units in your deck first."
+				return
+			if battle.start_arena(game, tier):
+				stage_index = -1
+				battle_arena_tier = tier
+				_reset_battle_reward()
+				_transition_to("battle")
+				notice = ""
+			return
+
 func _draw_desktop_battle() -> void:
-	var stage: Dictionary = GAME_STATE.STAGES[stage_index]
-	_section_header("BATTLE  /  STAGE %02d  ·  %s" % [stage_index + 1, stage["name"]], stage["subtitle"], "")
+	if battle_arena_tier >= 0:
+		var arena_bout: Dictionary = GAME_STATE.ARENA_BOUTS[battle_arena_tier]
+		_section_header("THE ASHEN CIRCUIT  /  %s" % str(arena_bout["name"]), "Exhibition bout · purse %d coins · no stars, no stage progress." % int(arena_bout["purse"]), "")
+	else:
+		var stage: Dictionary = GAME_STATE.STAGES[stage_index]
+		_section_header("BATTLE  /  STAGE %02d  ·  %s" % [stage_index + 1, stage["name"]], stage["subtitle"], "")
 	_draw_battle_field()
 	if notice != "":
 		_text(SANS, notice, Rect2(850, 882, 840, 24), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
@@ -847,11 +999,17 @@ func _draw_desktop_battle() -> void:
 	if battle.result != "":
 		result_label = "DEFEAT"
 		if battle.result == "victory":
-			var earned_stars: int = game.stars_for(battle.player_units.size() - battle.player_index)
-			if battle_reward_pending:
-				result_label = "VICTORY  ·  %d/3 STARS  ·  REWARD NOT SAVED" % earned_stars
+			if battle_arena_tier >= 0:
+				if battle_reward_pending:
+					result_label = "VICTORY  ·  PURSE NOT SAVED"
+				else:
+					result_label = "VICTORY  ·  +%d COINS" % battle_reward
 			else:
-				result_label = "VICTORY  ·  %d/3 STARS  ·  +%d COINS" % [earned_stars, battle_reward]
+				var earned_stars: int = game.stars_for(battle.player_units.size() - battle.player_index)
+				if battle_reward_pending:
+					result_label = "VICTORY  ·  %d/3 STARS  ·  REWARD NOT SAVED" % earned_stars
+				else:
+					result_label = "VICTORY  ·  %d/3 STARS  ·  +%d COINS" % [earned_stars, battle_reward]
 	if battle.result == "":
 		_draw_button(Rect2(882, 647, 100, 74), "ATTACK", true)
 		_draw_button(Rect2(988, 647, 100, 74), "GUARD", false)
@@ -1273,7 +1431,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_ESCAPE:
-			_navigate("campaign" if modal == "battle" else "")
+			_navigate(("arena" if battle_arena_tier >= 0 else "campaign") if modal == "battle" else "")
 		KEY_1:
 			_navigate("")
 		KEY_2:
@@ -1374,6 +1532,7 @@ func _desktop_click(pos: Vector2) -> void:
 		"shop": _desktop_shop_click(pos)
 		"inventory": _desktop_inventory_click(pos)
 		"town": _desktop_town_click(pos)
+		"arena": _desktop_arena_click(pos)
 		"battle": _desktop_battle_click(pos)
 		_:
 			if Rect2(862, 685, 450, 65).has_point(pos):
@@ -1417,6 +1576,7 @@ func _desktop_campaign_click(pos: Vector2) -> void:
 				notice = "Select exactly eight units in your deck first."
 			elif battle.start(game, i):
 				stage_index = i
+				battle_arena_tier = -1
 				_reset_battle_reward()
 				_transition_to("battle")
 				notice = ""
@@ -1532,7 +1692,7 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 func _desktop_battle_click(pos: Vector2) -> void:
 	if results_open:
 		if Rect2(940, 800, 300, 56).has_point(pos):
-			_navigate("campaign")
+			_navigate("arena" if battle_arena_tier >= 0 else "campaign")
 		return
 	if swap_picker_open:
 		var offsets: Array = battle.player_swap_offsets()
@@ -1696,6 +1856,11 @@ func _is_interactive(pos: Vector2) -> bool:
 		"town":
 			for entry in _town_services():
 				if (entry[0] as Rect2).has_point(pos - Vector2(PAGE_CENTER_OFFSET)):
+					return true
+			return false
+		"arena":
+			for rect in _arena_bout_rects():
+				if rect.has_point(pos):
 					return true
 			return false
 		"battle":
@@ -2054,7 +2219,7 @@ func _desktop_summon_click(pos: Vector2) -> void:
 # --- Market -------------------------------------------------------------------
 
 func _draw_desktop_shop() -> void:
-	_draw_page_backdrop(DECK_TABLE)
+	_draw_page_backdrop(SHOP_FRONT)
 	_section_header("THE MARKET", "Recovered relics", "Trade campaign coins for permanent artifacts. Each relic can be owned once.")
 	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	var sale: Array = []
@@ -2068,8 +2233,27 @@ func _draw_desktop_shop() -> void:
 		var owned: bool = game.artifacts_owned.has(id)
 		all_owned = all_owned and owned
 		var rect := Rect2(305 + i * 526, 330, 496, 430)
+		# Soft drop shadow grounds each relic card on the table.
+		draw_rect(rect.grow(7), Color(0, 0, 0, 0.5))
 		_draw_box(rect, Color("182b30") if not owned else Color("15241f"), Color(GOLD, 0.7) if not owned else Color("4a5b50"))
-		draw_texture_rect(RELIC_ICONS.get(id, ICONS["shop"]), Rect2(rect.position.x + 178, 356, 140, 140), false)
+		if i < shop_showcases.size() and shop_showcases[i] != null:
+			var showcase: Dictionary = shop_showcases[i]
+			draw_texture_rect((showcase["view"] as SubViewport).get_texture(), Rect2(rect.position.x + 178, 356, 140, 140), false)
+		else:
+			draw_texture_rect(RELIC_ICONS.get(id, ICONS["shop"]), Rect2(rect.position.x + 178, 356, 140, 140), false)
+		# Purchase celebration: shockwave, rising coins and a card flash.
+		if shop_fx_index == i:
+			var fx := clampf(shop_fx_t / 0.9, 0.0, 1.0)
+			var shock := 160.0 + fx * 640.0
+			draw_texture_rect(FX_SHOCKWAVE, Rect2(Vector2(rect.position.x + 248, 426) - Vector2.ONE * shock * 0.5, Vector2.ONE * shock), false, Color(1, 0.92, 0.7, 0.85 * (1.0 - fx)))
+			for coin_i in range(3):
+				var rise := clampf((fx - float(coin_i) * 0.12) / 0.6, 0.0, 1.0)
+				if rise <= 0.0 or rise >= 1.0:
+					continue
+				var coin_x := rect.position.x + 148.0 + float(coin_i) * 90.0
+				var coin_y := 560.0 - rise * 190.0
+				draw_texture_rect(FX_COINS, Rect2(coin_x, coin_y, 74, 74), false, Color(1, 1, 1, 1.0 - rise * 0.85))
+			draw_rect(rect, Color(1, 0.95, 0.8, 0.35 * (1.0 - fx)))
 		_text(SERIF_BOLD, item["name"], Rect2(rect.position.x + 20, 516, 456, 32), 23, INK, HORIZONTAL_ALIGNMENT_CENTER)
 		var bonus := "+%d STRENGTH" % int(item["flat"]) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % int(item["percent"])
 		_text(SANS, bonus, Rect2(rect.position.x + 20, 556, 456, 22), 14, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2102,9 +2286,96 @@ func _desktop_shop_click(pos: Vector2) -> void:
 			var outcome: Dictionary = game.purchase_artifact(id)
 			if outcome["ok"]:
 				notice = "%s acquired and saved." % str(outcome["item"]["name"])
+				shop_fx_index = i
+				shop_fx_t = 0.0
 			else:
 				notice = str(outcome["error"])
 			return
+
+# --- Market showcase --------------------------------------------------------
+
+func _shop_sale_ids() -> Array:
+	var ids := []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0:
+			ids.append(str(artifact["id"]))
+	return ids
+
+func _build_shop_showcases() -> void:
+	# Three pedestal vignettes: shared GLB plinth, billboarded relic icon, warm/cool light.
+	var sale_ids := _shop_sale_ids()
+	for tier in range(sale_ids.size()):
+		var view := SubViewport.new()
+		view.size = Vector2i(240, 240)
+		view.transparent_bg = true
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(view)
+		var scene_root := Node3D.new()
+		view.add_child(scene_root)
+		var spin := Node3D.new()
+		scene_root.add_child(spin)
+		var pedestal := PEDESTAL
+		if pedestal is PackedScene:
+			var instance: Node = pedestal.instantiate()
+			if instance is Node3D:
+				var plinth := instance as Node3D
+				spin.add_child(plinth)
+				var bounds := _node_bounds(plinth)
+				var longest: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
+				if longest > 0.001:
+					var factor := 1.7 / longest
+					plinth.scale = Vector3.ONE * factor
+					bounds = _node_bounds(plinth)
+					plinth.position.x -= bounds.position.x + bounds.size.x * 0.5
+					plinth.position.y -= bounds.position.y
+					plinth.position.z -= bounds.position.z + bounds.size.z * 0.5
+		var icon_quad := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.15, 1.15)
+		icon_quad.mesh = quad
+		var icon_mat := StandardMaterial3D.new()
+		icon_mat.albedo_texture = RELIC_ICONS.get(str(sale_ids[tier]), ICONS["shop"])
+		icon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		icon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		icon_quad.material_override = icon_mat
+		icon_quad.position = Vector3(0, 1.3, 0)
+		spin.add_child(icon_quad)
+		var camera := Camera3D.new()
+		camera.position = Vector3(0, 1.45, 3.1)
+		camera.rotation_degrees = Vector3(-7, 0, 0)
+		camera.fov = 45.0
+		view.add_child(camera)
+		camera.current = true
+		var warm := OmniLight3D.new()
+		warm.position = Vector3(1.6, 2.2, 1.6)
+		warm.light_color = Color("ffd9a0")
+		warm.light_energy = 9.0
+		warm.omni_range = 6.0
+		view.add_child(warm)
+		var cool := OmniLight3D.new()
+		cool.position = Vector3(-1.7, 2.4, -1.2)
+		cool.light_color = Color("7ec8de")
+		cool.light_energy = 7.0
+		cool.omni_range = 6.0
+		view.add_child(cool)
+		shop_showcases.append({"view": view, "spin": spin})
+
+func _update_shop(delta: float) -> void:
+	if modal != "shop":
+		return
+	for i in range(shop_showcases.size()):
+		var showcase: Dictionary = shop_showcases[i]
+		var spin: Node3D = showcase["spin"]
+		if spin != null and not game.reduced_motion:
+			spin.rotation.y += delta * (0.5 + 0.15 * float(i))
+			spin.position.y = sin(elapsed * 1.6 + float(i) * 2.1) * 0.06
+
+func _update_shop_fx(delta: float) -> void:
+	if shop_fx_index >= 0:
+		shop_fx_t += delta
+		if shop_fx_t >= 0.9:
+			shop_fx_index = -1
+			shop_fx_t = 0.0
 
 # --- Summon 3D gate (original runtime-built primitive assembly) ---------------
 
