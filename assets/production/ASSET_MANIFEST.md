@@ -89,3 +89,14 @@ The 3D arena rings/obelisks/ground/camera/lights are built at runtime from primi
 | `shaders/portal_vortex.gdshader` | Vortex surface on `VortexDisc`; `u_time`/`u_progress` uniforms | Hand-written additive spatial shader (polar swirl harmonics); appearance unverified. |
 
 The gate still carries the two rune rings and glow caps; particles are CPUParticles3D with a billboard quad. Camera dolly, light ramp and motes freeze under reduced motion. Reveal choreography values (0.45 s fly, 0.55 s shock, 0.9 s beam window) are original and untested for feel.
+
+## Results & Town Hall additions (pass 4)
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `town/town-hall-source.png` | Town Hall page backdrop (great hall, empty center floor) | Generated individually from prompt; viewed once; not reviewed in-engine. |
+| `vault/vault-backdrop-source.png` | Artifacts screen backdrop (niche wall, empty pedestals) | Generated individually from prompt; viewed once; not reviewed in-engine. |
+| `fx/fx-star-rays.png` | Rays burst behind stars during the results slam (also reusable) | Procedural ImageMagick radial lines, blurred and black-keyed; viewed once; unverified in-engine. |
+| `models/records-medallion.glb` | Town trophy in a 430x250 SubViewport (star, inset, ring, stem, plinth; 6 meshes) | Authored programmatically with trimesh (extruded polygon + primitives); AABB-normalized at runtime; framing unverified. |
+
+Town service icons reuse `ui/icons/{campaign,forge,shop,summon}.png`. Medallion spin and trophy light are runtime-only; reduced motion parks the spin.
