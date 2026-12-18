@@ -1,0 +1,92 @@
+extends SceneTree
+
+const GAME = preload("res://scripts/game_state.gd")
+const SAVE = "user://deck_of_doom_summon_txn_test.json"
+var failures := 0
+
+class FailingSave extends "res://scripts/game_state.gd":
+	func _replace_save_file(_from_path: String, _to_path: String) -> Error:
+		return ERR_CANT_CREATE
+
+func _initialize() -> void:
+	_cleanup()
+	var state = GAME.new()
+	state.save_path = SAVE
+	state.rng.seed = 12345
+	_check(state._pool_valid(), "summon pool validates")
+	_check(not state.summon(5)["ok"], "unsupported count rejected")
+	_check(not state.summon(1)["ok"] and state.coins == 0, "insufficient funds rejected without mutation")
+	state.coins = 100
+	var one: Dictionary = state.summon(1)
+	_check(one["ok"], "single summon commits with exact funds")
+	_check(state.summon_count == 1, "counter advances once")
+	_check(state.summon_history.size() == 1, "one receipt recorded")
+	var receipt: Dictionary = one["receipt"]
+	_check(receipt["count"] == 1 and receipt["results"].size() == 1, "receipt describes the batch")
+	_check(state.coins == 100 - 100 + int(receipt["refunds"]), "debit and refund reconcile")
+	_check(state.owned.size() >= 10, "collection only grows")
+	# Deterministic persistence round trip.
+	var restored = GAME.new()
+	restored.save_path = SAVE
+	restored.load_save()
+	_check(restored.summon_count == state.summon_count and restored.owned == state.owned, "summon state persists")
+	_check(restored.summon_history.size() == 1, "history persists")
+	# Guarantee seam: pure helpers, exact expectations.
+	var all_common := ["warden", "guard", "lancer", "sentinel", "warden", "guard", "lancer", "sentinel", "warden", "guard"]
+	_check(not state._ids_have_rare_plus(all_common), "all-common batch detected")
+	_check(state._ids_have_rare_plus(["tide_wraith"]), "rare+ batch detected")
+	# Twenty seeded ten-pulls must all satisfy the disclosed guarantee.
+	state.coins = 1000000
+	for trial in range(20):
+		state.rng.seed = 4000 + trial
+		var ten: Dictionary = state.summon(10)
+		_check(ten["ok"], "ten summon commits (trial %d)" % trial)
+		var ids: Array = []
+		for entry in ten["receipt"]["results"]:
+			ids.append(str(entry["id"]))
+		_check(state._ids_have_rare_plus(ids), "ten-pull guarantee holds (trial %d)" % trial)
+		_check(ids.size() == 10, "ten-pull yields ten results (trial %d)" % trial)
+	# Direct commit seam on a fresh state: one known duplicate, one known new unit.
+	var craft_state = GAME.new()
+	craft_state.save_path = SAVE + ".craft"
+	craft_state.coins = 1000
+	var batch: Dictionary = craft_state._commit_batch(2, 200, ["warden", "ash_colossus"])
+	_check(batch["ok"], "crafted batch commits")
+	var batch_receipt: Dictionary = batch["receipt"]
+	_check(craft_state.coins == 825, "crafted debit minus one dupe refund reconciles")
+	_check(int(batch_receipt["refunds"]) == 25, "known duplicate refunds exactly 25")
+	_check(craft_state.summon_history.size() == 1, "crafted batch appends one receipt")
+	_check(craft_state.owned.has("ash_colossus") and craft_state.owned.count("warden") == 1, "new unit grants and duplicates never copy")
+	# Save failure rolls the entire batch back.
+	var failing = FailingSave.new()
+	failing.save_path = SAVE + ".failing"
+	failing.coins = 500
+	var before_owned: Array = failing.owned.duplicate()
+	var failed: Dictionary = failing.summon(1)
+	_check(not failed["ok"] and "cancelled" in str(failed["error"]), "save failure reports cancellation")
+	_check(failing.coins == 500 and failing.owned == before_owned and failing.summon_history.is_empty(), "save failure rolls back coins, collection and history")
+	# v3 migration: legacy saves keep the starter collection and upgrade to v4.
+	var legacy = GAME.new()
+	legacy.save_path = SAVE + ".legacy"
+	var file := FileAccess.open(legacy.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 3, "coins": 40, "selected": ["warden", "scout", "guard", "archer", "lancer", "slinger", "veteran", "bowyer"], "completed": 2}))
+	file.close()
+	legacy.load_save()
+	_check(legacy.owned.size() == 10 and legacy.artifacts_owned.size() == 3, "v3 save migrates to the starter collection")
+	_check(legacy.save(), "migrated save writes")
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(legacy.save_path))
+	_check(int(written.get("version", 0)) == 4, "migration upgrades the save version")
+	_cleanup()
+	if failures == 0:
+		print("Summon transaction smoke tests passed")
+	quit(1 if failures > 0 else 0)
+
+func _cleanup() -> void:
+	for path in [SAVE, SAVE + ".tmp", SAVE + ".craft", SAVE + ".craft.tmp", SAVE + ".failing", SAVE + ".failing.tmp", SAVE + ".legacy", SAVE + ".legacy.tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		push_error("Summon transaction smoke test failed: " + message)
+		failures += 1

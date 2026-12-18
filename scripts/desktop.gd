@@ -14,6 +14,15 @@ const CARD_FRAMES = {
 	"unit-epic": preload("res://assets/cards/frames/unit-epic.png"),
 	"unit-legendary": preload("res://assets/cards/frames/unit-legendary.png"),
 }
+const BATTLE_BACKDROP = preload("res://assets/production/battle/battle-backdrop-source.png")
+const RALLY_ICON = preload("res://assets/production/battle/icon-rally.png")
+const FX_SLASH = preload("res://assets/production/battle/fx-slash.png")
+const STAR_ICON = preload("res://assets/ui/icons/rank-star.png")
+const FX_SHOCKWAVE = preload("res://assets/production/fx/fx-shockwave.png")
+const FX_RUNE_MOTE = preload("res://assets/production/fx/fx-rune-mote.png")
+const FX_BEAM = preload("res://assets/production/fx/fx-beam.png")
+const PORTAL_VORTEX_SHADER = preload("res://shaders/portal_vortex.gdshader")
+const PORTAL_ARCH = preload("res://assets/production/models/summon-portal-arch.glb")
 const RARITY_COLORS = {
 	"common": Color("a9b9c5"),
 	"uncommon": Color("78ce9b"),
@@ -25,17 +34,57 @@ const NAV_ICONS = {
 	"town": preload("res://assets/production/navigation/ready/icon-world.png"),
 	"campaign": preload("res://assets/production/navigation/ready/icon-campaign.png"),
 	"deck": preload("res://assets/production/navigation/ready/icon-deck.png"),
+	"summon": preload("res://assets/ui/icons/summon.png"),
+	"shop": preload("res://assets/ui/icons/shop.png"),
 	"inventory": preload("res://assets/production/navigation/ready/icon-inventory.png"),
 }
-const WORLD_FOG = preload("res://assets/production/environment/fog-overlay-alpha.png")
+const DECK_TABLE = preload("res://assets/production/deck/deck-table-v2-source.png")
+const SUMMON_CHAMBER = preload("res://assets/production/summon/summon-chamber-source.png")
+const SUMMON_CIRCLE = preload("res://assets/production/summon/summon-circle.png")
+const FX_RING = preload("res://assets/production/fx/fx-ring.png")
+const FX_SPARK = preload("res://assets/production/fx/fx-spark.png")
+const LIGHT_SHAFT = preload("res://assets/production/fx/light-shaft.png")
+const LOCK_ICON = preload("res://assets/ui/icons/locked.png")
+const BUTTON_PRIMARY = preload("res://assets/ui/buttons/primary.png")
+const BUTTON_PRIMARY_HOVER = preload("res://assets/ui/buttons/primary-hover.png")
+const BUTTON_SECONDARY = preload("res://assets/ui/buttons/secondary.png")
+const BUTTON_SECONDARY_HOVER = preload("res://assets/ui/buttons/secondary-hover.png")
+const RELIC_ICONS = {
+	"ember_idol": preload("res://assets/production/shop/icon-ember-idol.png"),
+	"tide_charm": preload("res://assets/production/shop/icon-tide-charm.png"),
+	"grave_bell": preload("res://assets/production/shop/icon-grave-bell.png"),
+}
+const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
+const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")
+# WORLD_CLOUDS, WORLD_RAYS, WORLD_LIGHT and native_atmosphere are inherited from hub.gd.
+const WORLD_OVERLAP := 120.0
+# Image coordinates selected from existing illuminated window clusters.
+const WORLD_LANTERNS = [
+	{"page": 0, "point": Vector2(1036, 538), "radius": 42.0},
+	{"page": 1, "point": Vector2(689, 442), "radius": 46.0},
+	{"page": 1, "point": Vector2(829, 461), "radius": 40.0},
+	{"page": 1, "point": Vector2(971, 469), "radius": 42.0},
+	{"page": 1, "point": Vector2(1084, 485), "radius": 48.0},
+	{"page": 1, "point": Vector2(982, 338), "radius": 38.0},
+	{"page": 1, "point": Vector2(1226, 341), "radius": 38.0},
+	{"page": 1, "point": Vector2(1256, 407), "radius": 42.0},
+	{"page": 1, "point": Vector2(1129, 209), "radius": 32.0},
+]
+# Image-space anchors follow visible water; visual alignment needs renderer review.
+const WATER_GLINTS = [
+	[Vector2(963, 465), Vector2(894, 517), Vector2(853, 531), Vector2(885, 557), Vector2(949, 570), Vector2(960, 597), Vector2(922, 627), Vector2(826, 649), Vector2(688, 684), Vector2(523, 709)],
+	[Vector2(305, 464), Vector2(275, 482), Vector2(326, 501), Vector2(371, 523), Vector2(282, 544), Vector2(234, 570), Vector2(260, 596), Vector2(333, 619), Vector2(447, 644), Vector2(564, 660)],
+]
 const MOTION_TOGGLE = Rect2(1600, 985, 270, 64)
 
 const WORLD_VIEW = Rect2(45, 126, 1395, 828)
 const NAV_ITEMS = [
 	{"id": "", "name": "WORLD", "icon": "town", "key": "1"},
 	{"id": "campaign", "name": "CAMPAIGN", "icon": "campaign", "key": "2"},
-	{"id": "deck", "name": "YOUR DECK", "icon": "deck", "key": "3"},
-	{"id": "inventory", "name": "ARTIFACTS", "icon": "inventory", "key": "4"},
+	{"id": "deck", "name": "DECK", "icon": "deck", "key": "3"},
+	{"id": "summon", "name": "SUMMON", "icon": "summon", "key": "4"},
+	{"id": "shop", "name": "MARKET", "icon": "shop", "key": "5"},
+	{"id": "inventory", "name": "ARTIFACTS", "icon": "inventory", "key": "6"},
 ]
 const WORLD_PLACES = [
 	{"id": "treasure", "label": "TREASURE TOWER", "pos": Vector2(200, 165), "page": 0},
@@ -48,7 +97,7 @@ const WORLD_PLACES = [
 	{"id": "forge", "label": "FORGE", "pos": Vector2(335, 380), "page": 1},
 	{"id": "alchemist", "label": "ALCHEMIST", "pos": Vector2(800, 380), "page": 1},
 	{"id": "summon", "label": "SUMMON", "pos": Vector2(235, 618), "page": 1},
-	{"id": "market", "label": "MARKET", "pos": Vector2(900, 618), "page": 1},
+	{"id": "shop", "label": "MARKET", "pos": Vector2(900, 618), "page": 1},
 ]
 const PAGE_CENTER_OFFSET := Vector2(-130, 0)
 var page_draw_active := false
@@ -57,6 +106,38 @@ var desktop_message := ""
 var confirm_retreat := false
 var pending_route := ""
 var history_open := false
+var battle_guide_open := false
+# Deck screen state
+var deck_filter := "all"
+var deck_page := 0
+var deck_focus := ""
+# Summon presentation state: commits live in game_state; this only plays receipts.
+const SUMMON_CHANNEL_TIME := 0.9
+const SUMMON_FLASH_TIME := 0.25
+const SUMMON_REVEAL_STEP := 0.12
+const SUMMON_SHOCK_TIME := 0.55
+const SUMMON_FLY_TIME := 0.45
+var summon_phase := "idle"
+var summon_phase_t := 0.0
+# Portal choreography: phase-driven vortex/camera/light, shockwave, card fly-ins.
+var summon_shock_t := SUMMON_SHOCK_TIME
+var summon_arrivals: Dictionary = {}
+var summon_portal_progress := 0.0
+var summon_vortex_time := 0.0
+var summon_camera: Camera3D = null
+var summon_portal_light: OmniLight3D = null
+var summon_motes: CPUParticles3D = null
+var summon_vortex_mat: ShaderMaterial = null
+# Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
+var battle_arena: SubViewport = null
+var battle_arena_spin: Node3D = null
+var fx_spawn: Dictionary = {}
+var swap_picker_open := false
+var summon_flash := 0.0
+var summon_reveal_i := 0
+var summon_receipt: Dictionary = {}
+var summon_viewport: SubViewport = null
+var summon_gate: Node3D = null
 var history_offset := 0
 var transition_active := false
 var transition_elapsed := 0.0
@@ -71,11 +152,17 @@ func _ready() -> void:
 	# The native extension is optional for gameplay; rules do not depend on it.
 	if ClassDB.class_exists("DeckImpactEffect"):
 		native_impact = ClassDB.instantiate("DeckImpactEffect")
+	# The shared atmosphere instance is created by hub.gd's _ready via super._ready().
+	_build_summon_gate()
+	_build_battle_arena()
 
 func _process(delta: float) -> void:
 	super._process(delta)
 	if native_impact != null:
 		native_impact.advance(delta)
+	_update_summon(delta)
+	_update_battle_arena(delta)
+	_update_battle_fx()
 	if game.reduced_motion and not dragging:
 		world_offset = target_offset
 	if transition_active:
@@ -117,6 +204,8 @@ func _draw() -> void:
 		match modal:
 			"campaign": _draw_desktop_campaign()
 			"deck": _draw_desktop_deck()
+			"summon": _draw_desktop_summon()
+			"shop": _draw_desktop_shop()
 			"inventory": _draw_desktop_inventory()
 			"battle": _draw_desktop_battle()
 			_: _draw_desktop_unavailable()
@@ -125,25 +214,40 @@ func _draw() -> void:
 	_draw_desktop_navigation()
 	if history_open and modal == "battle":
 		_draw_history()
+	if battle_guide_open and modal == "battle":
+		_draw_battle_guide()
 	if confirm_retreat:
 		_draw_retreat_confirmation()
 	if transition_active:
+		# Gold-edged panels sweep in from both sides, meet at the seam, then part.
 		var fraction := transition_elapsed / transition_duration
-		var opacity := 1.0 - absf(2.0 * fraction - 1.0)
-		draw_rect(Rect2(0, 0, 1920, 1080), Color(0.01, 0.018, 0.022, opacity * 0.88))
+		var cover := 1.0 - absf(2.0 * fraction - 1.0)
+		var panel_w := 960.0 * cover
+		var veil := Color(0.01, 0.018, 0.022, 0.97)
+		draw_rect(Rect2(0, 0, panel_w, 1080), veil)
+		draw_rect(Rect2(1920 - panel_w, 0, panel_w, 1080), veil)
+		if cover > 0.002 and cover < 0.998:
+			var edge := Color(GOLD, 0.35 + 0.45 * cover)
+			draw_line(Vector2(panel_w, 0), Vector2(panel_w, 1080), edge, 2.0)
+			draw_line(Vector2(1920 - panel_w, 0), Vector2(1920 - panel_w, 1080), edge, 2.0)
+		if cover > 0.92:
+			draw_rect(Rect2(0, 0, 1920, 1080), Color(1.0, 0.93, 0.75, (cover - 0.92) / 0.08 * 0.22))
 
 func _draw_desktop_header() -> void:
 	draw_rect(Rect2(0, 0, 1920, 96), Color("101e25"))
 	draw_line(Vector2(0, 95), Vector2(1920, 95), Color(GOLD, 0.65), 2)
 	_text(SERIF_BOLD, "DECK OF DOOM", Rect2(35, 22, 440, 34), 27, INK)
 	_text(SANS, "THE ASHEN ROAD", Rect2(37, 62, 350, 18), 11, GOLD)
+	if game.save_blocked:
+		_text(SANS, game.load_error, Rect2(455, 34, 680, 32), 13, Color("ffb4a4"))
 	_text(SANS, "CAMPAIGN PROGRESS", Rect2(1175, 28, 260, 18), 11, MUTED)
 	_text(SANS, "%d / %d STAGES" % [game.completed, GAME_STATE.STAGES.size()], Rect2(1175, 50, 260, 22), 15, INK)
 	draw_texture_rect(ICONS["gold"], Rect2(1536, 25, 42, 42), false)
 	_text(SANS, "%d COINS" % game.coins, Rect2(1589, 38, 245, 25), 16, GOLD)
 
 func _nav_rect(index: int) -> Rect2:
-	return Rect2(55 + index * 370, 974, 350, 80)
+	# Six entries must end before MOTION_TOGGLE at x=1600.
+	return Rect2(55 + index * 257, 974, 245, 80)
 
 func _draw_desktop_navigation() -> void:
 	# Persistent bottom navigation is drawn above each page and below dialogs.
@@ -158,26 +262,50 @@ func _draw_desktop_navigation() -> void:
 		draw_rect(rect, Color(GOLD, 0.8 if active else 0.32), false, 2 if active else 1)
 		if active:
 			draw_rect(Rect2(rect.position.x + 8, rect.position.y + 4, rect.size.x - 16, 3), GOLD)
-		draw_texture_rect(NAV_ICONS[item["icon"]], Rect2(rect.position.x + 14, rect.position.y + 5, 70, 70), false)
-		_text(SANS, item["name"], Rect2(rect.position.x + 88, rect.position.y + 25, 205, 24), 15, INK if active else MUTED)
-		_text(SANS, item["key"], Rect2(rect.end.x - 39, rect.position.y + 27, 24, 20), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_texture_rect(NAV_ICONS[item["icon"]], Rect2(rect.position.x + 8, rect.position.y + 12, 56, 56), false)
+		_text(SANS, item["name"], Rect2(rect.position.x + 70, rect.position.y + 24, 142, 24), 14, INK if active else MUTED)
+		_text(SANS, item["key"], Rect2(rect.end.x - 34, rect.position.y + 27, 24, 20), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
 	_text(SANS, "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL", Rect2(1605, 1008, 260, 20), 12, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if desktop_message != "":
 		_text(SANS, desktop_message, Rect2(1600, 959, 270, 18), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
 
+func _world_panel_rect(page: int) -> Rect2:
+	var scroll := world_offset / 720.0 * WORLD_VIEW.size.x
+	if page == 0:
+		return Rect2(WORLD_VIEW.position - Vector2(scroll, 0), WORLD_VIEW.size)
+	return Rect2(WORLD_VIEW.position + Vector2(WORLD_VIEW.size.x - WORLD_OVERLAP - scroll, 0), Vector2(WORLD_VIEW.size.x + WORLD_OVERLAP, WORLD_VIEW.size.y))
+
 func _world_marker_position(place: Dictionary) -> Vector2:
 	var local: Vector2 = place["pos"]
-	return WORLD_VIEW.position + Vector2(local.x / 1138.0 * WORLD_VIEW.size.x + (float(place["page"]) - world_offset / 720.0) * WORLD_VIEW.size.x, local.y)
+	var panel := _world_panel_rect(int(place["page"]))
+	return panel.position + Vector2(local.x / 1138.0 * panel.size.x, local.y)
+
+func _world_atmosphere_state() -> Vector3:
+	if native_atmosphere != null:
+		return native_atmosphere.sample(elapsed, world_offset, game.reduced_motion)
+	# Static, readable fallback when the platform has no native effect build.
+	return Vector3(0, 0, 0.65)
 
 func _draw_desktop_world() -> void:
-	_draw_world_segment(LEFT_WORLD, 0)
-	_draw_world_segment(RIGHT_WORLD, 1)
-	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.3))
-	# A small crop shift creates slow atmospheric drift, without moving controls.
-	var fog_size := WORLD_FOG.get_size()
-	var fog_shift := 24.0 if game.reduced_motion else 24.0 + 20.0 * sin(elapsed * 0.12)
-	draw_texture_rect_region(WORLD_FOG, WORLD_VIEW, Rect2(fog_shift, 0, fog_size.x - 48.0, fog_size.y), Color(1, 1, 1, 0.22))
+	_draw_world_segment(WORLD_WILDS, 0)
+	_draw_world_segment(WORLD_SETTLEMENT, 1)
+	_draw_water_glints()
+	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.22))
+	var atmosphere := _world_atmosphere_state()
+	# Cropping an oversized transparent texture keeps moving effects within the world view.
+	var cloud_size := WORLD_CLOUDS.get_size()
+	draw_texture_rect_region(WORLD_CLOUDS, WORLD_VIEW, Rect2(40.0 + atmosphere.x, 0, cloud_size.x - 80.0, cloud_size.y), Color(1, 1, 1, 0.20))
+	# A slower, faint lower bank gives the valley a second depth plane.
+	var lower_motion := Vector3(0, 0, 0.65)
+	if native_atmosphere != null:
+		lower_motion = native_atmosphere.sample(elapsed * 0.65 + 13.0, world_offset * 0.7, game.reduced_motion)
+	var lower_bank := Rect2(WORLD_VIEW.position + Vector2(0, WORLD_VIEW.size.y * 0.60), Vector2(WORLD_VIEW.size.x, WORLD_VIEW.size.y * 0.32))
+	draw_texture_rect_region(WORLD_CLOUDS, lower_bank, Rect2(40.0 + lower_motion.x, 0, cloud_size.x - 80.0, cloud_size.y), Color(0.78, 0.86, 1.0, 0.09))
+	var rays_size := WORLD_RAYS.get_size()
+	draw_texture_rect_region(WORLD_RAYS, WORLD_VIEW, Rect2(40.0 + atmosphere.y, 0, rays_size.x - 80.0, rays_size.y), Color(1, 1, 1, 0.17 * atmosphere.z))
+	_draw_world_lanterns()
+	_draw_world_embers()
 	draw_rect(WORLD_VIEW, Color(GOLD, 0.4), false, 1)
 	for place in WORLD_PLACES:
 		var p: Vector2 = _world_marker_position(place)
@@ -201,18 +329,77 @@ func _draw_desktop_world() -> void:
 	_text(SERIF, objective, Rect2(1505, 690, 335, 30), 18, INK)
 	_text(SANS, "Open Campaign to continue.", Rect2(1505, 734, 335, 22), 13, MUTED)
 
+func _world_source_rect(texture: Texture2D, panel: Rect2) -> Rect2:
+	var texture_size := texture.get_size()
+	var aspect := panel.size.x / panel.size.y
+	var source_size := Vector2(minf(texture_size.x, texture_size.y * aspect), minf(texture_size.y, texture_size.x / aspect))
+	return Rect2((texture_size - source_size) / 2.0, source_size)
+
+func _world_art_position(texture: Texture2D, page: int, pixel: Vector2) -> Vector2:
+	var panel := _world_panel_rect(page)
+	var source := _world_source_rect(texture, panel)
+	return panel.position + (pixel - source.position) / source.size * panel.size
+
 func _draw_world_segment(texture: Texture2D, page: int) -> void:
-	var left := WORLD_VIEW.position.x + page * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x
-	var visible_left := maxf(left, WORLD_VIEW.position.x)
-	var visible_right := minf(left + WORLD_VIEW.size.x, WORLD_VIEW.end.x)
-	if visible_right <= visible_left:
+	var panel := _world_panel_rect(page)
+	var visible := panel.intersection(WORLD_VIEW)
+	if visible.size.x <= 0.0 or visible.size.y <= 0.0:
 		return
-	# Preserve source proportions while cropping vertically for the landscape view.
-	var source_height := 720.0 * WORLD_VIEW.size.y / WORLD_VIEW.size.x
-	var source_y := 300.0
-	var source_x := (visible_left - left) / WORLD_VIEW.size.x * 720.0
-	var source_width := (visible_right - visible_left) / WORLD_VIEW.size.x * 720.0
-	draw_texture_rect_region(texture, Rect2(visible_left, WORLD_VIEW.position.y, visible_right - visible_left, WORLD_VIEW.size.y), Rect2(source_x, source_y, source_width, source_height))
+	var source := _world_source_rect(texture, panel)
+	var relative := (visible.position - panel.position) / panel.size
+	var visible_source := Rect2(source.position + relative * source.size, visible.size / panel.size * source.size)
+	draw_texture_rect_region(texture, visible, visible_source)
+
+func _draw_water_glints() -> void:
+	if native_atmosphere == null:
+		return
+	for page in range(2):
+		var texture: Texture2D = WORLD_WILDS if page == 0 else WORLD_SETTLEMENT
+		var panel := _world_panel_rect(page)
+		for i in range(WATER_GLINTS[page].size()):
+			var wave: Vector3 = native_atmosphere.sample_water_glint(page * 10 + i, elapsed, game.reduced_motion)
+			var center := _world_art_position(texture, page, WATER_GLINTS[page][i]) + Vector2(wave.x, wave.y)
+			var glint := Rect2(center - Vector2(22, 2), Vector2(44, 4))
+			var visible := glint.intersection(WORLD_VIEW).intersection(panel)
+			if visible.size.x <= 0.0 or visible.size.y <= 0.0:
+				continue
+			var mask_pos := (visible.position - glint.position) / glint.size * WORLD_LIGHT.get_size()
+			var mask_size := visible.size / glint.size * WORLD_LIGHT.get_size()
+			draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(mask_pos, mask_size), Color(0.70, 0.85, 1.0, wave.z))
+
+func _draw_world_lanterns() -> void:
+	for i in range(WORLD_LANTERNS.size()):
+		var lamp: Dictionary = WORLD_LANTERNS[i]
+		var page: int = lamp["page"]
+		var texture: Texture2D = WORLD_WILDS if page == 0 else WORLD_SETTLEMENT
+		var intensity := 0.65
+		if native_atmosphere != null:
+			intensity = native_atmosphere.sample_lantern(i, elapsed, game.reduced_motion)
+		var center := _world_art_position(texture, page, lamp["point"])
+		var radius: float = lamp["radius"]
+		var glow := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+		var visible := glow.intersection(WORLD_VIEW).intersection(_world_panel_rect(page))
+		if visible.size.x <= 0.0 or visible.size.y <= 0.0:
+			continue
+		var source_pos := (visible.position - glow.position) / glow.size * WORLD_LIGHT.get_size()
+		var source_size := visible.size / glow.size * WORLD_LIGHT.get_size()
+		draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), Color(1.0, 0.62, 0.27, 0.24 * intensity))
+
+func _draw_world_embers() -> void:
+	if native_atmosphere == null:
+		return
+	for i in range(12):
+		var ember: Vector3 = native_atmosphere.sample_ember(i, elapsed, game.reduced_motion)
+		if ember.z <= 0.0:
+			continue
+		var center := WORLD_VIEW.position + Vector2(ember.x * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, ember.y * WORLD_VIEW.size.y)
+		var sprite := Rect2(center - Vector2(8, 8), Vector2(16, 16))
+		var visible := sprite.intersection(WORLD_VIEW)
+		if visible.size.x <= 0.0 or visible.size.y <= 0.0:
+			continue
+		var source_pos := (visible.position - sprite.position) / sprite.size * WORLD_LIGHT.get_size()
+		var source_size := visible.size / sprite.size * WORLD_LIGHT.get_size()
+		draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), Color(1.0, 0.62, 0.28, ember.z))
 
 func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
 	var featured: bool = place["id"] == "campaign"
@@ -233,50 +420,183 @@ func _section_header(kicker: String, title: String, subtitle: String) -> void:
 	_text(SANS, subtitle, Rect2(305, 220, 1400, 23), 14, MUTED)
 
 func _draw_desktop_campaign() -> void:
-	_section_header("CHAPTER I  /  THE ASHEN ROAD", "Beyond the ruins", "Win each battle to unlock the next stage. Cleared stages can be replayed.")
-	for i in range(GAME_STATE.STAGES.size()):
+	_section_header("CHAPTER I  /  THE ASHEN ROAD", "Beyond the ruins", "Win each battle to unlock the next stage. Keep more units alive for up to 3 stars and a bigger first-clear bonus.")
+	for slot in range(STAGES_PER_PAGE):
+		var i: int = campaign_page * STAGES_PER_PAGE + slot
+		if i >= GAME_STATE.STAGES.size():
+			break
 		var stage: Dictionary = GAME_STATE.STAGES[i]
-		var rect := Rect2(305 + i * 526, 303, 496, 477)
+		var rect := Rect2(305 + slot * 526, 303, 496, 477)
 		var unlocked: bool = i <= game.completed
 		var cleared: bool = i < game.completed
 		_draw_box(rect, Color("1e3439") if unlocked and _hovered(rect) else (Color("16272d") if unlocked else Color("111d22")), Color(GOLD, 0.9) if unlocked and _hovered(rect) else (Color(GOLD, 0.7) if unlocked else Color("39494c")))
 		_text(SANS, "STAGE 0%d" % (i + 1), Rect2(rect.position.x + 30, 333, 420, 20), 13, GOLD if unlocked else MUTED)
+		var intel := "NO ELEMENTS" if i == 0 else ("FIRE / FROST" if i == 1 else ("FROST / POISON / LIGHTNING" if i == 3 else ("FIRE / FROST / POISON" if i == 4 else "ALL FOUR ELEMENTS")))
+		_text(SANS, "HERO %d  ·  %s" % [stage["hero"], intel], Rect2(rect.position.x + 30, 359, 436, 20), 10, MUTED)
 		draw_texture_rect(ICONS["campaign" if i == 0 else ("dungeon" if i == 1 else "arena")], Rect2(rect.position.x + 155, 387, 185, 185), false, Color(1, 1, 1, 1 if unlocked else 0.35))
+		# Best star rating for this stage, painted over the intel art.
+		var stars_earned := int(game.stars.get(str(i), 0))
+		for star in range(3):
+			var star_rect := Rect2(rect.position.x + 205 + star * 30, 545, 26, 26)
+			draw_texture_rect(STAR_ICON, star_rect, false, Color(1, 1, 1, 1.0 if star < stars_earned else 0.2))
 		_text(SERIF_BOLD, stage["name"], Rect2(rect.position.x + 20, 592, 456, 36), 23, INK if unlocked else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(SANS, stage["subtitle"], Rect2(rect.position.x + 20, 641, 456, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "%d COINS  ·  FIRST CLEAR" % (60 + i * 30), Rect2(rect.position.x + 20, 675, 456, 22), 12, GOLD if unlocked else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "%d COINS  ·  %s" % [GAME_STATE.REPLAY_REWARD if cleared else 60 + i * 30, "REPLAY" if cleared else "FIRST CLEAR"], Rect2(rect.position.x + 20, 675, 456, 22), 12, GOLD if unlocked else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(Rect2(rect.position.x + 73, 715, 350, 45), "REPLAY" if cleared else ("ENTER BATTLE" if unlocked else "LOCKED"), unlocked)
+	_draw_button(Rect2(835, 808, 180, 48), "PREVIOUS", campaign_page > 0)
+	_text(SANS, "PAGE %d / %d" % [campaign_page + 1, ceili(float(GAME_STATE.STAGES.size()) / STAGES_PER_PAGE)], Rect2(1030, 822, 200, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(Rect2(1245, 808, 180, 48), "NEXT", (campaign_page + 1) * STAGES_PER_PAGE < GAME_STATE.STAGES.size())
 	_text(SANS, "DECK: %d / 8 UNITS" % game.selected.size(), Rect2(305, 836, 500, 24), 14, GOLD)
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 882, 1050, 25), 14, Color("e6ad94"))
 	_draw_button(Rect2(1465, 841, 405, 62), "EDIT YOUR DECK", false)
 
+func _deck_filtered_units() -> Array:
+	var units: Array = []
+	for unit in game.all_units():
+		if deck_filter == "melee" and unit["type"] != "melee":
+			continue
+		if deck_filter == "ranged" and unit["type"] != "ranged":
+			continue
+		units.append(unit)
+	return units
+
+func _deck_card_rect(slot: int) -> Rect2:
+	return Rect2(305 + (slot % 6) * 196, 348 + int(slot / 6) * 257, 180, 245)
+
+func _deck_page_count(units: Array) -> int:
+	return maxi(1, ceili(float(units.size()) / 12.0))
+
+func _deck_hovered_id(units: Array, start: int) -> String:
+	for slot in range(mini(12, units.size() - start)):
+		if _hovered(_deck_card_rect(slot)):
+			return str(units[start + slot]["id"])
+	return ""
+
+func _deck_focus_id(units: Array, start: int) -> String:
+	if deck_focus != "" and not game.unit_by_id(deck_focus).is_empty():
+		return deck_focus
+	var hovered := _deck_hovered_id(units, start)
+	if hovered != "":
+		return hovered
+	if units.size() > start:
+		return str(units[start]["id"])
+	return ""
+
 func _draw_desktop_deck() -> void:
-	_section_header("YOUR COLLECTION", "Build your lineup", "Select eight units. Selection order determines the order they enter battle.")
-	_draw_box(Rect2(305, 270, 1565, 82), Color("1a3034"), Color(GOLD, 0.6))
-	_draw_portrait(GAME_STATE.HERO, Rect2(320, 277, 48, 68))
-	_text(SERIF_BOLD, GAME_STATE.HERO["name"], Rect2(383, 284, 500, 28), 20, INK)
-	_text(SANS, "HERO  ·  MELEE  ·  %d STRENGTH" % game.modified_card(GAME_STATE.HERO)["strength"], Rect2(383, 320, 700, 20), 12, GOLD)
-	_text(SANS, "FIXED HERO", Rect2(1600, 301, 230, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	for i in range(GAME_STATE.UNITS.size()):
-		var unit: Dictionary = GAME_STATE.UNITS[i]
-		var rect := Rect2(305 + (i % 5) * 317, 384 + int(i / 5) * 202, 297, 177)
-		var selected: bool = game.selected.has(unit["id"])
-		_draw_box(rect, Color("293e40") if _hovered(rect) else (Color("1c3034") if selected else Color("142229")), Color(GOLD, 0.9) if _hovered(rect) else (Color(GOLD, 0.72) if selected else Color("405257")))
-		_draw_portrait(unit, Rect2(rect.position.x + 12, rect.position.y + 12, 82, 153))
-		draw_rect(Rect2(rect.position.x + 12, rect.position.y + 12, 82, 153), Color(GOLD, 0.35), false, 1)
-		_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 106, rect.position.y + 20, 178, 25), 14, INK)
-		_text(SANS, "%s  ·  %d STR" % [unit["type"].to_upper(), game.modified_card(unit)["strength"]], Rect2(rect.position.x + 106, rect.position.y + 62, 180, 20), 11, MUTED)
-		var trait_label := str(unit.get("element", "")).to_upper()
-		if unit.get("passive", "") == "regenerate":
-			trait_label = "REGEN +1"
-		_text(SANS, str(unit.get("rarity", "common")).to_upper(), Rect2(rect.position.x + 106, rect.position.y + 90, 180, 18), 11, RARITY_COLORS.get(unit.get("rarity", "common"), TEAL))
-		_text(SANS, trait_label, Rect2(rect.position.x + 106, rect.position.y + 111, 180, 18), 10, TEAL)
-		_text(SANS, "LINEUP  #%d" % (game.selected.find(unit["id"]) + 1) if selected else "+  ADD TO LINEUP", Rect2(rect.position.x + 106, rect.position.y + 139, 180, 20), 11, GOLD if selected else MUTED)
-	_text(SANS, "READY FOR BATTLE  ·  %d / 8 UNITS" % game.selected.size() if game.deck_ready() else "SELECT EXACTLY EIGHT UNITS  ·  %d / 8" % game.selected.size(), Rect2(305, 842, 800, 24), 14, GOLD if game.deck_ready() else Color("e59c84"))
+	_section_header("YOUR COLLECTION", "Build your lineup", "Select eight owned units; arrows on a lineup card set battle order. Sealed cards open the Summon rite.")
+	_draw_box(Rect2(305, 258, 775, 78), Color("1a3034"), Color(GOLD, 0.6))
+	_draw_portrait(GAME_STATE.HERO, Rect2(320, 265, 48, 64))
+	_text(SERIF_BOLD, GAME_STATE.HERO["name"], Rect2(383, 270, 460, 28), 20, INK)
+	_text(SANS, "HERO  ·  MELEE  ·  %d STRENGTH" % game.modified_card(GAME_STATE.HERO)["strength"], Rect2(383, 304, 480, 20), 12, GOLD)
+	var filters := [{"id": "all", "label": "ALL"}, {"id": "melee", "label": "MELEE"}, {"id": "ranged", "label": "RANGED"}]
+	for i in range(3):
+		var chip := Rect2(1100 + i * 125, 277, 110, 40)
+		var active: bool = deck_filter == filters[i]["id"]
+		_draw_box(chip, Color("2a4046") if active or _hovered(chip) else Color("15252b"), Color(GOLD, 0.85 if active else 0.4))
+		_text(SANS, filters[i]["label"], Rect2(chip.position.x, chip.position.y + 10, chip.size.x, 20), 12, GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var units := _deck_filtered_units()
+	deck_page = clampi(deck_page, 0, _deck_page_count(units) - 1)
+	var start := deck_page * 12
+	for slot in range(mini(12, units.size() - start)):
+		_draw_deck_card(units[start + slot], _deck_card_rect(slot))
+	_draw_deck_detail(_deck_focus_id(units, start))
+	# Pagination and readiness row
+	_draw_button(Rect2(305, 862, 130, 44), "PREVIOUS", deck_page > 0)
+	_draw_button(Rect2(445, 862, 130, 44), "NEXT", deck_page < _deck_page_count(units) - 1)
+	_text(SANS, "PAGE %d / %d  ·  %d SHOWN" % [deck_page + 1, _deck_page_count(units), mini(12, units.size() - start)], Rect2(590, 874, 320, 20), 12, MUTED)
+	_text(SANS, ("READY FOR BATTLE  ·  %d / 8 UNITS" % game.selected.size()) if game.deck_ready() else ("SELECT EXACTLY EIGHT  ·  %d / 8" % game.selected.size()), Rect2(770, 874, 370, 20), 13, GOLD if game.deck_ready() else Color("e59c84"))
+	_draw_button(Rect2(1150, 862, 315, 50), "VIEW CAMPAIGN", true)
 	if notice != "":
-		_text(SANS, notice, Rect2(305, 889, 900, 24), 13, MUTED)
-	_draw_button(Rect2(1465, 839, 405, 64), "VIEW CAMPAIGN", true)
+		_text(SANS, notice, Rect2(305, 918, 1150, 22), 13, Color("e6ad94"))
+
+func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
+	var id: String = unit["id"]
+	var owned: bool = game.owned.has(id)
+	var selected: bool = game.selected.has(id)
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var hover := _hovered(rect)
+	draw_rect(rect, Color("1d3238") if hover else Color("132229"))
+	if hover or selected:
+		for i in range(4, 0, -1):
+			draw_rect(rect.grow(float(i) * 2.0), Color(glow, (0.10 if selected else 0.07) * float(i)))
+	draw_rect(rect, Color(GOLD, 0.9 if hover else (0.75 if selected else 0.35)), false, 2 if (hover or selected) else 1)
+	var portrait := Rect2(rect.position.x + 14, rect.position.y + 14, 152, 138)
+	draw_rect(portrait, Color("17282d"))
+	draw_rect(portrait.grow(-2), Color(glow, 0.25), false, 1)
+	draw_line(portrait.position + Vector2(8, 8), portrait.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
+	draw_line(Vector2(portrait.end.x - 8, portrait.position.y + 8), Vector2(portrait.position.x + 8, portrait.end.y - 8), Color(GOLD, 0.10), 1)
+	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
+	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 8, rect.position.y + 156, 164, 20), 13, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var trait_label := str(unit.get("element", "")).to_upper()
+	if unit.get("passive", "") == "regenerate":
+		trait_label = "REGEN +1"
+	var type_line := str(unit["type"]).to_upper() + ("  ·  " + trait_label if trait_label != "" else "")
+	_text(SANS, type_line, Rect2(rect.position.x + 8, rect.position.y + 178, 164, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]), Rect2(rect.position.x + 8, rect.position.y + 196, 164, 24), 17, GOLD if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 8, rect.position.y + 222, 164, 14), 9, glow if owned else Color("6c7c80"), HORIZONTAL_ALIGNMENT_CENTER)
+	if not owned:
+		draw_rect(rect, Color(0.02, 0.04, 0.05, 0.62))
+		draw_texture_rect(LOCK_ICON, Rect2(rect.position.x + 66, rect.position.y + 58, 48, 48), false)
+		_text(SANS, "SEALED", Rect2(rect.position.x + 8, rect.position.y + 114, 164, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	if selected:
+		var badge := Rect2(rect.end.x - 46, rect.position.y + 8, 38, 26)
+		draw_rect(badge, Color("0d1a20", 0.92))
+		draw_rect(badge, Color(GOLD, 0.8), false, 1)
+		_text(SANS, "#%d" % (game.selected.find(id) + 1), Rect2(badge.position.x, badge.position.y + 4, badge.size.x, 18), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "\u2039", Rect2(rect.position.x + 6, rect.position.y + 4, 34, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "\u203a", Rect2(rect.position.x + 44, rect.position.y + 4, 34, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if hover and not game.reduced_motion:
+		var sweep := fposmod(elapsed * 0.7, 1.0)
+		var x := rect.position.x - 40.0 + sweep * (rect.size.x + 80.0)
+		draw_rect(Rect2(x, rect.position.y, 22, rect.size.y), Color(1, 1, 1, 0.05))
+
+func _draw_deck_detail(id: String) -> void:
+	var panel := Rect2(1490, 258, 380, 592)
+	_draw_box(panel, Color("14252b"), Color(GOLD, 0.5))
+	var unit := game.unit_by_id(id)
+	if unit.is_empty():
+		_text(SANS, "Select a card to inspect it.", Rect2(1510, 320, 340, 24), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var owned: bool = game.owned.has(id)
+	var selected: bool = game.selected.has(id)
+	_text(SANS, "CARD DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var portrait := Rect2(1580, 302, 200, 275)
+	draw_rect(portrait, Color("17282d"))
+	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(1570, 292, 220, 300), false)
+	_text(SERIF_BOLD, unit["name"], Rect2(1510, 604, 340, 26), 19, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var line2 := rarity.to_upper() + "  ·  " + str(unit["type"]).to_upper()
+	if unit.has("element"):
+		line2 += "  ·  " + str(unit["element"]).to_upper()
+	_text(SANS, line2, Rect2(1510, 634, 340, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "STRENGTH  %d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(1510, 660, 340, 18), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	if unit.get("passive", "") == "regenerate":
+		_text(SANS, "PASSIVE  ·  REGENERATE +1", Rect2(1510, 684, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var equip_line := "ARTIFACTS  "
+	var first := true
+	for artifact in game.equipment:
+		if str(game.equipment[artifact]) == id:
+			equip_line += (", " if not first else "") + str(game.artifact_by_id(artifact).get("name", artifact))
+			first = false
+	if first:
+		equip_line += "none"
+	_text(SANS, equip_line, Rect2(1510, 708, 340, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if not owned:
+		_text(SANS, "SEALED — ANSWERED ONLY AT THE SUMMON RITE", Rect2(1510, 738, 340, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1510, 772, 340, 56), "OPEN SUMMON RITE", false)
+	elif selected:
+		_text(SANS, "IN LINEUP AS #%d OF 8" % (game.selected.find(id) + 1), Rect2(1510, 736, 340, 18), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1510, 764, 160, 44), "\u2039 EARLIER", false)
+		_draw_button(Rect2(1690, 764, 160, 44), "LATER \u203a", false)
+		_draw_button(Rect2(1510, 814, 340, 34), "REMOVE FROM LINEUP", false)
+	else:
+		_text(SANS, "NOT IN LINEUP  ·  %d / 8 SELECTED" % game.selected.size(), Rect2(1510, 748, 340, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1510, 780, 340, 56), "ADD TO LINEUP", true)
 
 func _draw_desktop_inventory() -> void:
 	_section_header("ARTIFACT COLLECTION", "Equip your cards", "Each artifact is unique. Equip it to a card or upgrade it with coins.")
@@ -290,62 +610,335 @@ func _draw_desktop_inventory() -> void:
 	_text(SANS, "%d STRENGTH   ·   %d / 6 ARTIFACTS" % [game.modified_card(card)["strength"], game.equipped_count(card_id)], Rect2(470, 316, 650, 20), 12, GOLD)
 	_text(SANS, "SELECT CARD", Rect2(1530, 301, 190, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(SANS, "›", Rect2(1787, 278, 65, 45), 29, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(GAME_STATE.ARTIFACTS.size()):
-		var item: Dictionary = GAME_STATE.ARTIFACTS[i]
+	var relics: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if game.artifacts_owned.has(str(artifact["id"])):
+			relics.append(artifact)
+	for i in range(relics.size()):
+		var item: Dictionary = relics[i]
 		var id: String = item["id"]
-		var rect := Rect2(305 + i * 526, 391, 496, 375)
+		var rect := Rect2(305 + i * 263, 391, 250, 375)
 		var level := int(game.upgrades.get(id, 0))
 		var owner: String = game.equipment.get(id, "")
 		var equipped := owner == card_id
 		_draw_box(rect, Color("182b30"), Color(GOLD, 0.65) if equipped else Color("435456"))
-		draw_texture_rect(ICONS["forge"], Rect2(rect.position.x + 190, 411, 116, 116), false)
-		_text(SERIF_BOLD, "%s  +%d" % [item["name"], level], Rect2(rect.position.x + 22, 541, 452, 29), 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_texture_rect(RELIC_ICONS.get(id, ICONS["forge"]), Rect2(rect.position.x + 75, 411, 100, 100), false)
+		_text(SERIF_BOLD, "%s  +%d" % [item["name"], level], Rect2(rect.position.x + 10, 527, 230, 26), 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
 		var bonus := "+%d STRENGTH" % (int(item["flat"]) + level) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
-		_text(SANS, bonus, Rect2(rect.position.x + 22, 580, 452, 20), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, bonus, Rect2(rect.position.x + 10, 560, 230, 20), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		var owner_label := "Unequipped" if owner == "" else "Equipped: " + str(game.card_by_id(owner).get("name", "Unknown"))
-		_text(SANS, owner_label, Rect2(rect.position.x + 22, 615, 452, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(Rect2(rect.position.x + 28, 656, 213, 68), "UNEQUIP" if equipped else "EQUIP", false)
+		_text(SANS, owner_label, Rect2(rect.position.x + 10, 588, 230, 20), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(rect.position.x + 20, 640, 210, 48), "UNEQUIP" if equipped else "EQUIP", false)
 		var cost: int = game.upgrade_cost(id)
-		_draw_button(Rect2(rect.position.x + 255, 656, 213, 68), "MAX LEVEL" if cost < 0 else "UPGRADE  ·  %d" % cost, false)
+		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  \u00b7  %d" % cost, false)
 	_text(SANS, "%d COINS" % game.coins, Rect2(305, 839, 450, 24), 15, GOLD)
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 885, 1200, 24), 13, MUTED)
 
 func _draw_desktop_battle() -> void:
 	var stage: Dictionary = GAME_STATE.STAGES[stage_index]
-	_section_header("CHAPTER I  /  STAGE 0%d" % (stage_index + 1), stage["name"], "Strength is both damage and life. Defeat all units before attacking the enemy hero.")
-	_text(SANS, "YOUR FRONT  ·  %d UNITS REMAIN" % (battle.player_units.size() - battle.player_index), Rect2(397, 285, 460, 22), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "ENEMY FRONT  ·  %d UNITS REMAIN" % (battle.enemy_units.size() - battle.enemy_index), Rect2(1237, 285, 460, 22), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_section_header("BATTLE  /  STAGE %02d  ·  %s" % [stage_index + 1, stage["name"]], stage["subtitle"], "")
+	_draw_battle_field()
 	if notice != "":
-		_text(SANS, notice, Rect2(847, 252, 400, 22), 12, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_desktop_card(battle.player_front(), Rect2(462, 327, 330, 440), battle.player_index >= battle.player_units.size())
-	_draw_desktop_card(battle.enemy_front(), Rect2(1302, 327, 330, 440), battle.enemy_index >= battle.enemy_units.size())
-	_text(SERIF_BOLD, "VS", Rect2(947, 433, 200, 50), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, notice, Rect2(850, 882, 840, 24), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "YOUR FRONT", Rect2(850, 486, 420, 24), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "ENEMY FRONT", Rect2(1260, 486, 420, 24), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	# Hero chips: commanding hero identity and health for both sides.
+	_draw_hero_chip(battle.player_hero, Rect2(860, 272, 170, 40), false)
+	_draw_hero_chip(battle.enemy_hero, Rect2(1055, 272, 170, 40), true)
+	# Reserves waiting behind each front.
+	_draw_battle_reserve_minis()
+	# The two fronts.
+	if not battle.player_units.is_empty():
+		_draw_desktop_card(battle.player_front(), Rect2(850, 500, 280, 420), false)
+	if not battle.enemy_units.is_empty():
+		_draw_desktop_card(battle.enemy_front(), Rect2(1260, 500, 280, 420), false)
+	_text(SERIF_BOLD, "VS", Rect2(1080, 620, 80, 44), 32, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if native_impact != null and native_impact.is_active():
 		for i in range(native_impact.get_count()):
 			var spark: Vector3 = native_impact.get_spark(i)
-			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.75))
-	elif attack_flash > 0:
-		# The game remains playable if the optional native class is unavailable.
-		draw_circle(Vector2(1047, 527), 18 + (0.6 - attack_flash) * 30, Color(TEAL, attack_flash * 0.55))
-	_text(SANS, "MELEE RETALIATES", Rect2(887, 560, 320, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "RANGED DOES NOT", Rect2(887, 585, 320, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "GUARD: HALF STRIKE  ·  SWAP: NEXT UNIT", Rect2(850, 611, 395, 20), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	if battle.result == "":
-		_draw_button(Rect2(882, 647, 105, 74), "ATTACK", true)
-		_draw_button(Rect2(994, 647, 105, 74), "GUARD", false)
-		_draw_button(Rect2(1106, 647, 106, 74), "SWAP" if battle.can_player_swap() else "NO UNIT", false)
-		_text(SANS, "SPACE                 G                  S", Rect2(882, 726, 330, 20), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		_draw_button(Rect2(882, 647, 330, 74), "RETURN TO CAMPAIGN", true)
-	var line_y := 806
-	var shown: Array = battle.log_lines.slice(maxi(0, battle.log_lines.size() - 4))
-	for line in shown:
-		_text(SANS, line, Rect2(350, line_y, 1400, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		line_y += 26
-	_draw_button(Rect2(1690, 808, 160, 50), "HISTORY  [H]", false)
+			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
+	if native_impact != null and not battle.log_lines.is_empty() and str(battle.log_lines[0]).begins_with("Your") and battle.log_lines[0].find(" deals ") >= 0:
+		draw_texture_rect(WORLD_LIGHT, Rect2(1100, 520, 240, 160), true, Color(1, 1, 1, 0.28))
+	# One merged field-guide line instead of three stacked hints.
+	_text(SANS, "MELEE RETALIATES · RANGED DOES NOT · GUARD HALVES NEXT STRIKE", Rect2(660, 779, 860, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var result_label := ""
 	if battle.result != "":
-		_text(SERIF_BOLD, "VICTORY  ·  +%d COINS" % battle_reward if battle.result == "victory" else "DEFEAT", Rect2(630, 906, 835, 36), 22, GOLD if battle.result == "victory" else Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+		result_label = "DEFEAT"
+		if battle.result == "victory":
+			var earned_stars: int = battle.stars_for(battle.player_units.size() - battle.player_index)
+			if battle_reward_pending:
+				result_label = "VICTORY  ·  %d/3 STARS  ·  REWARD NOT SAVED" % earned_stars
+			else:
+				result_label = "VICTORY  ·  %d/3 STARS  ·  +%d COINS" % [earned_stars, battle_reward]
+	if battle.result == "":
+		_draw_button(Rect2(882, 647, 100, 74), "ATTACK", true)
+		_draw_button(Rect2(988, 647, 100, 74), "GUARD", false)
+		_draw_button(Rect2(1094, 647, 100, 74), "SWAP" if battle.can_player_swap() else "NO UNIT", battle.can_player_swap())
+		var art_ready := battle.hero_art_ready()
+		_draw_button(Rect2(1200, 647, 100, 74), "RALLY" if art_ready else "ART %d" % battle.hero_art_cd, art_ready)
+		draw_texture_rect(RALLY_ICON, Rect2(1274, 650, 22, 22), false, Color(1, 1, 1, 0.95 if art_ready else 0.45))
+		var key_labels := ["SPACE", "G", "S", "R"]
+		for key_index in range(4):
+			_text(SANS, key_labels[key_index], Rect2(882 + key_index * 106, 726, 100, 20), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "RESERVES: %d" % maxi(0, battle.player_units.size() - battle.player_index - 1), Rect2(850, 755, 330, 20), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_draw_button(Rect2(882, 647, 330, 74), result_label, true)
+	var log_y: int = 818
+	for log_line in battle.log_lines:
+		_text(SANS, str(log_line), Rect2(850, log_y, 1130, 20), 12, MUTED)
+		log_y += 20
+	_draw_button(Rect2(1690, 748, 160, 50), "GUIDE", false)
+	_draw_button(Rect2(1690, 808, 160, 50), "HISTORY", false)
+	# Reserve picker overlay (above the field, below nothing else on the page).
+	if swap_picker_open:
+		_draw_swap_picker()
+	# Floating damage/buff numbers and slash arcs over the struck side.
+	_draw_battle_floaters()
+
+func _draw_battle_field() -> void:
+	# Generated ruined-causeway backdrop, live 3D arena, moonlight, lantern glow.
+	var band := Rect2(305, 267, 1565, 523)
+	draw_texture_rect(BATTLE_BACKDROP, band, true)
+	draw_rect(band, Color(0.01, 0.02, 0.03, 0.30))
+	if battle_arena != null:
+		draw_texture_rect(battle_arena.get_texture(), band, false)
+	draw_texture_rect(LIGHT_SHAFT, Rect2(940, 267, 340, 420), true, Color(1, 1, 1, 0.20))
+	var lamp_a := 0.65
+	var lamp_b := 0.65
+	if native_atmosphere != null:
+		lamp_a = native_atmosphere.sample_lantern(7, elapsed, game.reduced_motion)
+		lamp_b = native_atmosphere.sample_lantern(8, elapsed, game.reduced_motion)
+	draw_texture_rect(WORLD_LIGHT, Rect2(320, 640, 300, 140), true, Color(1.0, 0.62, 0.27, 0.16 * lamp_a))
+	draw_texture_rect(WORLD_LIGHT, Rect2(1560, 640, 300, 140), true, Color(1.0, 0.62, 0.27, 0.16 * lamp_b))
+	draw_rect(band, Color(GOLD, 0.35), false, 1)
+
+func _draw_battle_reserve_minis() -> void:
+	# Up to two visible next units per side; the picker shows the rest.
+	for side in ["player", "enemy"]:
+		var units: Array = battle.player_units if side == "player" else battle.enemy_units
+		var front_index: int = battle.player_index if side == "player" else battle.enemy_index
+		var base_x: float = 800.0 if side == "player" else 1160.0
+		for slot in range(2):
+			var unit_index := front_index + 1 + slot
+			var rect := Rect2(base_x, 327 + slot * 165, 130, 150)
+			if unit_index >= units.size():
+				draw_rect(rect, Color(0.05, 0.09, 0.10, 0.55))
+				draw_rect(rect, Color(GOLD, 0.15), false, 1)
+				_text(SANS, "EMPTY", Rect2(rect.position.x, rect.position.y + 64, rect.size.x, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+				continue
+			var unit: Dictionary = units[unit_index]
+			var glow: Color = RARITY_COLORS.get(str(unit.get("rarity", "common")), RARITY_COLORS["common"])
+			draw_rect(rect, Color("14242a"))
+			draw_rect(rect.grow(-3), Color(glow, 0.35), false, 2)
+			_text(SANS, str(unit["name"]), Rect2(rect.position.x + 4, rect.position.y + 14, rect.size.x - 8, 18), 9, INK, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SERIF_BOLD, str(unit["strength"]), Rect2(rect.position.x + 4, rect.position.y + 44, rect.size.x - 8, 30), 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "NEXT +%d" % (slot + 1), Rect2(rect.position.x + 4, rect.position.y + 118, rect.size.x - 8, 16), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_hero_chip(hero: Dictionary, rect: Rect2, enemy: bool) -> void:
+	draw_rect(rect, Color("0d1a20", 0.92))
+	var border := Color(GOLD, 0.75) if not enemy else Color("df9d8b", 0.75)
+	draw_rect(rect, border, false, 1)
+	var label := "%s  ·  %d" % [str(hero.get("name", "?")).to_upper(), int(hero.get("strength", 0))]
+	_text(SANS, label, Rect2(rect.position.x, rect.position.y + 11, rect.size.x, 20), 11, INK, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_swap_picker() -> void:
+	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.88))
+	_text(SERIF_BOLD, "CHOOSE THE NEXT FRONT", Rect2(590, 190, 1000, 44), 28, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Swapping spends your action. The old front returns to the reserves.", Rect2(590, 244, 1000, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var offsets: Array = battle.player_swap_offsets()
+	for i in range(offsets.size()):
+		var unit: Dictionary = battle.player_units[battle.player_index + int(offsets[i])]
+		_draw_swap_option(Rect2(770 + i * 220, 300, 200, 280), unit, int(offsets[i]))
+	if offsets.is_empty():
+		_text(SANS, "No reserves remain.", Rect2(590, 400, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(Rect2(940, 640, 300, 56), "CANCEL", false)
+
+func _draw_swap_option(rect: Rect2, unit: Dictionary, offset: int) -> void:
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	draw_rect(rect, Color("16272d"))
+	draw_rect(rect, Color(glow, 0.9), false, 2)
+	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, CARD_FRAMES["unit-common"]), Rect2(rect.position.x + 10, rect.position.y + 10, 180, 130), true, Color(1, 1, 1, 0.85))
+	_text(SERIF_BOLD, str(unit["name"]), Rect2(rect.position.x + 8, rect.position.y + 150, rect.size.x - 16, 24), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "%s  ·  %s" % [str(unit.get("type", "")).to_upper(), str(unit.get("element", "")).to_upper()], Rect2(rect.position.x + 8, rect.position.y + 178, rect.size.x - 16, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, str(unit["strength"]), Rect2(rect.position.x + 8, rect.position.y + 202, rect.size.x - 16, 34), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "TAKE FRONT  ·  +%d" % offset, Rect2(rect.position.x + 8, rect.position.y + 246, rect.size.x - 16, 20), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _update_battle_fx() -> void:
+	var live: Dictionary = {}
+	for event in battle.fx_events:
+		var seq := int(event["seq"])
+		live[seq] = true
+		if not fx_spawn.has(seq):
+			fx_spawn[seq] = elapsed
+	for key in fx_spawn.keys():
+		if not live.has(key):
+			fx_spawn.erase(key)
+
+func _draw_battle_floaters() -> void:
+	for event in battle.fx_events:
+		var seq := int(event["seq"])
+		if not fx_spawn.has(seq):
+			continue
+		var age := elapsed - float(fx_spawn[seq])
+		if age < 0.0 or age > 1.3:
+			continue
+		var side: String = str(event["side"])
+		var kind: String = str(event["kind"])
+		var base := Vector2(627, 520) if side == "player" else Vector2(1467, 520)
+		var alpha := 1.0 - age / 1.3
+		if kind == "damage" and age < 0.4 and not game.reduced_motion:
+			var slash_alpha := (0.4 - age) / 0.4 * 0.9
+			var tilt := -0.4 if side == "player" else 0.4
+			draw_set_transform(PAGE_CENTER_OFFSET + base, tilt, Vector2.ONE)
+			draw_texture_rect(FX_SLASH, Rect2(-110, -110, 220, 220), false, Color(1, 0.95, 0.9, slash_alpha))
+			draw_set_transform(PAGE_CENTER_OFFSET)
+		var text := ""
+		var color := Color("df9d8b")
+		if kind == "damage":
+			text = "-%d" % int(event["amount"])
+		elif kind == "buff":
+			text = "+%d" % int(event["amount"])
+			color = Color("78ce9b")
+		elif kind == "status":
+			text = str(event["element"]).to_upper()
+			var element_colors := {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}
+			color = element_colors.get(str(event["element"]), Color("78ce9b"))
+		var rise := 0.0 if game.reduced_motion else age * 54.0
+		_text(SERIF_BOLD, text, Rect2(base.x - 70, base.y - rise - 24, 140, 32), 22, Color(color, alpha), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _update_battle_arena(delta: float) -> void:
+	if battle_arena == null or battle_arena_spin == null:
+		return
+	if modal == "battle" and not game.reduced_motion:
+		battle_arena_spin.rotation.y += delta * 0.25
+
+func _build_battle_arena() -> void:
+	# Live 3D band: original blockout pedestal, faction rings, obelisks, camera.
+	battle_arena = SubViewport.new()
+	battle_arena.size = Vector2i(1565, 523)
+	battle_arena.transparent_bg = true
+	battle_arena.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(battle_arena)
+	var scene_root := Node3D.new()
+	battle_arena.add_child(scene_root)
+	battle_arena_spin = Node3D.new()
+	scene_root.add_child(battle_arena_spin)
+	var pedestal = load("res://assets/production/models/octagonal-pedestal-blockout.glb")
+	if pedestal is PackedScene:
+		var instance: Node = (pedestal as PackedScene).instantiate()
+		if instance is Node3D:
+			var pedestal_3d := instance as Node3D
+			scene_root.add_child(pedestal_3d)
+			var bounds := _node_bounds(pedestal_3d)
+			var longest: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
+			if longest > 0.001:
+				var factor := 5.0 / longest
+				pedestal_3d.scale = Vector3.ONE * factor
+				bounds = _node_bounds(pedestal_3d)
+				pedestal_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
+				pedestal_3d.position.y -= bounds.position.y
+				pedestal_3d.position.z -= bounds.position.z + bounds.size.z * 0.5
+	else:
+		var fallback := MeshInstance3D.new()
+		var fallback_mesh := CylinderMesh.new()
+		fallback_mesh.top_radius = 3.0
+		fallback_mesh.bottom_radius = 3.6
+		fallback_mesh.height = 1.2
+		fallback.mesh = fallback_mesh
+		scene_root.add_child(fallback)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color("1b2b33")
+	stone.metallic = 0.25
+	stone.roughness = 0.8
+	# Faction rings, floating above the duel and counter-rotating.
+	var ring_material_a := StandardMaterial3D.new()
+	ring_material_a.albedo_color = Color("2ee6d6", 0.85)
+	ring_material_a.emission_enabled = true
+	ring_material_a.emission = Color("2ee6d6")
+	ring_material_a.emission_energy_multiplier = 2.4
+	var ring_a := MeshInstance3D.new()
+	ring_a.mesh = _ring_mesh(2.35, 0.09)
+	ring_a.material_override = ring_material_a
+	ring_a.position = Vector3(-5.5, 1.5, 0.0)
+	ring_a.rotation_degrees = Vector3(90, 0, 0)
+	battle_arena_spin.add_child(ring_a)
+	var ring_material_b := StandardMaterial3D.new()
+	ring_material_b.albedo_color = Color("e08a4a", 0.85)
+	ring_material_b.emission_enabled = true
+	ring_material_b.emission = Color("e08a4a")
+	ring_material_b.emission_energy_multiplier = 2.4
+	var ring_b := MeshInstance3D.new()
+	ring_b.mesh = _ring_mesh(2.35, 0.09)
+	ring_b.material_override = ring_material_b
+	ring_b.position = Vector3(5.5, 1.5, 0.0)
+	ring_b.rotation_degrees = Vector3(90, 0, 0)
+	battle_arena_spin.add_child(ring_b)
+	# Obelisks framing the duel.
+	for side_x in [-9.0, 9.0]:
+		var obelisk := MeshInstance3D.new()
+		var obelisk_mesh := BoxMesh.new()
+		obelisk_mesh.size = Vector3(1.1, 7.0, 1.1)
+		obelisk.mesh = obelisk_mesh
+		obelisk.material_override = stone
+		obelisk.position = Vector3(side_x, 3.5, -1.5)
+		scene_root.add_child(obelisk)
+	# Ground disc.
+	var ground := MeshInstance3D.new()
+	var ground_mesh := CylinderMesh.new()
+	ground_mesh.top_radius = 13.0
+	ground_mesh.bottom_radius = 13.0
+	ground_mesh.height = 0.5
+	ground.mesh = ground_mesh
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = Color("0b141a")
+	ground_material.roughness = 1.0
+	ground.material_override = ground_material
+	ground.position = Vector3(0, -0.26, 0)
+	scene_root.add_child(ground)
+	# Camera and lighting.
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 8.5, 15.5)
+	camera.rotation_degrees = Vector3(-28, 0, 0)
+	camera.fov = 46
+	scene_root.add_child(camera)
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-55, -25, 0)
+	key_light.light_color = Color("9fd7ea")
+	key_light.light_energy = 1.15
+	scene_root.add_child(key_light)
+	var warm_fill := OmniLight3D.new()
+	warm_fill.position = Vector3(0, 4.5, 6)
+	warm_fill.light_color = Color("ff9f5a")
+	warm_fill.light_energy = 26
+	warm_fill.omni_range = 26
+	scene_root.add_child(warm_fill)
+
+func _ring_mesh(radius: float, thickness: float) -> TorusMesh:
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius - thickness
+	torus.outer_radius = radius + thickness
+	return torus
+
+func _node_bounds(node: Node3D) -> AABB:
+	var bounds := AABB()
+	var started := false
+	var stack: Array = [node]
+	while not stack.is_empty():
+		var current: Node = stack.pop_back()
+		if current is MeshInstance3D:
+			var local: AABB = (current as MeshInstance3D).get_aabb()
+			var world: AABB = (current as Node3D).global_transform * local
+			if not started:
+				bounds = world
+				started = true
+			else:
+				bounds = bounds.merge(world)
+		for child in current.get_children():
+			if child is Node3D:
+				stack.append(child)
+	return bounds
 
 func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool) -> void:
 	var rarity := str(card.get("rarity", "common"))
@@ -408,14 +1001,16 @@ func _draw_desktop_unavailable() -> void:
 func _draw_retreat_confirmation() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.8))
 	_draw_box(Rect2(605, 335, 710, 340), Color("172a30"), GOLD)
-	_text(SERIF_BOLD, "RETREAT FROM BATTLE?", Rect2(635, 390, 650, 40), 25, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Your current battle will be lost. No coins are awarded.", Rect2(640, 460, 640, 25), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_button(Rect2(655, 553, 285, 68), "KEEP FIGHTING", false)
-	_draw_button(Rect2(980, 553, 285, 68), "RETREAT", true)
+	_text(SERIF_BOLD, "LEAVE WITHOUT REWARD?" if battle_reward_pending else "RETREAT FROM BATTLE?", Rect2(635, 390, 650, 40), 25, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "The reward could not be saved and will be lost." if battle_reward_pending else "Your current battle will be lost. No coins are awarded.", Rect2(640, 460, 640, 25), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(Rect2(655, 553, 285, 68), "STAY" if battle_reward_pending else "KEEP FIGHTING", false)
+	_draw_button(Rect2(980, 553, 285, 68), "LEAVE" if battle_reward_pending else "RETREAT", true)
 
 func _navigate(destination: String) -> void:
 	history_open = false
-	if modal == "battle" and battle.result == "" and destination != "battle":
+	battle_guide_open = false
+	swap_picker_open = false
+	if modal == "battle" and (battle.result == "" or battle_reward_pending) and destination != "battle":
 		pending_route = destination
 		confirm_retreat = true
 		return
@@ -462,6 +1057,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			confirm_retreat = false
 		get_viewport().set_input_as_handled()
 		return
+	if battle_guide_open:
+		if event.keycode in [KEY_ESCAPE, KEY_F1]:
+			battle_guide_open = false
+		get_viewport().set_input_as_handled()
+		return
+	if swap_picker_open:
+		if event.keycode == KEY_ESCAPE:
+			swap_picker_open = false
+		get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_F1 and modal == "battle":
+		battle_guide_open = true
+		get_viewport().set_input_as_handled()
+		return
 	if history_open:
 		match event.keycode:
 			KEY_ESCAPE, KEY_H:
@@ -487,6 +1096,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3:
 			_navigate("deck")
 		KEY_4:
+			_navigate("summon")
+		KEY_5:
+			_navigate("shop")
+		KEY_6:
 			_navigate("inventory")
 		KEY_LEFT:
 			if modal == "":
@@ -503,6 +1116,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_S:
 			if modal == "battle" and battle.result == "":
 				_desktop_battle_click(Vector2(1150, 684))
+		KEY_R:
+			if modal == "battle" and battle.result == "" and battle.hero_art_ready():
+				_desktop_battle_click(Vector2(1250, 684))
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -534,6 +1150,10 @@ func _desktop_up(pos: Vector2) -> void:
 	_desktop_click(pos)
 
 func _desktop_click(pos: Vector2) -> void:
+	if battle_guide_open:
+		if Rect2(790, 825, 340, 55).has_point(pos) or Rect2(1215, 235, 55, 55).has_point(pos):
+			battle_guide_open = false
+		return
 	if history_open:
 		if Rect2(1175, 250, 85, 60).has_point(pos) or Rect2(1080, 815, 180, 55).has_point(pos):
 			history_open = false
@@ -551,9 +1171,8 @@ func _desktop_click(pos: Vector2) -> void:
 			notice = ""
 		return
 	if MOTION_TOGGLE.has_point(pos):
-		game.reduced_motion = not game.reduced_motion
-		game.save()
-		desktop_message = "Settings saved." if game.last_save_ok else "Could not save settings."
+		var saved: bool = game.set_reduced_motion(not game.reduced_motion)
+		desktop_message = "Settings saved." if saved else "Could not save settings."
 		return
 	for i in range(NAV_ITEMS.size()):
 		if _nav_rect(i).has_point(pos):
@@ -566,6 +1185,8 @@ func _desktop_click(pos: Vector2) -> void:
 		"": _desktop_world_click(pos)
 		"campaign": _desktop_campaign_click(pos)
 		"deck": _desktop_deck_click(pos)
+		"summon": _desktop_summon_click(pos)
+		"shop": _desktop_shop_click(pos)
 		"inventory": _desktop_inventory_click(pos)
 		"battle": _desktop_battle_click(pos)
 		_:
@@ -593,30 +1214,100 @@ func _desktop_campaign_click(pos: Vector2) -> void:
 	if Rect2(1465, 841, 405, 62).has_point(pos):
 		_navigate("deck")
 		return
-	for i in range(GAME_STATE.STAGES.size()):
-		if Rect2(305 + i * 526, 303, 496, 477).has_point(pos):
+	if Rect2(835, 808, 180, 48).has_point(pos):
+		campaign_page = maxi(0, campaign_page - 1)
+		return
+	if Rect2(1245, 808, 180, 48).has_point(pos):
+		campaign_page = mini(ceili(float(GAME_STATE.STAGES.size()) / STAGES_PER_PAGE) - 1, campaign_page + 1)
+		return
+	for slot in range(STAGES_PER_PAGE):
+		var i: int = campaign_page * STAGES_PER_PAGE + slot
+		if i >= GAME_STATE.STAGES.size():
+			break
+		if Rect2(305 + slot * 526, 303, 496, 477).has_point(pos):
 			if i > game.completed:
 				notice = "Clear the previous stage first."
 			elif not game.deck_ready():
 				notice = "Select exactly eight units in your deck first."
 			elif battle.start(game, i):
 				stage_index = i
-				battle_reward = 0
+				_reset_battle_reward()
 				_transition_to("battle")
 				notice = ""
 			return
 
 func _desktop_deck_click(pos: Vector2) -> void:
-	if Rect2(1465, 839, 405, 64).has_point(pos):
+	if Rect2(1150, 862, 315, 50).has_point(pos):
 		_navigate("campaign")
 		return
-	for i in range(GAME_STATE.UNITS.size()):
-		if Rect2(305 + (i % 5) * 317, 384 + int(i / 5) * 202, 297, 177).has_point(pos):
-			if game.toggle_unit(GAME_STATE.UNITS[i]["id"]):
+	var filter_ids := ["all", "melee", "ranged"]
+	for i in range(3):
+		if Rect2(1100 + i * 125, 277, 110, 40).has_point(pos):
+			deck_filter = filter_ids[i]
+			deck_page = 0
+			notice = ""
+			return
+	var units := _deck_filtered_units()
+	if Rect2(305, 862, 130, 44).has_point(pos):
+		deck_page = maxi(0, deck_page - 1)
+		return
+	if Rect2(445, 862, 130, 44).has_point(pos):
+		deck_page = mini(_deck_page_count(units) - 1, deck_page + 1)
+		return
+	var start := deck_page * 12
+	var focus := _deck_focus_id(units, start)
+	if focus != "":
+		# Detail-panel controls
+		if not game.owned.has(focus) and Rect2(1510, 772, 340, 56).has_point(pos):
+			_navigate("summon")
+			notice = "Seek sealed units at the Summon rite."
+			return
+		if game.owned.has(focus) and game.selected.has(focus):
+			if Rect2(1510, 764, 160, 44).has_point(pos):
+				if game.move_unit(focus, -1):
+					notice = "Lineup order saved."
+				else:
+					notice = "Already at the front of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+				return
+			if Rect2(1690, 764, 160, 44).has_point(pos):
+				if game.move_unit(focus, 1):
+					notice = "Lineup order saved."
+				else:
+					notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+				return
+			if Rect2(1510, 814, 340, 34).has_point(pos):
+				if game.toggle_unit(focus):
+					notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+				return
+		elif game.owned.has(focus) and not game.selected.has(focus) and Rect2(1510, 780, 340, 56).has_point(pos):
+			if game.toggle_unit(focus):
 				notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
 			else:
-				notice = "Remove a unit before adding another."
+				notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
+	for slot in range(mini(12, units.size() - start)):
+		var rect := _deck_card_rect(slot)
+		if not rect.has_point(pos):
+			continue
+		var unit: Dictionary = units[start + slot]
+		var id: String = unit["id"]
+		deck_focus = id
+		if not game.owned.has(id):
+			_navigate("summon")
+			notice = "This unit is sealed. Seek it at the Summon rite."
+			return
+		if game.selected.has(id) and Rect2(rect.position + Vector2(6, 4), Vector2(72, 30)).has_point(pos):
+			var direction := -1 if pos.x < rect.position.x + 40 else 1
+			if game.move_unit(id, direction):
+				notice = "Lineup order saved."
+			else:
+				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+			return
+		if game.toggle_unit(id):
+			notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+		else:
+			notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
+		return
 
 func _desktop_inventory_click(pos: Vector2) -> void:
 	var cards := _inventory_cards()
@@ -628,18 +1319,24 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 		inventory_card_index = posmod(inventory_card_index + 1, cards.size())
 		notice = ""
 		return
-	for i in range(GAME_STATE.ARTIFACTS.size()):
-		var x := 305.0 + i * 526.0
-		var id: String = GAME_STATE.ARTIFACTS[i]["id"]
-		if Rect2(x + 28, 656, 213, 68).has_point(pos):
+	var relics: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if game.artifacts_owned.has(str(artifact["id"])):
+			relics.append(artifact)
+	for i in range(relics.size()):
+		var x := 305.0 + i * 263.0
+		var id: String = relics[i]["id"]
+		if Rect2(x + 20, 640, 210, 48).has_point(pos):
 			if game.toggle_artifact(id, cards[inventory_card_index]["id"]):
 				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
 			else:
-				notice = "This card has no free artifact slots."
+				notice = "This card has no free artifact slots." if game.last_save_ok else "Could not save; equipment unchanged."
 			return
-		if Rect2(x + 255, 656, 213, 68).has_point(pos):
+		if Rect2(x + 20, 700, 210, 48).has_point(pos):
 			if game.upgrade_artifact(id):
 				notice = "Artifact upgraded." if game.last_save_ok else "Could not save on this device."
+			elif not game.last_save_ok:
+				notice = "Could not save; upgrade unchanged."
 			elif game.upgrade_cost(id) < 0:
 				notice = "This artifact is at maximum level."
 			else:
@@ -647,31 +1344,59 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 			return
 
 func _desktop_battle_click(pos: Vector2) -> void:
+	if swap_picker_open:
+		var offsets: Array = battle.player_swap_offsets()
+		for i in range(offsets.size()):
+			if Rect2(770 + i * 220, 300, 200, 280).has_point(pos):
+				if battle.player_swap_with(int(offsets[i])):
+					swap_picker_open = false
+					attack_flash = 0.0
+					notice = ""
+				return
+		if Rect2(940, 640, 300, 56).has_point(pos) or not Rect2(130, 0, 1920, 1080).has_point(pos):
+			swap_picker_open = false
+		return
+	if Rect2(1690, 748, 160, 50).has_point(pos):
+		battle_guide_open = true
+		return
 	if Rect2(1690, 808, 160, 50).has_point(pos):
 		history_open = true
 		history_offset = 0
 		return
-	if not Rect2(882, 647, 330, 74).has_point(pos):
+	if not Rect2(882, 647, 420, 74).has_point(pos):
 		return
 	if battle.result == "":
-		if Rect2(882, 647, 105, 74).has_point(pos):
+		if Rect2(882, 647, 100, 74).has_point(pos):
 			battle.player_attack()
 			attack_flash = 0.0 if game.reduced_motion else 0.6
 			if native_impact != null:
 				native_impact.start(1047.0, 527.0, game.reduced_motion)
-		elif Rect2(994, 647, 105, 74).has_point(pos):
+		elif Rect2(988, 647, 100, 74).has_point(pos):
 			battle.player_guard()
 			attack_flash = 0.0
-		elif Rect2(1106, 647, 106, 74).has_point(pos):
-			if not battle.player_swap():
+		elif Rect2(1094, 647, 100, 74).has_point(pos):
+			if not battle.can_player_swap():
 				notice = "No reserve unit available."
+				return
+			if battle.player_swap_offsets().size() <= 1:
+				if not battle.player_swap_with(1):
+					notice = "No reserve unit available."
+					return
+			else:
+				swap_picker_open = true
+				return
+			attack_flash = 0.0
+		elif Rect2(1200, 647, 100, 74).has_point(pos):
+			if not battle.player_art():
 				return
 			attack_flash = 0.0
 		else:
 			return
 		notice = ""
 		if battle.result == "victory":
-			battle_reward = game.mark_stage_won(stage_index)
+			_claim_battle_reward()
+	elif battle_reward_pending:
+		_claim_battle_reward()
 	else:
 		_transition_to("campaign")
 		notice = "+%d coins earned." % battle_reward if battle.result == "victory" else "Your deck can try again."
@@ -680,6 +1405,8 @@ func _desktop_battle_click(pos: Vector2) -> void:
 
 func _hovered(rect: Rect2) -> bool:
 	if transition_active:
+		return false
+	if battle_guide_open and rect != Rect2(790, 825, 340, 55):
 		return false
 	if history_open and rect not in [Rect2(660, 815, 180, 55), Rect2(870, 815, 180, 55), Rect2(1080, 815, 180, 55)]:
 		return false
@@ -691,13 +1418,16 @@ func _hovered(rect: Rect2) -> bool:
 # A button remains legible without relying on motion or color alone.
 func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 	var hover := _hovered(rect)
-	var fill := Color("62553b") if primary and hover else (Color("544934") if primary else (Color("334c4d") if hover else Color("26363a")))
-	draw_rect(rect, fill)
+	# Generated button surfaces; the border/label treatment is unchanged.
+	var surface: Texture2D = BUTTON_PRIMARY_HOVER if primary and hover else (BUTTON_PRIMARY if primary else (BUTTON_SECONDARY_HOVER if hover else BUTTON_SECONDARY))
+	draw_texture_rect(surface, rect, true)
 	draw_rect(rect, Color(GOLD, 1.0 if hover else 0.8), false, 2 if hover else 1)
 	draw_line(rect.position + Vector2(6, 5), Vector2(rect.end.x - 6, rect.position.y + 5), Color(INK, 0.16 if hover else 0.07), 1)
 	_text(SERIF_BOLD, label, Rect2(rect.position.x, rect.position.y + (rect.size.y - 22) / 2, rect.size.x, 26), 15, INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _is_interactive(pos: Vector2) -> bool:
+	if battle_guide_open:
+		return Rect2(790, 825, 340, 55).has_point(pos) or Rect2(1215, 235, 55, 55).has_point(pos)
 	if transition_active:
 		return false
 	if history_open:
@@ -722,23 +1452,58 @@ func _is_interactive(pos: Vector2) -> bool:
 		"campaign":
 			if Rect2(1465, 841, 405, 62).has_point(pos):
 				return true
-			for i in range(GAME_STATE.STAGES.size()):
-				if Rect2(305 + i * 526, 303, 496, 477).has_point(pos):
+			if Rect2(835, 808, 180, 48).has_point(pos) or Rect2(1245, 808, 180, 48).has_point(pos):
+				return true
+			for slot in range(STAGES_PER_PAGE):
+				if Rect2(305 + slot * 526, 303, 496, 477).has_point(pos):
 					return true
 		"deck":
-			if Rect2(1465, 839, 405, 64).has_point(pos):
+			if Rect2(1150, 862, 315, 50).has_point(pos):
 				return true
-			for i in range(GAME_STATE.UNITS.size()):
-				if Rect2(305 + (i % 5) * 317, 384 + int(i / 5) * 202, 297, 177).has_point(pos):
+			for i in range(3):
+				if Rect2(1100 + i * 125, 277, 110, 40).has_point(pos):
+					return true
+			if Rect2(305, 862, 130, 44).has_point(pos) or Rect2(445, 862, 130, 44).has_point(pos):
+				return true
+			if Rect2(1510, 258, 380, 592).has_point(pos):
+				return true
+			var deck_units := _deck_filtered_units()
+			var deck_start := deck_page * 12
+			for slot in range(mini(12, deck_units.size() - deck_start)):
+				if _deck_card_rect(slot).has_point(pos):
+					return true
+		"summon":
+			if summon_phase == "reveal":
+				var reveal_results: Array = summon_receipt.get("results", [])
+				if summon_reveal_i < reveal_results.size() and Rect2(1440, 866, 190, 50).has_point(pos):
+					return true
+				if summon_reveal_i >= reveal_results.size() and Rect2(940, 866, 300, 56).has_point(pos):
+					return true
+				return false
+			if summon_phase != "idle":
+				return false
+			return Rect2(820, 830, 220, 60).has_point(pos) or Rect2(1060, 830, 220, 60).has_point(pos)
+		"shop":
+			for i in range(3):
+				if Rect2(305 + i * 526, 330, 496, 430).has_point(pos):
 					return true
 		"inventory":
 			if Rect2(305, 267, 100, 86).has_point(pos) or Rect2(1760, 267, 110, 86).has_point(pos):
 				return true
-			for i in range(GAME_STATE.ARTIFACTS.size()):
-				if Rect2(333 + i * 526, 656, 440, 68).has_point(pos):
+			var owned_relics := 0
+			for artifact in GAME_STATE.ARTIFACTS:
+				if game.artifacts_owned.has(str(artifact["id"])):
+					owned_relics += 1
+			for i in range(owned_relics):
+				if Rect2(305 + i * 263, 391, 250, 375).has_point(pos):
 					return true
 		"battle":
-			return Rect2(882, 647, 330, 74).has_point(pos) or Rect2(1690, 808, 160, 50).has_point(pos)
+			if swap_picker_open:
+				for i in range(3):
+					if Rect2(770 + i * 220, 300, 200, 280).has_point(pos):
+						return true
+				return Rect2(940, 640, 300, 56).has_point(pos)
+			return Rect2(882, 647, 420, 74).has_point(pos) or Rect2(1690, 808, 160, 50).has_point(pos) or Rect2(1690, 748, 160, 50).has_point(pos)
 		_:
 			return Rect2(862, 685, 450, 65).has_point(pos)
 	return false
@@ -763,3 +1528,509 @@ func _draw_history() -> void:
 	_draw_button(Rect2(660, 815, 180, 55), "OLDER", false)
 	_draw_button(Rect2(870, 815, 180, 55), "NEWER", false)
 	_draw_button(Rect2(1080, 815, 180, 55), "CLOSE", false)
+
+func _draw_battle_guide() -> void:
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.86))
+	_draw_box(Rect2(605, 220, 710, 680), Color("15272d"), GOLD)
+	_text(SANS, "BATTLE  /  FIELD GUIDE", Rect2(650, 255, 500, 20), 12, GOLD)
+	_text(SERIF_BOLD, "How battle works", Rect2(650, 292, 560, 35), 24, INK)
+	_text(SANS, "×", Rect2(1215, 250, 45, 35), 27, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(650, 345), Vector2(1270, 345), Color(GOLD, 0.35), 1)
+	var lines := [
+		"Strength is both damage and health. Units protect the hero.",
+		"ATTACK: melee takes retaliation; ranged takes none.",
+		"GUARD: halve the next enemy direct strike, rounded up.",
+		"SWAP: exchange with the next reserve; it costs your action.",
+		"Fire and poison: 2 damage at turn start for 2 turns each.",
+		"Frost: miss one action. Lightning: suppress passives for 2 turns.",
+		"Matching elements are immune. Reapplication refreshes duration.",
+		"Effects tick before acting; reserves retain effects while waiting.",
+		"Rally (R): +3 Strength to your front, then cooldown 4 player turns.",
+		"A simultaneous hero defeat counts as defeat."
+	]
+	for i in range(lines.size()):
+		_text(SANS, lines[i], Rect2(650, 373 + i * 42, 620, 28), 13, INK)
+	_text(SANS, "SPACE: ATTACK   ·   G: GUARD   ·   S: SWAP   ·   H: HISTORY", Rect2(650, 770, 620, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(Rect2(790, 825, 340, 55), "CLOSE  [F1]", false)
+
+# --- Summon presentation ------------------------------------------------------
+# The transaction commits inside game_state before any of this runs; these
+# functions can only present the saved receipt.
+
+func _update_summon(delta: float) -> void:
+	if summon_gate != null and modal == "summon" and not game.reduced_motion:
+		summon_gate.rotation.y += delta * 0.35
+	_update_summon_portal(delta)
+	if summon_flash > 0.0:
+		summon_flash = maxf(0.0, summon_flash - delta)
+	if summon_shock_t < SUMMON_SHOCK_TIME:
+		summon_shock_t = minf(SUMMON_SHOCK_TIME, summon_shock_t + delta)
+	for key in summon_arrivals.keys():
+		summon_arrivals[key] = minf(99.0, float(summon_arrivals[key]) + delta)
+	match summon_phase:
+		"channel":
+			summon_phase_t += delta
+			if summon_phase_t >= SUMMON_CHANNEL_TIME:
+				_begin_summon_reveal()
+		"reveal":
+			var total: int = summon_receipt.get("results", []).size()
+			if summon_reveal_i < total:
+				summon_phase_t += delta
+				while summon_phase_t >= SUMMON_REVEAL_STEP and summon_reveal_i < total:
+					summon_phase_t -= SUMMON_REVEAL_STEP
+					summon_reveal_i += 1
+					var shown := summon_reveal_i - 1
+					if not summon_arrivals.has(shown):
+						summon_arrivals[shown] = 0.0
+
+func _update_summon_portal(delta: float) -> void:
+	# Deterministic phase-driven portal state so tests can drive _process directly.
+	if summon_phase == "channel":
+		summon_portal_progress = clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
+	elif summon_phase == "reveal":
+		summon_portal_progress = 1.6
+	else:
+		summon_portal_progress = 0.0
+	if not game.reduced_motion:
+		summon_vortex_time += delta
+	if summon_vortex_mat != null:
+		summon_vortex_mat.set_shader_parameter("u_time", summon_vortex_time)
+		summon_vortex_mat.set_shader_parameter("u_progress", summon_portal_progress)
+	if summon_camera != null:
+		# Camera pushes through the arch while the circle answers.
+		summon_camera.position.z = 6.4 - 1.3 * minf(summon_portal_progress, 1.0)
+	if summon_portal_light != null:
+		var heat := clampf(summon_portal_progress / 1.6, 0.0, 1.0)
+		summon_portal_light.light_color = Color("7fd4de").lerp(Color("ffd9a0"), heat)
+		summon_portal_light.light_energy = 2.2 + 5.3 * minf(summon_portal_progress, 1.0) + maxf(0.0, summon_portal_progress - 1.0) * 1.6
+	if summon_motes != null:
+		summon_motes.speed_scale = 0.0 if game.reduced_motion else 0.35 + summon_portal_progress * 1.5
+
+func _start_summon(count: int) -> void:
+	var outcome: Dictionary = game.summon(count)
+	if not outcome["ok"]:
+		notice = str(outcome["error"])
+		return
+	summon_receipt = outcome["receipt"]
+	notice = ""
+	summon_reveal_i = 0
+	summon_phase_t = 0.0
+	summon_flash = 0.0
+	summon_shock_t = SUMMON_SHOCK_TIME
+	summon_arrivals = {}
+	if game.reduced_motion:
+		_begin_summon_reveal()
+	else:
+		summon_phase = "channel"
+
+func _begin_summon_reveal() -> void:
+	summon_phase = "reveal"
+	summon_phase_t = 0.0
+	var total: int = summon_receipt.get("results", []).size()
+	summon_reveal_i = total if game.reduced_motion else 0
+	summon_arrivals = {}
+	if game.reduced_motion:
+		summon_shock_t = SUMMON_SHOCK_TIME
+		for i in range(total):
+			summon_arrivals[i] = 99.0
+	else:
+		summon_flash = SUMMON_FLASH_TIME
+		summon_shock_t = 0.0
+		if native_impact != null:
+			native_impact.start(1050.0, 545.0, false)
+
+func _draw_page_backdrop(texture: Texture2D) -> void:
+	draw_texture_rect(texture, Rect2(130, 0, 1920, 1080), true)
+	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.015, 0.025, 0.035, 0.42))
+
+func _draw_desktop_summon() -> void:
+	_draw_page_backdrop(SUMMON_CHAMBER)
+	_draw_chamber_motes()
+	_section_header("THE ASHEN RITE", "Summon the sealed", "Pay in campaign coins. The rite commits and saves before any reveal begins.")
+	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Left panel: banner facts and committed history.
+	_draw_box(Rect2(305, 300, 400, 550), Color("101d23", 0.94), Color(GOLD, 0.45))
+	_text(SERIF_BOLD, "ASHEN RITE", Rect2(325, 320, 360, 30), 22, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Sealed units answer the circle.", Rect2(325, 356, 360, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "SINGLE  ·  100 COINS", Rect2(325, 396, 360, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "TEN  ·  900 COINS  (10 OFF)", Rect2(325, 422, 360, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "TEN GUARANTEES RARE OR BETTER", Rect2(325, 458, 360, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Duplicates refund %d coins." % GAME_STATE.SUMMON_DUPE_REFUND, Rect2(325, 484, 360, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var owned_count := 0
+	for unit in game.all_units():
+		if game.owned.has(unit["id"]):
+			owned_count += 1
+	_text(SANS, "COLLECTION  %d / %d UNITS" % [owned_count, game.all_units().size()], Rect2(325, 520, 360, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(325, 556), Vector2(685, 556), Color(GOLD, 0.3), 1)
+	_text(SANS, "COMMITTED RITES", Rect2(325, 570, 360, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if game.summon_history.is_empty():
+		_text(SANS, "No rites recorded yet.", Rect2(325, 600, 360, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(mini(5, game.summon_history.size())):
+		var entry: Dictionary = game.summon_history[i]
+		var new_count := 0
+		for r in entry.get("results", []):
+			if not bool(r.get("dupe", false)):
+				new_count += 1
+		_text(SANS, "x%d  ·  %d NEW  ·  SEQ %d" % [int(entry.get("count", 0)), new_count, int(entry.get("seq", 0))], Rect2(325, 600 + i * 26, 360, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	# Right panel: rates derived from the live weights.
+	_draw_box(Rect2(1360, 300, 510, 550), Color("101d23", 0.94), Color(GOLD, 0.45))
+	_text(SERIF_BOLD, "DISCLOSED ODDS", Rect2(1380, 320, 470, 28), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Weights are read from the live pool.", Rect2(1380, 354, 470, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(GAME_STATE.RARITY_ORDER.size()):
+		var rarity: String = GAME_STATE.RARITY_ORDER[i]
+		var y := 392 + i * 46
+		var weight := int(GAME_STATE.SUMMON_RATES[rarity])
+		var pool := 0
+		for unit in game.all_units():
+			if str(unit.get("rarity", "common")) == rarity:
+				pool += 1
+		draw_rect(Rect2(1390, y, 450, 38), Color("16272d"))
+		_text(SANS, rarity.to_upper(), Rect2(1404, y + 9, 210, 20), 13, RARITY_COLORS.get(rarity, MUTED))
+		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(1580, y + 9, 244, 20), 13, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(SANS, "Ten-pull: if all ten are common/uncommon,", Rect2(1390, 634, 460, 18), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "the last result re-rolls from rare+ weights.", Rect2(1390, 656, 460, 18), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "No hidden pity counter. Offline deterministic RNG.", Rect2(1390, 692, 460, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_summon_ritual()
+	var idle: bool = summon_phase == "idle"
+	_draw_button(Rect2(820, 830, 220, 60), "SUMMON x1  ·  100", game.coins >= GAME_STATE.SUMMON_COST_ONE and idle)
+	_draw_button(Rect2(1060, 830, 220, 60), "SUMMON x10  ·  900", game.coins >= GAME_STATE.SUMMON_COST_TEN and idle)
+	if summon_phase == "channel":
+		_text(SANS, "THE CIRCLE ANSWERS...", Rect2(750, 806, 600, 20), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	if notice != "":
+		_text(SANS, notice, Rect2(750, 902, 600, 20), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+	if summon_phase == "reveal":
+		_draw_summon_overlay()
+	if summon_flash > 0.0:
+		var alpha := clampf(summon_flash / SUMMON_FLASH_TIME, 0.0, 1.0) * 0.55
+		draw_rect(Rect2(130, 0, 1920, 1080), Color(1.0, 0.93, 0.75, alpha))
+	if native_impact != null and native_impact.is_active():
+		for i in range(native_impact.get_count()):
+			var spark: Vector3 = native_impact.get_spark(i)
+			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
+
+func _draw_summon_ritual() -> void:
+	var center := Vector2(1050, 545)
+	var shaft_alpha := 0.5
+	if summon_phase == "channel":
+		shaft_alpha = 0.5 + 0.45 * clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
+	elif summon_phase == "reveal":
+		shaft_alpha = 0.9
+	if game.reduced_motion:
+		shaft_alpha = 0.55
+	draw_texture_rect(LIGHT_SHAFT, Rect2(center.x - 170, 250, 340, 360), true, Color(1, 1, 1, 0.5 * shaft_alpha))
+	var angle := 0.0
+	if not game.reduced_motion:
+		angle = elapsed * (0.5 if summon_phase == "channel" else 0.12)
+	var circle_alpha := 0.85
+	if summon_phase == "channel":
+		circle_alpha = 0.85 + 0.15 * clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
+	draw_set_transform(center + PAGE_CENTER_OFFSET, angle, Vector2.ONE)
+	draw_texture_rect(SUMMON_CIRCLE, Rect2(-265, -265, 530, 530), false, Color(1, 1, 1, circle_alpha))
+	draw_set_transform(PAGE_CENTER_OFFSET)
+	if summon_viewport != null:
+		draw_texture_rect(summon_viewport.get_texture(), Rect2(center.x - 260, center.y - 260, 520, 520), false)
+	draw_texture_rect(WORLD_LIGHT, Rect2(center.x - 190, center.y + 110, 380, 150), true, Color(0.45, 0.85, 0.9, 0.16 + (0.10 if summon_phase == "channel" else 0.0)))
+	if summon_phase == "channel":
+		var p := clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
+		var size := 180.0 + p * 560.0
+		draw_texture_rect(FX_RING, Rect2(center.x - size * 0.5, center.y - size * 0.5, size, size), false, Color(1, 1, 1, 0.7 * (1.0 - 0.6 * p)))
+	if not game.reduced_motion:
+		for i in range(6):
+			var a := TAU * float(i) / 6.0 + elapsed * 0.15
+			var twinkle := 0.35 + 0.3 * sin(elapsed * 2.0 + float(i) * 1.7)
+			var p2 := center + Vector2(cos(a), sin(a)) * 215.0
+			draw_texture_rect(FX_SPARK, Rect2(p2 - Vector2.ONE * 14, Vector2.ONE * 28), false, Color(1, 1, 1, twinkle))
+
+func _draw_chamber_motes() -> void:
+	# Slow drifting rune dust over the chamber; frozen under reduced motion.
+	for i in range(10):
+		var x := 330.0 + float(i) * 155.0 + sin(elapsed * 0.6 + float(i)) * 26.0
+		var y := 940.0 - fmod(elapsed * 16.0 + float(i) * 97.0, 880.0)
+		var alpha := 0.16 + 0.14 * (0.5 + 0.5 * sin(elapsed * 1.7 + float(i) * 2.1))
+		if game.reduced_motion:
+			y = 400.0 + float(i) * 45.0
+			alpha = 0.2
+		draw_texture_rect(FX_RUNE_MOTE, Rect2(x, y, 16, 16), false, Color(0.7, 0.95, 1.0, alpha))
+
+func _draw_summon_overlay() -> void:
+	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.92))
+	# Portal burst: shockwave ring and gold bloom from the ritual center.
+	if summon_shock_t < SUMMON_SHOCK_TIME:
+		var sp := summon_shock_t / SUMMON_SHOCK_TIME
+		var ring := 260.0 + sp * 1500.0
+		draw_texture_rect(FX_SHOCKWAVE, Rect2(1050.0 - ring * 0.5, 545.0 - ring * 0.5, ring, ring), false, Color(1.0, 0.94, 0.78, 0.85 * (1.0 - sp)))
+		draw_texture_rect(WORLD_LIGHT, Rect2(630.0, 225.0, 840.0, 640.0), true, Color(1.0, 0.88, 0.6, 0.5 * (1.0 - sp)))
+	_text(SERIF_BOLD, "THE RITE IS COMMITTED", Rect2(590, 150, 1000, 40), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "These results are the saved receipt. Skipping only fast-forwards the reveal.", Rect2(590, 196, 1000, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var results: Array = summon_receipt.get("results", [])
+	for i in range(results.size()):
+		if i >= summon_reveal_i:
+			break
+		var col := i % 5
+		var row := int(i / 5)
+		var slot := Rect2(638 + col * 184, 260 + row * 262, 168, 232)
+		var age := 99.0
+		if summon_arrivals.has(i):
+			age = float(summon_arrivals[i])
+		var fly := clampf(age / SUMMON_FLY_TIME, 0.0, 1.0)
+		var eased := 1.0 - pow(1.0 - fly, 3.0)
+		var center := Vector2(1050, 545).lerp(slot.get_center(), eased)
+		var card_scale := 0.35 + 0.65 * eased
+		var tilt := (1.0 - eased) * 0.7
+		# Rarity light column while the card settles; grander bursts for epic+.
+		if age < 0.9:
+			var unit := game.unit_by_id(str(results[i].get("id", "")))
+			var rarity := "common"
+			if not unit.is_empty():
+				rarity = str(unit.get("rarity", "common"))
+			var beam_h := 300.0 if rarity in ["rare", "epic", "legendary"] else 210.0
+			var beam_a := (0.9 - age) / 0.9
+			draw_texture_rect(FX_BEAM, Rect2(center.x - 46.0, center.y - beam_h * 0.8, 92.0, beam_h), true, Color(RARITY_COLORS.get(rarity, TEAL), 0.75 * beam_a))
+			if rarity in ["epic", "legendary"] and age < 0.7:
+				var burst := 140.0 + age * 420.0
+				draw_texture_rect(FX_SHOCKWAVE, Rect2(center.x - burst * 0.5, center.y - burst * 0.5, burst, burst), false, Color(RARITY_COLORS.get(rarity, GOLD), 0.7 * (1.0 - age / 0.7)))
+		draw_set_transform(PAGE_CENTER_OFFSET + center, tilt, Vector2.ONE * card_scale)
+		_draw_summon_result(Rect2(-slot.size.x * 0.5, -slot.size.y * 0.5, slot.size.x, slot.size.y), results[i])
+		draw_set_transform(PAGE_CENTER_OFFSET)
+	if native_impact != null and native_impact.is_active():
+		for i in range(native_impact.get_count()):
+			var spark: Vector3 = native_impact.get_spark(i)
+			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
+	if summon_reveal_i < results.size():
+		_draw_button(Rect2(1440, 866, 190, 50), "SKIP REVEAL", false)
+	else:
+		_draw_button(Rect2(940, 866, 300, 56), "CLOSE", true)
+
+func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
+	var unit := game.unit_by_id(str(entry.get("id", "")))
+	if unit.is_empty():
+		return
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	for i in range(6, 0, -1):
+		draw_rect(rect.grow(float(i) * 3.0), Color(glow, 0.045 * float(i)))
+	draw_rect(rect, Color("15262c"))
+	var portrait := Rect2(rect.position + Vector2(12, 12), Vector2(144, 128))
+	draw_rect(portrait, Color("17282d"))
+	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
+	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 148, 156, 20), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 6, rect.position.y + 172, 156, 16), 10, glow, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, str(unit["strength"]), Rect2(rect.position.x + 6, rect.position.y + 190, 156, 24), 17, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var dupe := bool(entry.get("dupe", false))
+	var tag := ("DUPLICATE  +%d" % GAME_STATE.SUMMON_DUPE_REFUND) if dupe else "NEW UNIT"
+	_text(SANS, tag, Rect2(rect.position.x + 6, rect.position.y + 214, 156, 14), 9, MUTED if dupe else TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _desktop_summon_click(pos: Vector2) -> void:
+	if summon_phase == "reveal":
+		var results: Array = summon_receipt.get("results", [])
+		if summon_reveal_i < results.size():
+			if Rect2(1440, 866, 190, 50).has_point(pos):
+				summon_reveal_i = results.size()
+				for i in range(results.size()):
+					summon_arrivals[i] = 99.0
+			return
+		if Rect2(940, 866, 300, 56).has_point(pos):
+			summon_phase = "idle"
+			summon_phase_t = 0.0
+			summon_receipt = {}
+			summon_reveal_i = 0
+			summon_arrivals = {}
+			summon_shock_t = SUMMON_SHOCK_TIME
+			notice = ""
+		return
+	if summon_phase != "idle":
+		return
+	if Rect2(820, 830, 220, 60).has_point(pos):
+		_start_summon(1)
+		return
+	if Rect2(1060, 830, 220, 60).has_point(pos):
+		_start_summon(10)
+		return
+
+# --- Market -------------------------------------------------------------------
+
+func _draw_desktop_shop() -> void:
+	_draw_page_backdrop(DECK_TABLE)
+	_section_header("THE MARKET", "Recovered relics", "Trade campaign coins for permanent artifacts. Each relic can be owned once.")
+	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	var sale: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0:
+			sale.append(artifact)
+	var all_owned := true
+	for i in range(sale.size()):
+		var item: Dictionary = sale[i]
+		var id: String = item["id"]
+		var owned: bool = game.artifacts_owned.has(id)
+		all_owned = all_owned and owned
+		var rect := Rect2(305 + i * 526, 330, 496, 430)
+		_draw_box(rect, Color("182b30") if not owned else Color("15241f"), Color(GOLD, 0.7) if not owned else Color("4a5b50"))
+		draw_texture_rect(RELIC_ICONS.get(id, ICONS["shop"]), Rect2(rect.position.x + 178, 356, 140, 140), false)
+		_text(SERIF_BOLD, item["name"], Rect2(rect.position.x + 20, 516, 456, 32), 23, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		var bonus := "+%d STRENGTH" % int(item["flat"]) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % int(item["percent"])
+		_text(SANS, bonus, Rect2(rect.position.x + 20, 556, 456, 22), 14, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+		if owned:
+			_text(SANS, "IN COLLECTION", Rect2(rect.position.x + 20, 604, 456, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_draw_button(Rect2(rect.position.x + 73, 660, 350, 56), "OWNED", false)
+		else:
+			draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 168, 598, 30, 30), false)
+			_text(SANS, "%d COINS" % int(item["price"]), Rect2(rect.position.x + 208, 603, 140, 24), 15, GOLD)
+			_draw_button(Rect2(rect.position.x + 73, 660, 350, 56), "BUY RELIC", true)
+	if all_owned:
+		_text(SANS, "Every relic has been claimed. Win battles to fund the next expedition.", Rect2(305, 800, 1565, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_text(SANS, "Relics are permanent, account-wide and saved with your progress.", Rect2(305, 800, 1565, 24), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if notice != "":
+		_text(SANS, notice, Rect2(305, 846, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _desktop_shop_click(pos: Vector2) -> void:
+	var sale: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0:
+			sale.append(artifact)
+	for i in range(sale.size()):
+		var rect := Rect2(305 + i * 526, 330, 496, 430)
+		if Rect2(rect.position.x + 73, 660, 350, 56).has_point(pos):
+			var id: String = sale[i]["id"]
+			if game.artifacts_owned.has(id):
+				notice = "You already own this relic."
+				return
+			var outcome: Dictionary = game.purchase_artifact(id)
+			if outcome["ok"]:
+				notice = "%s acquired and saved." % str(outcome["item"]["name"])
+			else:
+				notice = str(outcome["error"])
+			return
+
+# --- Summon 3D gate (original runtime-built primitive assembly) ---------------
+
+func _build_summon_gate() -> void:
+	# Portal scene: original GLB arch, shader vortex disc, rune motes, phase light.
+	summon_viewport = SubViewport.new()
+	summon_viewport.size = Vector2i(520, 520)
+	summon_viewport.transparent_bg = true
+	summon_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(summon_viewport)
+	summon_gate = Node3D.new()
+	summon_gate.name = "SummonGate"
+	summon_viewport.add_child(summon_gate)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color("39474d")
+	stone.roughness = 0.9
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("65c9d8")
+	glow.emission_enabled = true
+	glow.emission = Color("3fa8b8")
+	glow.emission_energy_multiplier = 1.5
+	var floor_mesh := CylinderMesh.new()
+	floor_mesh.top_radius = 2.35
+	floor_mesh.bottom_radius = 2.5
+	floor_mesh.height = 0.22
+	var floor_node := MeshInstance3D.new()
+	floor_node.mesh = floor_mesh
+	floor_node.material_override = stone
+	floor_node.position.y = -0.9
+	summon_gate.add_child(floor_node)
+	# Original portal arch (GLB), normalized and seated on the floor disc.
+	var arch := PORTAL_ARCH
+	if arch is PackedScene:
+		var arch_instance: Node = arch.instantiate()
+		if arch_instance is Node3D:
+			var arch_3d := arch_instance as Node3D
+			arch_3d.name = "PortalArch"
+			summon_gate.add_child(arch_3d)
+			var bounds := _node_bounds(arch_3d)
+			if bounds.size.y > 0.001:
+				var factor := 3.6 / bounds.size.y
+				arch_3d.scale = Vector3.ONE * factor
+				bounds = _node_bounds(arch_3d)
+				arch_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
+				arch_3d.position.y += -0.79 - bounds.position.y
+				arch_3d.position.z -= bounds.position.z + bounds.size.z * 0.5
+	else:
+		# Fallback: two primitive pillars if the model cannot load.
+		for x in [-1.15, 1.15]:
+			var pillar := BoxMesh.new()
+			pillar.size = Vector3(0.5, 3.4, 0.5)
+			var pillar_node := MeshInstance3D.new()
+			pillar_node.mesh = pillar
+			pillar_node.material_override = stone
+			pillar_node.position = Vector3(x, 0.9, 0.0)
+			summon_gate.add_child(pillar_node)
+	# Vortex disc: the portal surface inside the arch.
+	var disc := MeshInstance3D.new()
+	disc.name = "VortexDisc"
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 0.9
+	disc_mesh.bottom_radius = 0.9
+	disc_mesh.height = 0.02
+	disc.mesh = disc_mesh
+	disc.rotation_degrees = Vector3(90, 0, 0)
+	disc.position = Vector3(0, 0.62, 0.02)
+	summon_vortex_mat = ShaderMaterial.new()
+	summon_vortex_mat.shader = PORTAL_VORTEX_SHADER
+	disc.material_override = summon_vortex_mat
+	summon_gate.add_child(disc)
+	# Two standing rune rings, one perpendicular to the other.
+	var ring_specs := [[1.5, 1.66, 0.0], [1.08, 1.2, PI * 0.5]]
+	for spec in ring_specs:
+		var torus := TorusMesh.new()
+		torus.inner_radius = spec[0]
+		torus.outer_radius = spec[1]
+		var ring := MeshInstance3D.new()
+		ring.mesh = torus
+		ring.material_override = glow
+		ring.position.y = 0.9
+		ring.rotation.x = PI / 2
+		ring.rotation.y = spec[2]
+		summon_gate.add_child(ring)
+	for corner in [Vector2(1.6, 1.6), Vector2(-1.6, 1.6), Vector2(1.6, -1.6), Vector2(-1.6, -1.6)]:
+		var cap := SphereMesh.new()
+		cap.radius = 0.13
+		cap.height = 0.26
+		var cap_node := MeshInstance3D.new()
+		cap_node.mesh = cap
+		cap_node.material_override = glow
+		cap_node.position = Vector3(corner.x, 1.62, corner.y)
+		summon_gate.add_child(cap_node)
+	# Rising rune motes through the portal; speed follows the phase progress.
+	summon_motes = CPUParticles3D.new()
+	summon_motes.amount = 26
+	summon_motes.lifetime = 2.4
+	summon_motes.preprocess = 2.4
+	summon_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	summon_motes.emission_box_extents = Vector3(1.3, 0.25, 0.4)
+	summon_motes.position = Vector3(0, 0.35, 0.12)
+	summon_motes.direction = Vector3(0, 1, 0)
+	summon_motes.spread = 26.0
+	summon_motes.gravity = Vector3(0, 0.7, 0)
+	summon_motes.initial_velocity_min = 0.35
+	summon_motes.initial_velocity_max = 0.95
+	summon_motes.scale_amount_min = 0.35
+	summon_motes.scale_amount_max = 1.0
+	var mote_mesh := QuadMesh.new()
+	mote_mesh.size = Vector2(0.1, 0.1)
+	var mote_mat := StandardMaterial3D.new()
+	mote_mat.albedo_texture = FX_RUNE_MOTE
+	mote_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mote_mat.albedo_color = Color(0.55, 0.95, 1.0, 0.9)
+	mote_mesh.material = mote_mat
+	summon_motes.mesh = mote_mesh
+	summon_motes.speed_scale = 0.35
+	summon_gate.add_child(summon_motes)
+	# Phase light: teal at rest, gold at the burst; energy ramps with progress.
+	summon_portal_light = OmniLight3D.new()
+	summon_portal_light.light_color = Color("7fd4de")
+	summon_portal_light.omni_range = 9.0
+	summon_portal_light.light_energy = 2.2
+	summon_portal_light.position = Vector3(0, 1.6, 0.6)
+	summon_gate.add_child(summon_portal_light)
+	summon_camera = Camera3D.new()
+	summon_camera.position = Vector3(0, 1.5, 6.4)
+	summon_camera.rotation_degrees = Vector3(-8, 0, 0)
+	summon_camera.fov = 45.0
+	summon_viewport.add_child(summon_camera)
+	summon_camera.current = true

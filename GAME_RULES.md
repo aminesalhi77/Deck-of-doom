@@ -451,3 +451,132 @@ The desktop exposes Attack (Space) and Guard (G); existing one-active-card battl
 ## 29. Project battle action: swap (first implementation)
 
 This is an **original, provisional Deck of Doom choice**, not a verified Black Deck rule. The player may spend an action to exchange the current front unit with the next reserve. The withdrawing unit retains its current Strength and unexpired effects and becomes the next reserve; the newly deployed unit faces the enemy turn immediately. Before a swap, the active card processes its normal status ticks and passive; frost prevents the swap and consumes the turn, and a card defeated by its status is replaced instead. If there is no next reserve, a swap is rejected without advancing the turn. The hero cannot swap when no reserve remains. The desktop exposes Swap (S); this does not yet implement a multi-position battlefield or free target selection.
+
+## 30. Current save protection and battle reserve preview
+
+The current desktop shows the next reserve's name and remaining Strength before the player selects Swap. This is information about the existing sequential battle, not the planned multi-slot board. The preview is a copy and cannot alter the battle state.
+
+The existing version-3 local save is now written to a same-directory temporary file, flushed and then renamed over the original. A failed write or replacement reports failure and preserves the previous target file; covered in-memory deck, equipment, upgrade, setting and reward actions are rolled back. Invalid JSON and unsupported future save versions block subsequent writes so the existing file is not automatically overwritten; the desktop warns the player. This is not a complete backup, recovery, concurrency or power-failure durability solution. Version-3 data and existing progress fields remain supported.
+
+### Save transactions and victory retries
+
+Lineup edits (including order), equipment, upgrades, reduced-motion settings and victory progress roll back in memory if saving fails. A failed victory remains pending and may be retried without double payment; desktop asks before discarding it, while the experimental phone screen prevents leaving via back or Escape until it is saved. Pending rewards are held in memory only and are lost if the game exits before a successful save. Smoke tests inject a failed save replacement and exercise rollback, retry, duplicate claim prevention and navigation. The test harness now tracks failures rather than allowing a later success exit to hide them. This does not provide fsync, concurrent-writer safety, recovery of a corrupt save, or crash-proof pending rewards.
+
+### Current six-stage campaign and field guide
+
+The playable campaign now contains the Broken Road, Lantern Keep, Hollow Court, Drowned Ford, Ember Vault and Throne of Cinders. Three stages are shown per page; previously completed saves retain their progress and unlock the next stage. The last three encounters have original fixed enemy strengths and elemental assignments. First-clear rewards remain 60 + 30 per zero-based stage index, while a replay pays 20. These encounters and values are provisional; they are not transcriptions of reference-game rules.
+
+On desktop the battle field guide (F1) documents the current action and status rules without advancing battle. Headless automated coverage exercises all six stages through an earned-currency route, but that is not a human balance or interface review. The phone screen is experimental and still offers fewer battle actions than the desktop.
+
+## 30. Summoning and Market (implemented, provisional values)
+
+The Ashen Rite and the Market are implemented as transactional systems in `scripts/game_state.gd`, designed from the research in `reference-research/SUMMON_EXECUTION_AND_DECK_OF_DOOM_PLAN.md` §25. All numbers below are **original Deck of Doom choices**, not recovered Black Deck values.
+
+### Pool and rates
+
+- Pool: the 10 starter units plus 6 summon-only originals (Clockwork Sentry, Thorn Beast, Tide Wraith, Cinder Imp, Grave Choir, Ash Colossus). New units start sealed.
+- Roll rarity first with integer weights per 100 — common 55, uncommon 27, rare 12, epic 4, legendary 2 — then pick uniformly among pool units of that rarity.
+- Prices: 100 coins single, 900 coins ten. Guarantee: a ten-pull whose ten results are all common/uncommon re-rolls the last result from the rare+ sub-pool (12/4/2). There is no hidden cross-pull pity counter, and the screen says so.
+- Duplicates are not re-granted; they refund 25 coins. The receipt records `dupe: true` per result.
+
+### Transaction guarantees
+
+`summon(count)` validates count, funds, pool integrity and save availability, then rolls the batch, applies grants/refunds, appends one receipt (history capped at 12) and saves. Any save failure restores the full pre-operation snapshot (coins, collection, counters, history) and reports cancellation. The reveal UI receives only the committed receipt: skipping, closing, restarting or double-clicking can never re-roll, re-grant or double-spend. RNG is a seeded offline generator for reproducible tests, not a security mechanism.
+
+### Market
+
+Three relics are sold once each: Ember Idol (+2 strength, 180), Tide Charm (+8% base strength, 320), Grave Bell (+4 strength, 480). `purchase_artifact` validates price/ownership/funds, debits, grants and saves under the same snapshot/rollback rule. Starter relics (price 0) are never sold. Unowned relics cannot be equipped or upgraded.
+
+### Save version 4
+
+Version 4 adds `owned`, `artifacts_owned`, `summon_count` and `summon_history`. Version-3 files migrate in memory to the starter collection and upgrade on the next successful write; future versions block writes as before. All new fields are validated on load (known IDs, deduplicated, clamped) with defensive fallbacks to the starter collection.
+
+### Honest limits
+
+No balance or drop-rate tuning has been human-tested. The reveal choreography, 3D gate framing, generated art and button surfaces have not been seen rendered. Fragment redemption, pity counters, ads and monetization are explicitly not implemented (plan §9 sequencing).
+
+## 31. Battle Formation and Hero Arts (implemented, provisional values)
+
+The desktop battle screen now presents a formation instead of two lone cards.
+
+### Field layout
+
+- **Hero chips** sit above the field: player at (860, 272, 170 × 40), enemy at (1055, 272, 170 × 40), showing hero name and Strength.
+- Each side shows its **front unit** (280 × 420 card) plus up to two **reserve minis** (130 × 150, rarity-tinted borders, at 800/1160 × 327 and 492). Empty reserve slots read EMPTY. Selection order from the Deck screen decides reserve order.
+- The battlefield band (305, 267, 1565 × 523) layers a generated ruined-causeway backdrop, a live 3D arena viewport, a moonlight shaft, and two lantern glows sampled from the native atmosphere (lights 7 and 8).
+- Action buttons are four 100 × 74 keys: **ATTACK (Space)** (882, 647), **GUARD (G)** (988), **SWAP (S)** (1094), **RALLY (R)** (1200, with the generated banner icon). The former three hint lines are merged into one field-guide line at (660, 779).
+
+### Swap picker
+
+SWAP no longer forces the next reserve. With more than one reserve reachable it opens a picker overlay listing up to the three nearest reserves (offsets +1..+3, centered cards at 770/990/1210 × 300, 200 × 280). Choosing a card spends the action and the old front returns to that reserve's slot; CANCEL or Escape closes the picker without spending anything. With exactly one reserve the swap deploys immediately. Out-of-range and zero-offset swaps are rejected by `player_swap_with` without consuming a turn.
+
+### Hero art: RALLY (player side only)
+
+- RALLY adds **+3 Strength** to the current front unit and then enters a **cooldown of 4 player turns** (each committed player turn except the rally itself ticks the cooldown down by one; the button shows ART 4…ART 1 while cooling).
+- It is a real action: it consumes the turn and the enemy still acts. Invalid requests (battle over, cooling down) change nothing.
+- Key **R** or the RALLY button; the button carries the generated `icon-rally.png` banner. The log line is "%s raises the rally banner: +3 Strength."
+- Enemy hero arts are **not implemented** yet. Costs, strength and cooldown are original provisional values.
+
+### Presentation events (FX)
+
+Every strike, retaliation, damage-over-time tick, status application and rally emits a seq-stamped event into `battle.fx_events` (capped at 12, rules never read them). The desktop stamps each event on first sight and renders:
+
+- floating **damage numbers** (−N) in red-gold, **buff numbers** (+3) in green and **status words** (FIRE/POISON/FROST/LIGHTNING) in element colors, rising 54 px/s and fading over 1.3 s above the struck side (player 627, 520 / enemy 1467, 520);
+- a **slash arc** (`fx-slash.png`, procedural alpha) rotated over the struck side for the first 0.4 s of a damage event.
+
+Reduced-motion mode keeps the numbers static (fade only) and skips the slash rotation. The native impact burst on the attack button is unchanged.
+
+### Stars and first-clear bonus
+
+- After a victory the survivors are counted as `player_units.size() - player_index` and rated by `stars_for`: **≥ 6 → 3 stars, ≥ 3 → 2 stars, otherwise 1 star**.
+- The **first clear** of a stage pays `60 + 30 × stageIndex + 10 × (stars − 1)` coins (so 60/70/80 on stage one). Replays always pay the flat 20.
+- The best rating per stage is stored in the save (`stars`, string keys → 1..3), survives restart, can improve on replay but never decreases and never pays twice.
+- The victory label shows "VICTORY · N/3 STARS · +N COINS"; campaign cards paint the three star icons over the intel art (dimmed when not earned). The phone claim path passes the same survivor count.
+
+### 3D arena, light and effects
+
+- A SubViewport (1565 × 523, transparent, UPDATE_ALWAYS) renders: the original `octagonal-pedestal-blockout.glb` normalized to 5 units and seated by measured AABB (cylinder fallback if the GLB fails), two emissive TorusMesh faction rings (teal 2.35 at −5.5, ember at +5.5, y 1.5) counter-drifting at 0.25 rad/s, two 7-unit obelisks at ±9, a 13-unit ground disc, a Camera3D at (0, 8.5, 15.5) pitched −28° with FOV 46, a cool directional key light and a warm omni fill.
+- The arena assembly rotates only while the battle screen is open and reduced motion is off; the reduced-motion state holds it still.
+- Light layer: moonlight shaft at alpha 0.20, lantern glows at alpha 0.16 × native lantern sample, gold band border, existing attack flash retained.
+
+### Honest limits
+
+None of this has been seen rendered (rendererless build): backdrop/keyed icon fit, 3D camera framing, ring rotation, picker layout, float timing and star readability are unverified. Balance (+3 / 4-turn cooldown / star thresholds / +20 bonus) is original and untested. Enemy hero arts, formation movement during battle (units do not reposition into lanes), per-element status icons on the minis and sound are not implemented. The phone battle screen still uses the old single-front layout apart from sharing the star-aware reward claim.
+
+## 32. Summon Portal and Reveal Cinematic (implemented, provisional presentation)
+
+The Ashen Rite screen now plays a full portal choreography around the unchanged transaction (commit and save still happen before any presentation begins).
+
+### Portal scene (3D)
+
+- `assets/production/models/summon-portal-arch.glb` — an original blockout arch authored for this project (plinth, twin pillars with base/shaft/capital, nine wedge voussoirs, rune-keystone, emissive inner trim ring; 17 meshes). It is loaded into the gate SubViewport, scaled to 3.6 units tall by measured AABB and seated on the floor disc (primitive-pillar fallback if the file is missing).
+- **Vortex disc** (`VortexDisc`, radius 0.9 at the arch center): a runtime cylinder with `shaders/portal_vortex.gdshader` — additive polar swirl bands with a `u_progress` uniform (0 idle → 1 full channel → 1.6 reveal burst) that accelerates the swirl, gold-shifts the palette and raises emission. `u_time` advances every frame except under reduced motion.
+- **Rune motes**: 26 CPUParticles3D quads using the generated `fx-rune-mote.png`, rising through the portal; `speed_scale = 0.35 + 1.5 × progress` (frozen at 0 under reduced motion).
+- **Phase light**: one OmniLight3D lerps teal → gold with progress; energy 2.2 at rest, +5.3 at full channel, +1.6 more during the burst.
+- **Camera dolly**: the portal camera pushes from z 6.4 to 5.1 as progress reaches 1 (through the channel), then holds during the reveal and returns at idle.
+- Two rune rings and four glow caps remain from the previous gate; the whole gate still slow-rotates while the screen is open (static under reduced motion).
+
+### Phase choreography (state machine unchanged)
+
+| Phase | Timing | Presentation |
+|---|---|---|
+| idle | — | progress 0, dim vortex, slow motes, dust motes drift over the chamber (2D `fx-rune-mote`), rotating circle. |
+| channel | 0.9 s (unchanged) | progress ramps 0→1 linearly from `summon_phase_t`, shaft brightens, ring expands, camera dollies, light warms, motes accelerate, "THE CIRCLE ANSWERS...". |
+| reveal | flash 0.25 s + shock 0.55 s + staggered cards 0.12 s each | see below. |
+
+The commit, skip, close, reduced-motion and button coordinates are untouched: the tests that drive `_process(0.5)` still see channel → reveal at the same ticks.
+
+### Reveal cinematic
+
+- **Shockwave**: at reveal start `summon_shock_t = 0`; for 0.55 s a generated `fx-shockwave.png` ring expands from the ritual center (260 → 1760 px) under a gold bloom, fading out. Skipped under reduced motion.
+- **Card fly-ins**: each card index stamps `summon_arrivals[i] = 0.0` when it becomes shown; the card is drawn from the portal center (1050, 545) to its grid slot over 0.45 s with ease-out cubic, scale 0.35→1.0 and tilt 0.7→0 rad. The stamp ages in `_update_summon`; SKIP and reduced motion stamp 99.0 so those cards land instantly.
+- **Rarity beams**: while an arrival is younger than 0.9 s, a generated `fx-beam.png` column stands over the card in its rarity color (taller, 300 px, for rare+; 210 px otherwise). Epic and legendary cards also emit a small rarity-colored shockwave for their first 0.7 s.
+- Existing elements kept: full-screen gold flash (skipped under reduced motion), native impact burst at the portal, staged grid, SKIP/CLOSE buttons.
+
+### Screen transitions
+
+Navigation transitions keep the exact state machine (0.32 s, switch at midpoint, disabled under reduced motion) but now render as **two gold-edged veil panels sweeping in from both sides**, meeting at the center seam with a brief gold flash at full cover, then parting to reveal the destination. No test-visible behavior changed.
+
+### Honest limits
+
+Still never seen rendered: GLB arch framing inside the 520² viewport, vortex shader appearance, camera dolly composition, beam/fly-in timing feel, panel-sweep aesthetics and mote density are all unverified (rendererless build). Shader/motion values are original and untuned. The reveal grid itself is unchanged; cards do not flip, and there is no per-card sound. The phone interface does not play this choreography.

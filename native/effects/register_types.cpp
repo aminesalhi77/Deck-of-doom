@@ -5,7 +5,10 @@
 
 using namespace godot;
 static void initialize_effects(ModuleInitializationLevel level) {
-    if (level == MODULE_INITIALIZATION_LEVEL_SCENE) GDREGISTER_CLASS(DeckImpactEffect);
+    if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+        GDREGISTER_CLASS(DeckImpactEffect);
+        GDREGISTER_CLASS(DeckAtmosphereEffect);
+    }
 }
 static void uninitialize_effects(ModuleInitializationLevel) {}
 extern "C" GDExtensionBool GDE_EXPORT deck_effects_library_init(

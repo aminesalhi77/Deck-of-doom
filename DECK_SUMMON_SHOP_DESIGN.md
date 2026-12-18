@@ -1,0 +1,115 @@
+# Deck, Summoning and Market — implementation design (PC)
+
+Status: **implemented** in this pass; all sections below reflect shipped code, with the test plan executed (11/11 suites green headless). Visual and balance verification remain open. All numeric choices below are **original provisional project values**, not Black Deck facts. Reference research (`reference-research/SUMMON_EXECUTION_AND_DECK_OF_DOOM_PLAN.md`, §25 of `GAME_RULES.md`) established what exists as *declarations* in the reference game (single/ten prices, weighted pools, guarantee queries, result views) and what remains unknown (actual rates, pity, transaction order). This design fills the gaps deliberately, discloses the filled values in-game, and keeps every mutation transactional like the rest of the save layer.
+
+## 1. Design goals for this pass
+
+1. **Real systems, not mock screens.** Deck, Summon and Market screens each drive persistent state through the same rollback-capable save path used by deck edits and rewards.
+2. **One connected loop.** Battle earns coins → Market/Summon spend coins → new units and artifacts feed the Deck → stronger lineups clear the campaign. The Deck screen shows sealed units, so the missing-collection gap points directly at the Summon screen.
+3. **Commit before reveal.** A summon's debit, rolls, grants and save all complete before any animation starts. Animation can only present a receipt; it can never change or repeat a result.
+4. **Original assets, individually produced.** Backdrops, rune circle, artifact icons and VFX sprites are generated one at a time; frames, icons and buttons reuse the existing approved-style sets. No portraits — empty frames remain, per standing instruction.
+5. **Honest limits.** Rates are shown from the same weights the roller uses. Nothing is claimed as balanced or visually approved until a human sees it rendered.
+
+## 2. Save format v3 → v4
+
+| Field | Meaning | Default for migrated v3 saves |
+|---|---|---|
+| `owned` | unit IDs the player owns | the ten starter units |
+| `artifacts_owned` | artifact IDs owned | the three starter artifacts |
+| `summon_count` | lifetime summons (drives history IDs) | 0 |
+| `summon_history` | last 12 committed receipts | `[]` |
+
+- Loader accepts versions ≤ 4; version > 4 still blocks writes (existing protection). v3 files load with defaults above and upgrade silently on next save.
+- Every new field is validated on load (known IDs only, deduplicated, clamped). Unknown/corrupt fields fall back to defaults rather than crashing.
+- All mutations keep the established pattern: snapshot → mutate → `save()` → rollback on failure.
+
+## 3. Summon system (`game_state.gd`)
+
+### Pool and rates (disclosed in the UI)
+
+- Pool = 10 starters + 6 new original units (constructs, beasts, undead, imps — non-human diversity preserved). New units are **summon-only** and start sealed.
+- Roll order: rarity first with integer weights per 100, then uniform pick among pool units of that rarity.
+
+| Rarity | Weight | Units in pool |
+|---|---|---|
+| common | 55 | 4 starters |
+| uncommon | 27 | 3 starters + 2 new |
+| rare | 12 | 3 starters + 1 new |
+| epic | 4 | 1 new |
+| legendary | 2 | 2 new |
+
+- Prices: **100 coins** single, **900 coins** ten (a 10-coin discount over ten singles).
+- Guarantee: a ten-pull always contains at least one **rare or better**. If all ten rolls are common/uncommon, the last roll is re-rolled from the rare+ sub-pool (weights 12/4/2). This is an explicit per-batch rule — no hidden cross-pull pity counter, and the UI says so.
+- Duplicates: a rolled unit you already own is not re-granted; it refunds **25 coins**. History records `dupe: true`.
+- RNG: seeded `RandomNumberGenerator` on the state object; tests set the seed. Offline deterministic, not a security mechanism (stated in docs).
+
+### Transaction seams (for tests)
+
+```
+summon(count) -> {ok, receipt|error}
+  ├─ validate: count ∈ {1,10}, coins ≥ price, pool valid, save not blocked
+  ├─ _roll_batch(count) -> Array[results]        # pure roll + guarantee
+  ├─ _commit_batch(count, price, results) -> receipt|error
+  │    snapshot → refunds/grants → counters/history → save() → rollback on fail
+  └─ receipt: {seq, count, price, results:[{id, rarity, dupe}]}
+```
+
+UI receives the receipt only after commit succeeds; reveal plays from the receipt. Double-clicks are blocked by the reveal phase, and even a stray second call would be a second legitimate operation (own debit), never a duplicate grant of the first.
+
+## 4. Market system
+
+Three new artifacts, sold once each, in addition to the three starters:
+
+| Artifact | Effect | Price |
+|---|---|---|
+| Ember Idol | +2 base Strength (+1/level) | 180 |
+| Tide Charm | +8% base Strength (+5%/level) | 320 |
+| Grave Bell | +4 base Strength (+1/level) | 480 |
+
+`purchase_artifact(id)` validates existence, `price > 0`, not already owned, and funds; then snapshot → grant → save → rollback. Starter artifacts have `price = 0` and are never sold. The Market screen shows unowned relics for sale and owned ones marked `IN COLLECTION`.
+
+## 5. Deck screen (v2, PC)
+
+- **Filter chips** (All / Melee / Ranged) with existing icons; pagination 12 cards per page (6 × 2 portrait cards, frames at 320 × 440 ratio), because 16 units cannot fit legibly in the content band.
+- **Cards**: rarity frame texture over an empty portrait placeholder, name, type/element, modified Strength, lineup badge `#n` with order arrows when selected. Hover raises the border glow.
+- **Sealed units**: unowned units appear darkened with the lock icon and `SEALED — SUMMON TO UNLOCK`; clicking one navigates to the Summon screen. This is the collection hook.
+- **Detail panel** (right, 380 px): focused unit (hover or click) with larger frame, base vs modified Strength, passive, equipped artifacts, lineup position, add/remove control.
+- Hero banner retained (fixed hero, current modified Strength).
+
+## 6. Summon screen (PC)
+
+- **Backdrop + rune circle**: generated altar backdrop; generated rune circle rotates under full motion, static under reduced motion.
+- **Light shaft** falls on the circle; intensity follows the channel phase.
+- **3D gate**: a `SubViewport` renders an original runtime-built gate (torus rings, four obelisks, platform — primitive meshes, emissive materials) with a slowly rotating camera node; it is drawn as a texture behind the buttons. This is the first in-game 3D layer; it has never been seen rendered, so a 2D placeholder (arch rects) keeps the layout honest if the viewport is unavailable.
+- **Phases**: `idle → channel (0.9 s, circle spins up, shaft brightens) → flash (0.25 s, native impact burst + ring VFX) → reveal (staggered result cards, SKIP always available) → idle`. Reduced motion: channel and flash are skipped; results appear at once with no burst.
+- **Left panel**: banner name, the rate table generated from the live weights, guarantee sentence, pool/owned counts, and the last committed receipts (history survives restart — it is saved).
+- **Buttons**: `SUMMON ×1 · 100` and `SUMMON ×10 · 900`, disabled with a stated reason when funds are short; balance shown next to them.
+
+## 7. VFX and lighting pass
+
+- Reuse the native `DeckImpactEffect` burst at the flash point (presentation-only, bounded, reduced-motion aware) — no new native ABI in this pass.
+- New VFX sprites generated procedurally with exact alpha (no keying fringes): expanding `fx-ring`, `fx-spark` star, `light-shaft` wedge.
+- Deck cards get a hover shimmer and a lineup-badge pulse; both freeze under reduced motion.
+- Buttons draw the existing `primary/secondary` textures (idle + hover) under the current border/label treatment.
+
+## 8. Navigation and routing
+
+- Bottom nav becomes six entries: **World · Campaign · Deck · Summon · Market · Artifacts** (keys 1–6), width recomputed so the row still ends before the motion toggle.
+- The World page's `market` marker now routes to the real Market screen; `summon` already routes correctly.
+- `_is_interactive`, hover guards and the unavailable-screen fallback all learn the two new destinations.
+
+## 9. Test plan
+
+| Suite | Coverage |
+|---|---|
+| `summon_transaction_smoke` (new) | validation, exact/insufficient funds, weighted roll seam, guarantee seam, dupe refund, persistence, save-failure rollback, v3 migration |
+| `shop_transaction_smoke` (new) | purchase, insufficient, double-buy, starter not sellable, rollback, persistence |
+| `desktop_smoke` (extended) | six-item nav, summon/shop routing, deck filters, sealed-unit click → summon, detail panel focus |
+| `summon_ui_smoke` (new) | commit-before-reveal ordering, channel→flash→reveal phases, skip, reduced-motion instant reveal, insufficient-funds notice, history append |
+| existing seven suites | unchanged expectations; save v4 migration must not break progression/reward/save-integrity |
+
+## 10. Explicit non-goals this pass
+
+- No portraits, no ads, no real-money purchases, no live-ops, no fragment redemption (per plan §9, fragments wait until ownership/recovery are proven).
+- No balance claim: costs, weights and strengths are provisional and marked as such in-game and in docs.
+- Phone layout untouched, per current instruction.
