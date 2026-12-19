@@ -31,6 +31,26 @@ func _run() -> void:
 	_check(desktop.NAV_ITEMS.size() == 6, "six navigation destinations")
 	desktop._desktop_click(Vector2(970, 1010))
 	_check(desktop.modal == "summon", "nav opens the summon rite")
+	# Rarity vault: one section per tier, live weights, live pools,
+	# per-card chance = weight / pool (the roll is uniform per tier).
+	var sections: Array = desktop._summon_pool_sections()
+	_check(sections.size() == desktop.GAME_STATE.RARITY_ORDER.size(), "vault has one section per rarity")
+	var weights_ok := true
+	var pools_ok := true
+	var chances_ok := true
+	for sec in sections:
+		var rarity: String = str(sec["rarity"])
+		var live_weight: int = int(desktop.GAME_STATE.BANNER_RATES[desktop.summon_banner].get(rarity, -1))
+		weights_ok = weights_ok and int(sec["weight"]) == live_weight
+		var pool_size: int = desktop.game._pool_for_rarity(rarity).size()
+		pools_ok = pools_ok and int(sec["pool"].size()) == pool_size
+		var expected := 0.0
+		if pool_size > 0:
+			expected = float(live_weight) / float(pool_size)
+			chances_ok = chances_ok and abs(float(sec["each"]) - expected) < 0.0001
+	_check(weights_ok, "section weights mirror the live banner rates")
+	_check(pools_ok, "section pools mirror the live rarity pools")
+	_check(chances_ok, "per-card chance equals weight over pool size")
 	# Insufficient tokens: notice only, no commit.
 	desktop.game.tokens = 0
 	desktop._desktop_click(Vector2(800, 860))
@@ -78,6 +98,53 @@ func _run() -> void:
 	_check(desktop.summon_shock_t >= desktop.SUMMON_SHOCK_TIME, "reduced motion skips the burst")
 	_check(desktop.summon_arrivals.size() == desktop.summon_receipt["results"].size(), "reduced motion lands cards instantly")
 	_check(float(desktop.summon_arrivals[0]) >= 99.0, "reduced arrivals fully settled")
+	# Rarity-arranged reveal: a ten-pull reveals common-first, legend-last,
+	# grouped into rarity rows, with every receipt index shown exactly once.
+	desktop._desktop_click(Vector2(960, 890))
+	desktop.game.tokens = 1000
+	desktop._desktop_click(Vector2(1100, 860))
+	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == 10, "reduced ten-pull reveals all ten")
+	var seq10: Array = desktop._reveal_sequence()
+	_check(seq10.size() == 10, "reveal sequence covers the ten-pull")
+	var seen: Dictionary = {}
+	var permutation := true
+	for idx in seq10:
+		if int(idx) < 0 or int(idx) >= 10 or seen.has(int(idx)):
+			permutation = false
+		seen[int(idx)] = true
+	_check(permutation, "sequence is a permutation of the receipt")
+	var prev_rank := -1
+	var prev_idx := -1
+	var ordered := true
+	var stable := true
+	for idx in seq10:
+		var uid: String = str(desktop.summon_receipt["results"][int(idx)].get("id", ""))
+		var rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(desktop.game.unit_by_id(uid).get("rarity", "common")))
+		if rank < prev_rank:
+			ordered = false
+		if rank == prev_rank and int(idx) < prev_idx:
+			stable = false
+		prev_rank = rank
+		prev_idx = int(idx)
+	_check(ordered, "sequence ascends from common to legendary")
+	_check(stable, "sequence keeps receipt order inside a tier")
+	var rows: Array = desktop._summon_reveal_rows(seq10)
+	var row_rarities: Array = []
+	var row_total := 0
+	for row in rows:
+		row_rarities.append(str(row["rarity"]))
+		row_total += int(row["members"].size())
+	_check(row_total == 10, "rarity rows account for every card")
+	var row_order_ok := true
+	var last_row_rank := -1
+	for rarity in row_rarities:
+		var rr: int = desktop.GAME_STATE.RARITY_ORDER.find(rarity)
+		if rr <= last_row_rank:
+			row_order_ok = false
+		last_row_rank = rr
+	_check(row_order_ok, "rows follow the rarity ladder common to legendary")
+	desktop._desktop_click(Vector2(960, 890))
+	_check(desktop.summon_phase == "idle", "ten-pull reveal closes")
 	var vortex_frozen: float = desktop.summon_vortex_time
 	desktop._process(0.1)
 	_check(desktop.summon_vortex_time == vortex_frozen, "reduced motion freezes vortex time")
