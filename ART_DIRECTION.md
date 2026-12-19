@@ -156,6 +156,10 @@ Nothing from `game-ref` ships; only style rules travel across.
   ability (`SET_ABILITIES`): elements (fire/frost/poison/lightning
   strikes), shield, protect, lifesteal, savage, piercing, stealth,
   thorns, chain.
+- **Equipment icons show the EQUIPMENT ONLY** (user rule, after the
+  Duelist Bracelet came back worn on a human wrist): no hands, no
+  arms, no fingers, no skin, no body parts, no wearers, no straps
+  wrapped around a limb — the item stands alone, floating/centered.
 - **Never generate the same equipment twice** (user rule): every new
   batch gets fresh ids/names, asserted unique against the roster and
   the BDe Shard list before generation.
