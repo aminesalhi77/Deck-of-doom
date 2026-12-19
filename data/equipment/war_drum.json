@@ -1,0 +1,13 @@
+{
+  "id": "war_drum",
+  "name": "War Drum",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "warhost",
+  "ability": "Drum of the Dead",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/war_drum.png"
+}

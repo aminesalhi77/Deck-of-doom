@@ -1,0 +1,13 @@
+{
+  "id": "champion_greaves",
+  "name": "Champion Greaves",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "challenge",
+  "ability": "Unbreakable Line",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/champion_greaves.png"
+}

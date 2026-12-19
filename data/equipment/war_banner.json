@@ -1,0 +1,13 @@
+{
+  "id": "war_banner",
+  "name": "War Banner",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "challenge",
+  "ability": "Hold Fast",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/war_banner.png"
+}

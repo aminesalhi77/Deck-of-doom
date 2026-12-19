@@ -1,0 +1,13 @@
+{
+  "id": "ankh_relic",
+  "name": "Ankh Relic",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "secondwind",
+  "ability": "Return",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/ankh_relic.png"
+}

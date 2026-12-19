@@ -204,6 +204,97 @@ func _initialize() -> void:
 	fx = game.equipment_fx("iron_golem")
 	_check(int(fx.get("regen", 0)) == 2, "two serene pieces grant the regen tier")
 
+	# --- five new concepts: resurrect/trample/taunt/summon/dispel --------
+	game.equipment.clear()
+	game.equipment["everflame_heart"] = "iron_golem"
+	game.equipment["ankh_relic"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("resurrect", 0)) == 30, "two secondwind pieces grant the resurrect tier")
+	game.equipment.clear()
+	game.equipment["ruin_maul"] = "iron_golem"
+	game.equipment["reckless_blade"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("trample", 0)) == 50, "two onslaught pieces grant the trample tier")
+	game.equipment.clear()
+	game.equipment["war_banner"] = "iron_golem"
+	game.equipment["champion_greaves"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(fx.get("taunt", false) == true, "two challenge pieces grant taunt")
+	game.equipment.clear()
+	game.equipment["bone_flute"] = "iron_golem"
+	game.equipment["war_drum"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("summon", 0)) == 6, "two warhost pieces grant the summon tier")
+	game.equipment.clear()
+	game.equipment["sealing_knife"] = "iron_golem"
+	game.equipment["dispel_glyph"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(fx.get("dispel", false) == true, "two nullify pieces grant dispel")
+
+	# resurrect: falls once, rises at30% of max, then stays down
+	var risen := battle._make_card({"name": "Risen", "type": "melee", "strength": 10,
+			"fx": {"resurrect": 30}})
+	risen["strength"] = 0
+	battle.player_field = [risen, null, null, null, null, null]
+	battle.player_reserve = []
+	battle.enemy_field = [{"name": "Bot", "type": "melee", "strength": 9, "fx": {}, "effects": {}}, null, null, null, null, null]
+	battle.enemy_reserve = []
+	battle.result = ""
+	battle._resolve_deaths()
+	_check(int(risen["strength"]) == 3, "resurrect lifts the fallen at30% of max")
+	risen["strength"] = 0
+	battle._resolve_deaths()
+	_check(int(risen["strength"]) == 0, "resurrect happens only once")
+
+	# trample: killing excess crushes another foe
+	var charger := battle._make_card({"name": "Charger", "type": "ranged", "strength": 10,
+			"fx": {"trample": 100}})
+	var victim := {"name": "First", "type": "melee", "strength": 4, "fx": {}, "effects": {}}
+	var second := {"name": "Second", "type": "melee", "strength": 20, "fx": {}, "effects": {}}
+	battle.enemy_field = [victim, second, null, null, null, null]
+	battle.log_lines.clear()
+	battle._strike(charger, victim, "player", 0, 0)
+	_check(int(victim["strength"]) == 0 and int(second["strength"]) == 14,
+			"trample carries the6 excess to another foe")
+
+	# taunt: the enemy must answer the banner
+	var banner := battle._make_card({"name": "Banner", "type": "melee", "strength": 60, "fx": {"taunt": true}})
+	var friend := battle._make_card({"name": "Friend", "type": "melee", "strength": 60})
+	battle.player_field = [banner, friend, null, null, null, null]
+	battle.player_reserve = []
+	battle.enemy_field = [{"name": "Bot", "type": "ranged", "strength": 8, "fx": {}, "effects": {}}, null, null, null, null, null]
+	battle.enemy_reserve = []
+	battle.result = ""
+	var friend_hp := int(friend["strength"])
+	for _i in range(5):
+		battle._enemy_turn()
+	_check(int(friend["strength"]) == friend_hp and int(banner["strength"]) < 60,
+			"taunt pulls every enemy attack onto the banner")
+
+	# summon: hollow sentinel fills the line when reserves run dry
+	var drummer := battle._make_card({"name": "Drummer", "type": "melee", "strength": 40, "fx": {"summon": 6}})
+	var deadmate := battle._make_card({"name": "Fallen", "type": "melee", "strength": 0})
+	deadmate["strength"] = 0
+	battle.player_field = [drummer, deadmate, null, null, null, null]
+	battle.player_reserve = []
+	battle.log_lines.clear()
+	battle._fill_side("player")
+	_check(battle.player_field[1] is Dictionary and int(battle.player_field[1]["strength"]) == 6
+			and str(battle.player_field[1]["name"]) == "Hollow Sentinel",
+			"summon raises a hollow ally into the broken line")
+
+	# dispel: shatters the shield before the blow lands
+	var nullifier := battle._make_card({"name": "Nullifier", "type": "ranged", "strength": 8, "fx": {"dispel": true}})
+	var shielded := {"name": "Shielded", "type": "melee", "strength": 12,
+			"fx": {"protect": 0}, "shield": 5, "effects": {}}
+	battle.log_lines.clear()
+	battle._strike(nullifier, shielded, "player", 0, 0)
+	_check(int(shielded.get("shield", 0)) == 0 and int(shielded["strength"]) == 4,
+			"dispel unmakes the ward, full blow lands")
+
+	battle.player_field = []
+	battle.enemy_field = []
+
 	# --- regen ticks at the card's turn ----------------------------------
 	made["strength"] = 5
 	made["fx"] = {"regen": 3}

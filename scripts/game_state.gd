@@ -224,13 +224,40 @@ const ARTIFACTS = [
 		"set": "serene", "ability": "Knit Wounds"},
 	{"id": "serenity_stone", "name": "Serenity Stone", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "serene", "ability": "Perfect Calm"},
+	# SECONDWIND (resurrection set)
+	{"id": "everflame_heart", "name": "Everflame Heart", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "secondwind", "ability": "Undying Ember"},
+	{"id": "ankh_relic", "name": "Ankh Relic", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "secondwind", "ability": "Return"},
+	# ONSLAUGHT (trample set)
+	{"id": "ruin_maul", "name": "Ruin Maul", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "onslaught", "ability": "Overrun"},
+	{"id": "reckless_blade", "name": "Reckless Blade", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "onslaught", "ability": "Reckless Charge"},
+	# CHALLENGE (taunt set)
+	{"id": "war_banner", "name": "War Banner", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "challenge", "ability": "Hold Fast"},
+	{"id": "champion_greaves", "name": "Champion Greaves", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "challenge", "ability": "Unbreakable Line"},
+	# WARHOST (summoning set)
+	{"id": "bone_flute", "name": "Bone Flute", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "warhost", "ability": "March of Bones"},
+	{"id": "war_drum", "name": "War Drum", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "warhost", "ability": "Drum of the Dead"},
+	# NULLIFY (dispel-vs-enemy set)
+	{"id": "sealing_knife", "name": "Sealing Knife", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "nullify", "ability": "Sever"},
+	{"id": "dispel_glyph", "name": "Dispelling Glyph", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "nullify", "ability": "Unmake"},
 ]
 const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
 	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
 	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT",
 	"glacial": "GLACIAL", "shatter": "SHATTER", "warhunt": "WARHUNT",
 	"ghostwalk": "GHOSTWALK", "bramble": "BRAMBLE", "chainvolt": "CHAINVOLT",
-	"soulreap": "SOULREAP", "purge": "PURGE", "serene": "SERENE"}
+	"soulreap": "SOULREAP", "purge": "PURGE", "serene": "SERENE",
+	"secondwind": "SECONDWIND", "onslaught": "ONSLAUGHT", "challenge": "CHALLENGE",
+	"warhost": "WARHOST", "nullify": "NULLIFY"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
 # Set ABILITY (BDe Set_* model): at 2 pieces the set also grants its
 # ability alongside the STR% - elements ride the card's strikes, pools
@@ -252,6 +279,11 @@ const SET_ABILITIES := {
 	"soulreap": {"reaper": [50, 75, 100]},
 	"purge": {"cleanse": true},
 	"serene": {"regen": [2, 3, 4]},
+	"secondwind": {"resurrect": [30, 45, 60]},
+	"onslaught": {"trample": [50, 75, 100]},
+	"challenge": {"taunt": true},
+	"warhost": {"summon": [6, 9, 12]},
+	"nullify": {"dispel": true},
 }
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
@@ -1034,16 +1066,14 @@ func equipment_fx(card_id: String) -> Dictionary:
 			if not elements.has(element):
 				elements.append(element)
 			fx["strike_elements"] = elements
-		for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain", "reaper", "regen"]:
+		for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain",
+				"reaper", "regen", "resurrect", "trample", "summon"]:
 			if ability.has(key):
 				var tiers: Array = ability[key]
 				fx[key] = int(fx.get(key, 0)) + int(tiers[mini(pieces, 4) - 2])
-		if ability.get("piercing", false):
-			fx["piercing"] = true
-		if ability.get("stealth", false):
-			fx["stealth"] = true
-		if ability.get("cleanse", false):
-			fx["cleanse"] = true
+		for flag in ["piercing", "stealth", "cleanse", "taunt", "dispel"]:
+			if ability.get(flag, false):
+				fx[flag] = true
 	return fx
 
 
@@ -1061,7 +1091,12 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 		return "SLIPS THE FIRST STRIKE"
 	if ability.get("cleanse", false):
 		return "CLEARS BURN AND POISON"
-	for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain", "reaper", "regen"]:
+	if ability.get("taunt", false):
+		return "ENEMIES MUST ANSWER"
+	if ability.get("dispel", false):
+		return "STRIKES SHATTER SHIELDS"
+	for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain",
+			"reaper", "regen", "resurrect", "trample", "summon"]:
 		if ability.has(key):
 			var tiers: Array = ability[key]
 			var value := int(tiers[mini(pieces, 4) - 2])
@@ -1082,6 +1117,12 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 					return "+%d%% VS WEAK FOES" % value
 				"regen":
 					return "+%d REGEN" % value
+				"resurrect":
+					return "REVIVES AT %d%% ONCE" % value
+				"trample":
+					return "+%d%% CRUSH ON KILL" % value
+				"summon":
+					return "SUMMONS A HOLLOW ALLY (%d)" % value
 	return ""
 
 

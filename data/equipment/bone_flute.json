@@ -1,0 +1,13 @@
+{
+  "id": "bone_flute",
+  "name": "Bone Flute",
+  "flat": 2,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "warhost",
+  "ability": "March of Bones",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/bone_flute.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ruin_maul",
+  "name": "Ruin Maul",
+  "flat": 2,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "onslaught",
+  "ability": "Overrun",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/ruin_maul.png"
+}
