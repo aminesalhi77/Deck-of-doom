@@ -166,6 +166,20 @@ var shop_fx_t := 0.0
 var battle_arena: SubViewport = null
 var battle_arena_spin: Node3D = null
 var fx_spawn: Dictionary = {}
+# Pass-8 battle choreography state (presentation-only; rules stay in battle.gd).
+var lunge := {"side": "", "t": -1.0}                 # melee attacker travel
+var hit_shake := {"player": -1.0, "enemy": -1.0}     # struck-card shake start
+var hit_tint := {"player": -1.0, "enemy": -1.0}      # impact tint start
+var tint_element := {"player": "", "enemy": ""}      # "fire"/... or "hit"
+var target_mark := {"side": "", "t": -1.0}           # defender frame pulse
+var status_attach := {}   # "side/element" -> elapsed (sweep-in)
+var status_tick := {}     # "side/element" -> elapsed (per-turn countdown pop)
+var status_out := {}      # "side/element" -> elapsed (dissolve-out)
+var fx_impact_done := {}  # seq -> true once impact-side FX fired
+var _fx_max_seq := 0      # highest seen seq; a drop means a fresh battle
+const LUNGE_DURATION := 0.45
+const ELEMENT_COLORS := {"fire": Color("ef9b64"), "poison": Color("8fd376"),
+		"frost": Color("87dce5"), "lightning": Color("d5c7ff")}
 var fx: Node2D = null
 var coin_shown := -1.0
 var swap_picker_open := false
@@ -211,6 +225,7 @@ func _process(delta: float) -> void:
 	_update_summon(delta)
 	_update_battle_arena(delta)
 	_update_battle_fx()
+	_expire_battle_fx_state()
 	_update_results(delta)
 	_update_town(delta)
 	_update_arena(delta)
@@ -1259,6 +1274,20 @@ func _coin_roll(delta: float) -> void:
 		coin_shown = float(game.coins)
 
 func _update_battle_fx() -> void:
+	var max_seq := 0
+	for event in battle.fx_events:
+		max_seq = maxi(max_seq, int(event["seq"]))
+	if max_seq < _fx_max_seq:
+		# battle.fx_seq reset (fresh battle): drop stale presentation state so
+		# reused sequence numbers spawn their visuals again.
+		fx_spawn.clear()
+		fx_impact_done.clear()
+		lunge = {"side": "", "t": -1.0}
+		target_mark = {"side": "", "t": -1.0}
+		status_attach.clear()
+		status_tick.clear()
+		status_out.clear()
+	_fx_max_seq = max_seq
 	var live: Dictionary = {}
 	for event in battle.fx_events:
 		var seq := int(event["seq"])
@@ -1266,10 +1295,52 @@ func _update_battle_fx() -> void:
 		var is_new := not fx_spawn.has(seq)
 		if is_new:
 			fx_spawn[seq] = elapsed
-			_spawn_battle_event(event)
+			_spawn_battle_event(event)   # may restamp fx_spawn[seq] past the impact point
+		if str(event["kind"]) == "damage" and not event.get("data", {}).is_empty() \
+				and not fx_impact_done.get(seq, false) \
+				and elapsed >= float(fx_spawn.get(seq, 0.0)):
+			# onCompleteHit: tint, struck-card shake and spark land together.
+			fx_impact_done[seq] = true
+			_battle_impact(event)
 	for key in fx_spawn.keys():
 		if not live.has(key):
 			fx_spawn.erase(key)
+			fx_impact_done.erase(key)
+
+
+func _expire_battle_fx_state() -> void:
+	# Age out one-shot presentation clocks so dictionaries stay bounded.
+	if str(lunge["side"]) != "" and elapsed - float(lunge["t"]) >= LUNGE_DURATION:
+		lunge = {"side": "", "t": -1.0}
+	if str(target_mark["side"]) != "" and elapsed - float(target_mark["t"]) >= 0.45:
+		target_mark = {"side": "", "t": -1.0}
+	for clock in [hit_shake, hit_tint]:
+		for key in clock.keys():
+			if float(clock[key]) >= 0.0 and elapsed - float(clock[key]) > 1.0:
+				clock[key] = -1.0
+	for bank in [status_attach, status_tick, status_out]:
+		for key in bank.keys():
+			if elapsed - float(bank[key]) > 1.2:
+				bank.erase(key)
+
+
+func _battle_impact(event: Dictionary) -> void:
+	# Impact-side FX for a committed strike; never touches rules.
+	if game.reduced_motion or fx == null or modal != "battle":
+		return
+	var side := str(event["side"])
+	var defender := Vector2(1400, 710) if side == "enemy" else Vector2(990, 710)
+	defender += PAGE_CENTER_OFFSET
+	var data: Dictionary = event.get("data", {})
+	var element := str(data.get("element", ""))
+	hit_shake[side] = elapsed
+	tint_element[side] = element if element != "" else "hit"
+	hit_tint[side] = elapsed
+	if bool(data.get("ranged", false)):
+		if element == "lightning":
+			fx.burst("spark", defender, 1.2)
+	else:
+		fx.burst("spark", defender, 1.0)
 
 func _spawn_battle_event(event: Dictionary) -> void:
 	# Visual response to a committed battle event; never touches rules.
@@ -1288,15 +1359,42 @@ func _spawn_battle_event(event: Dictionary) -> void:
 			if element != "":
 				# Damage-over-time ticks: the status colour bursts on the holder.
 				fx.burst(element, defender, 1.05)
+				if not game.reduced_motion:
+					tint_element[side] = element
+					hit_tint[side] = elapsed
+					hit_shake[side] = elapsed
 			elif bool(data.get("ranged", false)):
+				# Ranged: launch now; the number/slash land at arrival time.
 				var shot := str(data.get("element", ""))
-				fx.projectile(attacker, defender, shot if shot != "" else "fire")
+				fx.projectile(attacker, defender, shot)
+				fx_spawn[int(event["seq"])] = elapsed + \
+						(0.0 if game.reduced_motion else FX_DIRECTOR.flight_duration(shot))
 			else:
+				# Melee: the attacker card lunges toward the defender; impact
+				# FX are stamped at the hit moment (~0.16 s into the lunge).
 				fx.burst("spark", defender, 0.95)
+				if not game.reduced_motion:
+					# One lunge at a time; a simultaneous retaliation keeps its
+					# impact FX but waits for a free slot to travel.
+					if str(lunge["side"]) == "":
+						lunge = {"side": "enemy" if side == "player" else "player",
+								"t": elapsed}
+					target_mark = {"side": side, "t": elapsed}
+					fx_spawn[int(event["seq"])] = elapsed + 0.16
 			fx.shake(5.0, 0.2)
 		"status":
-			fx.burst(str(event.get("element", "")), defender, 1.15)
+			var applied := str(event.get("element", ""))
+			fx.burst(applied, defender, 1.15)
 			fx.burst("arrow_down", defender + Vector2(0, -110), 0.9)
+			status_attach["%s/%s" % [side, applied]] = elapsed
+		"decay":
+			# Per-turn countdown: the status icon ticks down with a flash.
+			status_tick["%s/%s" % [side, str(event.get("element", ""))]] = elapsed
+		"break":
+			var gone := str(event.get("element", ""))
+			if gone != "":
+				status_out["%s/%s" % [side, gone]] = elapsed
+				fx.burst(gone, defender, 0.85)
 		"buff":
 			fx.burst("arrow_up", attacker + Vector2(0, -110), 0.95)
 			fx.glow("gold", attacker, 240.0, 0.7)
@@ -1331,8 +1429,17 @@ func _draw_battle_floaters() -> void:
 			draw_set_transform(PAGE_CENTER_OFFSET)
 		var text := ""
 		var color := Color("df9d8b")
+		var width := 140.0
+		var font_size := 22
 		if kind == "damage":
-			text = "-%d" % int(event["amount"])
+			if bool(evt_data.get("reduced", false)):
+				# Guarded strike: the ReducedDamageBubble flavour.
+				text = "-%d GUARDED" % int(event["amount"])
+				color = Color("7fd6d0")
+				width = 220.0
+				font_size = 17
+			else:
+				text = "-%d" % int(event["amount"])
 		elif kind == "buff":
 			text = "+%d" % int(event["amount"])
 			color = Color("78ce9b")
@@ -1340,8 +1447,25 @@ func _draw_battle_floaters() -> void:
 			text = str(event["element"]).to_upper()
 			var element_colors := {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}
 			color = element_colors.get(str(event["element"]), Color("78ce9b"))
+		elif kind == "break":
+			text = str(event["element"]).to_upper() + " FADES"
+			var fade_colors := {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}
+			color = fade_colors.get(str(event["element"]), MUTED)
+			width = 220.0
+			font_size = 15
+		if text == "":
+			continue
 		var rise := 0.0 if game.reduced_motion else age * 54.0
-		_text(SERIF_BOLD, text, Rect2(base.x - 70, base.y - rise - 24, 140, 32), 22, Color(color, alpha), HORIZONTAL_ALIGNMENT_CENTER)
+		# Impact pop: 1.45 -> 1.0 scale over the first 0.15 s (motion-gated).
+		var pop := 1.0
+		if not game.reduced_motion:
+			pop = 1.0 + 0.45 * (1.0 - ease(minf(age / 0.15, 1.0), -1.6))
+		var pos := Vector2(PAGE_CENTER_OFFSET.x + base.x,
+				PAGE_CENTER_OFFSET.y + base.y - rise - 24)
+		draw_set_transform(pos, 0.0, Vector2(pop, pop))
+		_text(SERIF_BOLD, text, Rect2(-width * 0.5, 0.0, width, 32), font_size,
+				Color(color, alpha), HORIZONTAL_ALIGNMENT_CENTER)
+		draw_set_transform(PAGE_CENTER_OFFSET)
 
 func _update_battle_arena(delta: float) -> void:
 	if battle_arena == null or battle_arena_spin == null:
@@ -1492,18 +1616,97 @@ func _node_bounds(node: Node3D) -> AABB:
 				stack.append(child)
 	return bounds
 
+func _battle_card_rect(rect: Rect2, side: String, hero: bool) -> Rect2:
+	# Melee lunge travel + struck-card shake, applied to the whole card box.
+	if hero or game.reduced_motion:
+		return rect
+	var off := Vector2.ZERO
+	var scale := 1.0
+	if str(lunge["side"]) == side and float(lunge["t"]) >= 0.0:
+		var k := _lunge_curve((elapsed - float(lunge["t"])) / LUNGE_DURATION)
+		off.x = (120.0 if side == "player" else -120.0) * k
+		scale = 1.0 + 0.08 * k
+	var shake_t := float(hit_shake.get(side, -1.0))
+	if shake_t >= 0.0:
+		var st := (elapsed - shake_t) / 0.35
+		if st < 1.0:
+			off.x += sin((elapsed - shake_t) * 55.0) * 6.0 * (1.0 - st)
+			off.y += cos((elapsed - shake_t) * 61.0) * 3.0 * (1.0 - st)
+	if scale != 1.0:
+		var new_size := rect.size * scale
+		return Rect2(rect.position + off - (new_size - rect.size) * 0.5, new_size)
+	return Rect2(rect.position + off, rect.size)
+
+
+func _lunge_curve(t: float) -> float:
+	# Ease-out out (0..0.4), brief hold, ease-in return (0.55..1.0).
+	if t < 0.0:
+		return 0.0
+	if t < 0.4:
+		return ease(t / 0.4, -1.6)
+	if t < 0.55:
+		return 1.0
+	if t < 1.0:
+		return 1.0 - ease((t - 0.55) / 0.45, -1.6)
+	return 0.0
+
+
 func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool) -> void:
 	var rarity := str(card.get("rarity", "common"))
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var side := "player" if rect.position.x < 1080.0 else "enemy"
+	rect = _battle_card_rect(rect, side, hero)
+	var art_rect := Rect2(rect.position.x + 38, rect.position.y + 46, rect.size.x - 76, rect.size.y - 92)
 	var pulse := 0.08 if game.reduced_motion else 0.075 + 0.025 * (sin(elapsed * 1.8) + 1.0)
 	# Layered translucent silhouettes create a soft outer halo without shaders.
 	for i in range(10, 0, -1):
 		draw_rect(rect.grow(float(i) * 3.0), Color(glow, pulse * 0.12))
 	draw_rect(rect, Color("1a2d32"))
-	_draw_portrait(card, Rect2(rect.position.x + 38, rect.position.y + 46, rect.size.x - 76, rect.size.y - 92))
+	_draw_portrait(card, art_rect)
+	# Impact tint flash (motion-gated): element colour or a white melee hit.
+	if not game.reduced_motion and float(hit_tint.get(side, -1.0)) >= 0.0:
+		var tt := (elapsed - float(hit_tint[side])) / 0.3
+		if tt < 1.0:
+			var tint_col := Color(1, 1, 1)
+			var tkey := str(tint_element.get(side, "hit"))
+			var element_colors := {"fire": Color("ef9b64"), "poison": Color("8fd376"),
+					"frost": Color("87dce5"), "lightning": Color("d5c7ff")}
+			if element_colors.has(tkey):
+				tint_col = element_colors[tkey]
+			draw_rect(art_rect, Color(tint_col, (1.0 - tt) * 0.4))
+	# Status wash: element colour over the art while a debuff is applied.
+	for effect in ["fire", "poison", "frost", "lightning"]:
+		if int(card["effects"].get(effect, 0)) > 0:
+			var wash_col: Color = {"fire": Color("ef9b64"), "poison": Color("8fd376"),
+					"frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(effect, TEAL)
+			var a := 0.13
+			var wipe := 1.0
+			var key := "%s/%s" % [side, effect]
+			if not game.reduced_motion and status_attach.has(key):
+				var sk := (elapsed - float(status_attach[key])) / 0.5
+				if sk < 1.0:
+					wipe = ease(maxf(sk, 0.0), -1.6)
+			draw_rect(Rect2(art_rect.position, Vector2(art_rect.size.x * wipe, art_rect.size.y)),
+					Color(wash_col, a * (0.4 + 0.6 * wipe)))
+			draw_rect(art_rect, Color(wash_col, 0.45), false, 2)
+	# Dissolve-out wash while an expired status fades away.
+	for out_key in status_out.keys():
+		if str(out_key).begins_with(side + "/"):
+			var ok := (elapsed - float(status_out[out_key])) / 0.5
+			if ok < 1.0:
+				var out_col: Color = {"fire": Color("ef9b64"), "poison": Color("8fd376"),
+						"frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(
+						str(out_key).split("/")[1], TEAL)
+				draw_rect(art_rect, Color(out_col, (1.0 - ok) * 0.28))
 	var frame_key := ("hero-" if hero else "unit-") + rarity
 	var frame: Texture2D = CARD_FRAMES.get(frame_key, HERO_FRAME if hero else UNIT_FRAME)
 	draw_texture_rect(frame, rect, false)
+	# Target frame pulse while this card is the struck side (motion-gated).
+	if not game.reduced_motion and str(target_mark["side"]) == side \
+			and float(target_mark["t"]) >= 0.0:
+		var mk := (elapsed - float(target_mark["t"])) / 0.45
+		if mk < 1.0:
+			draw_rect(rect.grow(6.0), Color(GOLD, 0.75 * (1.0 - mk) * (0.6 + 0.4 * sin(mk * 18.0))), false, 3)
 	if not game.reduced_motion:
 		for i in range(4):
 			var phase := elapsed * 0.8 + float(i) * 1.8
@@ -1528,10 +1731,25 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool) -> void:
 	for effect in ["fire", "poison", "frost", "lightning"]:
 		if card["effects"].has(effect):
 			var p := Vector2(rect.end.x + 16, rect.position.y + 22 + row * 62)
-			var effect_color: Color = {"fire": Color("ef9b64"), "poison": Color("8fd376"), "frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(effect, TEAL)
+			var effect_color: Color = ELEMENT_COLORS.get(effect, TEAL)
 			draw_circle(p + Vector2(24, 24), 29, Color(effect_color, 0.15))
-			draw_texture_rect(ICONS[effect], Rect2(p, Vector2(48, 48)), false)
-			_text(SANS, str(card["effects"][effect]), Rect2(p.x + 48, p.y + 15, 30, 20), 13, INK)
+			# Per-turn countdown tick: the icon pops and flashes white (motion-gated).
+			var tick_pop := 0.0
+			if not game.reduced_motion:
+				var tick_key := "%s/%s" % [side, effect]
+				if status_tick.has(tick_key):
+					var tk := (elapsed - float(status_tick[tick_key])) / 0.45
+					if tk < 1.0:
+						tick_pop = 1.0 - tk
+			if tick_pop > 0.0:
+				draw_circle(p + Vector2(24, 24), 31.0, Color(1, 1, 1, 0.4 * tick_pop))
+				var grow := 48.0 + 10.0 * tick_pop
+				var gpos := p - Vector2((grow - 48.0) * 0.5, (grow - 48.0) * 0.5)
+				draw_texture_rect(ICONS[effect], Rect2(gpos, Vector2(grow, grow)), false)
+			else:
+				draw_texture_rect(ICONS[effect], Rect2(p, Vector2(48, 48)), false)
+			_text(SANS, str(card["effects"][effect]), Rect2(p.x + 48, p.y + 15, 30, 20), 13,
+					Color(GOLD, 1.0) if tick_pop > 0.5 else INK)
 			row += 1
 
 func _draw_portrait(_card: Dictionary, rect: Rect2) -> void:

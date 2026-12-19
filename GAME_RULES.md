@@ -732,3 +732,77 @@ Coins (`coin-64`, `coin-spin` 8-frame strip), three arena medals, closed/open ch
 ### Honest limits
 
 Nothing has been seen rendered: arc peaks, shake intensities (5–6 px), sheen speed, shimmer width, chest layout beside the results copy and the arena-chest framing are numeric guesses pending screenshots. Pools are fixed-size; a burst storm beyond pool size silently drops the excess. The `.so` ships for Linux x86-64 only (unchanged policy). Reduced motion freezes shader time and resolves flights instantly, but per-frame sprite counts under reduced motion are not audited. Phone hub untouched; hit rects unchanged; 12 suites green headless.
+
+## 38. Battle attack choreography and status presentation (implemented)
+
+Pass 8 studies how `black_deck_re` *declares* its attack presentation (C# API names,
+exported GLB hierarchies and enum vocabularies — bodies are stubs, so no timing was
+recoverable) and ships an original implementation of that shape in Deck of Doom. The full
+evidence log is `reference-research/BATTLE_ATTACK_AND_STATUS_VFX_STUDY.md`. Presentation
+only: every visual consumes committed `fx_events`, nothing touches stats, RNG or turn
+order, and reduced motion keeps all information while removing travel.
+
+### Reference shape that was studied
+
+- `IBattleWindowAnimation.BaseAttack/RangedAttack` split melee and ranged attacks with
+  `onCompleteHit` + `onCompleteFull` callbacks; `EffectArrow(..., overhead)` flies typed
+  projectiles; `AttackScale` pulses the attacker; `ScaleShakeAnimation` reacts the target;
+  `ShakeUI` shakes the window.
+- `IConfigFightAnimationData` names the choreography: separate forward/back speeds,
+  scales and easings for the melee lunge (`_M`), ranged parameters (`_R`), and target
+  shake duration/power/vibration-count plus UI-shake profiles.
+- `ConfigEnums.ParticleArrowType` and `models/Arrows.glb` agree 1:1 on 18 projectiles —
+  every core element ships **both a Ball and a Wave form** (fire/lightning balls,
+  frost/poison waves among them).
+- `CardParticleEffectsType` + `models/CardFX.glb` (59 children) give one impact effect
+  per element (`Fire_Damage`, `Frost_Damage`, `Lightning_Damage`, `Poison_Damage`, …);
+  `CardCanvasEffectsType` gives persistent overlays (`Target`, shields, glows, stealth).
+- `BattleCardUIFX` shows how a status reads on the card: `SetStatusEffect(AbilityType)`,
+  a `StatusEffectUpdate(location, speed = 0.5)` sweep, **`SetEffectTurns(int)`** for the
+  remaining-turn count, `StatusEffectReset` and a `UIDissolve` death fade.
+- `BattleCardUIDamageEffect` floats numbers with scale+alpha tweens anchored to the
+  target; `BattleCardUIDamageEffectType` is `Normal/Critical/Reduced` and the exported
+  `CardDamageEffectsUI.glb` has the matching three bubbles (a guarded hit reads
+  differently from a normal one).
+
+### What pass 8 ships
+
+1. **Melee lunge.** A melee strike travels the attacker card 120 px toward the defender
+   over a 0.45 s envelope (ease-out out, brief hold, ease-in return) and scales it to
+   1.08; simultaneous retaliation keeps its impact FX but waits for a free lunge slot.
+   The struck card reacts with a 0.35 s decaying shake; a gold target frame pulses on the
+   defender; a white/element tint flashes the art for 0.3 s. Impact (spark, tint, shake,
+   number, slash) is stamped 0.16 s after launch — the `onCompleteHit` moment — while the
+   lunge runs its full recovery (`onCompleteFull`).
+2. **Element-distinct projectiles.** Ranged strikes fly original 96 px sprites
+   (`proj-default/fire/lightning/frost/poison.png`) with per-element flight profiles:
+   fire lobes high (peak 130, 1.5 spins, 0.46 s), lightning is fast and low (0.24 s) and
+   flashes an extra spark on arrival, frost rides a flat crystal crescent (0.40 s),
+   poison drifts a bubble arc (0.52 s), default shot 0.42 s. Balls spin along the arc;
+   waves stay flat. The number and slash land at arrival time (reduced motion lands them
+   immediately and skips travel).
+3. **Status on the card.** Attaching a status sweeps an element wash across the art
+   (0.5 s, motion-gated) and draws an element-coloured wash + edge glow while the debuff
+   lasts. When a status breaks, a `break` event plays the shatter burst and a 0.5 s
+   dissolve-out wash with a fading `FIRE FADES`-style floater.
+4. **Per-turn reduction feedback.** `_tick_effects` now emits `decay` events carrying the
+   remaining turns after every decrement (fire/poison/frost/lightning) plus `break` when
+   the duration ends; each `decay` pops the status icon (white flash, +10 px growth) and
+   flashes the count gold — the `SetEffectTurns` countdown made visible. Frozen/silenced
+   turns tick the same way.
+5. **Guarded bubble.** Enemy strikes through Guard carry `meta.reduced` and float a teal
+   `-N GUARDED` bubble (the `Reduced` damage-bubble flavour); floater numbers pop
+   1.45→1.0 on appearance like the reference scale tween.
+6. **Fresh-battle stamp reset.** `battle.fx_seq` restarts at 0 each battle; the desktop
+   now detects the sequence regression and clears `fx_spawn`/impact/attch clocks so the
+   first events of a new battle are not silently swallowed (latent pass-7 issue fixed).
+
+### Bounds
+
+`LUNGE_DURATION = 0.45`, hit delay `0.16`, tint `0.3`, shake `0.35`, wash sweep/out
+`0.5`, icon tick `0.45`, target frame `0.45` — presentation constants, not rules.
+Hit rects and button geometry are unchanged; heroes never lunge; reduced motion skips
+lunge/shake/tint/pulse/sweep and keeps washes, counts and numbers as static state.
+12 suites + `tests/pass8_battle_fx_probe.gd` cover events, stamps, decay/break and
+gating headless. No reference art, names or audio ship; new sprites are generated by
+`tools/gen_pass8_projectiles.py` (alpha-probed).
