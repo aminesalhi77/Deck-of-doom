@@ -719,8 +719,11 @@ func _deck_push(rect: Rect2, k: float, key: String) -> bool:
 	if absf(s - 1.0) < 0.002 and absf(dy) < 0.01:
 		return false
 	var c := rect.get_center()
-	# Pure scale about the centre + entrance rise: p' = c + s*(p - c) + (0, dy).
-	draw_set_transform(c * (1.0 - s) + Vector2(0, dy), 0.0, Vector2(s, s))
+	# Pure scale about the centre + entrance rise, COMPOSED with the page
+	# transform the rest of the screen draws under — otherwise the card
+	# jumps ~130px right the moment hover engages (bug reported in review).
+	var page_origin := PAGE_CENTER_OFFSET + Vector2(_transition_content_offset(), 0.0)
+	draw_set_transform(page_origin + c * (1.0 - s) + Vector2(0, dy), 0.0, Vector2(s, s))
 	return true
 
 
@@ -1399,7 +1402,7 @@ func _draw_desktop_town() -> void:
 		["WAR TABLE", "Plan the next stage push.", "campaign", "campaign"],
 		["FORGE", "Equip and upgrade relics.", "forge", "inventory"],
 		["QUARTERMASTER", "Trade coins for relics.", "shop", "shop"],
-		["THE ASHEN RITE", "Answer the sealed circle.", "summon", "summon"],
+		["THE SIGIL SUMMONS", "Four banners, four pities.", "summon", "summon"],
 	]
 	for i in range(services.size()):
 		var entry: Array = services[i]
@@ -3051,45 +3054,45 @@ func _draw_page_backdrop(texture: Texture2D) -> void:
 func _draw_desktop_summon() -> void:
 	_draw_page_backdrop(SUMMON_CHAMBER)
 	_draw_chamber_motes()
-	_section_header("THE ASHEN RITE", "Summon the sealed", "Pay in summon tokens. Each sigil keeps its own pity counter. The rite commits and saves before any reveal begins.")
+	_section_header("THE SIGIL SUMMONS", "Four banners, four pities", "Each sigil keeps its own pity counter and guarantee. Pay in summon tokens; the rite commits and saves before any reveal begins.")
 	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Left column: the four sigil banners, each showing its pity counter.
+	# The rite portal runs first so the four banners sit ON TOP of it —
+	# the banners are the screen now, the circle answers underneath.
+	_draw_summon_ritual()
 	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
 		var banner: Dictionary = GAME_STATE.SUMMON_BANNERS[i]
-		_draw_summon_banner(banner, Rect2(305, 300 + i * 138, 400, 128))
-	# Right panel: odds and pity rules for the SELECTED banner.
+		_draw_summon_banner(banner, _summon_banner_rect(i))
+	# Bottom-left: disclosed odds for the SELECTED sigil.
 	var selected: Dictionary = game.banner_by_id(summon_banner)
 	var sel_tint := Color(str(selected.get("tint", "a9b9c5")))
-	_draw_box(Rect2(1360, 300, 510, 550), Color("101d23", 0.94), Color(sel_tint, 0.55))
-	_text(SERIF_BOLD, str(selected.get("name", "")), Rect2(1380, 320, 470, 28), 20, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Weights for this sigil. Every tier can still drop.", Rect2(1380, 354, 470, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_box(Rect2(170, 580, 420, 230), Color("101d23", 0.94), Color(sel_tint, 0.55))
+	_text(SERIF_BOLD, "ODDS  ·  %s" % str(selected.get("name", "")), Rect2(190, 596, 380, 24), 15, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
 	var rates: Dictionary = GAME_STATE.BANNER_RATES[summon_banner]
 	for i in range(GAME_STATE.RARITY_ORDER.size()):
 		var rarity: String = GAME_STATE.RARITY_ORDER[i]
-		var y := 386 + i * 40
+		var y := 630 + i * 32
 		var weight := int(rates.get(rarity, 0))
 		var pool := 0
 		for unit in game.all_units():
 			if str(unit.get("rarity", "common")) == rarity:
 				pool += 1
-		draw_rect(Rect2(1390, y, 450, 32), Color("16272d"))
-		_text(SANS, rarity.to_upper(), Rect2(1404, y + 6, 210, 20), 13, RARITY_COLORS.get(rarity, MUTED))
-		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(1580, y + 6, 244, 20), 13, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-	var pity_now := int(game.banner_pity.get(summon_banner, 0))
-	_text(SANS, "PITY %d / %d — featured or better resets it;" % [pity_now, int(selected.get("pity", 20))], Rect2(1390, 596, 460, 18), 11, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "reaching the cap guarantees %s." % str(selected.get("guarantee", "rare")).to_upper(), Rect2(1390, 618, 460, 18), 11, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_line(Vector2(1390, 650), Vector2(1850, 650), Color(GOLD, 0.3), 1)
-	_text(SANS, "LAST RITES", Rect2(1390, 662, 460, 16), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_rect(Rect2(190, y, 380, 26), Color("16272d"))
+		_text(SANS, rarity.to_upper(), Rect2(202, y + 4, 180, 18), 12, RARITY_COLORS.get(rarity, MUTED))
+		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(372, y + 4, 188, 18), 12, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Bottom-right: the last rites ledger.
+	_draw_box(Rect2(1440, 580, 510, 230), Color("101d23", 0.94), Color(GOLD, 0.45))
+	_text(SERIF_BOLD, "LAST RITES", Rect2(1460, 596, 470, 24), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.summon_history.is_empty():
-		_text(SANS, "No pulls recorded yet.", Rect2(1390, 690, 460, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(mini(4, game.summon_history.size())):
+		_text(SANS, "No pulls recorded yet.", Rect2(1460, 660, 470, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(mini(5, game.summon_history.size())):
 		var entry: Dictionary = game.summon_history[i]
 		var new_count := 0
 		for r in entry.get("results", []):
 			if not bool(r.get("dupe", false)):
 				new_count += 1
-		_text(SANS, "%s  ·  x%d  ·  %d NEW" % [str(entry.get("banner", "rite")).to_upper(), int(entry.get("count", 0)), new_count], Rect2(1390, 690 + i * 24, 460, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_summon_ritual()
+		var ry := 634 + i * 32
+		draw_rect(Rect2(1460, ry, 470, 26), Color("16272d"))
+		_text(SANS, "%s  ·  x%d  ·  %d NEW" % [str(entry.get("banner", "rite")).to_upper(), int(entry.get("count", 0)), new_count], Rect2(1474, ry + 4, 442, 18), 11, MUTED)
 	var idle: bool = summon_phase == "idle"
 	var pull_cost := int(selected.get("cost", 10))
 	_draw_button(Rect2(820, 830, 220, 60), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
@@ -3109,32 +3112,49 @@ func _draw_desktop_summon() -> void:
 			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
 
 func _draw_summon_banner(banner: Dictionary, rect: Rect2) -> void:
-	# One sigil card: colour, featured tier, visible pity bar, token price.
+	# One big sigil card: emblem, featured tier, live pity bar, token price.
 	var bid := str(banner["id"])
 	var tint := Color(str(banner.get("tint", "a9b9c5")))
 	var chosen := summon_banner == bid
 	var pity_now := int(game.banner_pity.get(bid, 0))
 	var pity_cap := int(banner.get("pity", 20))
-	draw_rect(rect, Color("101d23", 0.96))
-	draw_rect(rect, Color(tint, 0.95 if chosen else 0.45), false, 3 if chosen else 1)
+	draw_rect(rect, Color("0d1a20", 0.97))
 	if chosen and TEX_GLOW_TEAL != null:
-		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(14), false, Color(tint, 0.16))
-	_text(SERIF_BOLD, str(banner.get("name", "")), Rect2(rect.position.x + 16, rect.position.y + 10, 250, 24), 16, tint)
-	_text(SANS, "%s  ·  GUARANTEE %s" % [str(banner.get("featured", "")).to_upper(), str(banner.get("guarantee", "")).to_upper()],
-			Rect2(rect.position.x + 16, rect.position.y + 38, 380, 16), 10, MUTED)
-	_text(SANS, "PITY", Rect2(rect.position.x + 16, rect.position.y + 62, 70, 14), 10, MUTED)
-	_text(SERIF_BOLD, "%d / %d" % [pity_now, pity_cap], Rect2(rect.position.x + 16, rect.position.y + 78, 130, 28), 18, tint)
-	# Pity progress bar: the counter visibly climbs toward the guarantee.
-	var bar := Rect2(rect.position.x + 156, rect.position.y + 90, 130, 12)
+		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(16), false, Color(tint, 0.20))
+	draw_rect(rect, Color(tint, 0.95 if chosen else 0.45), false, 3 if chosen else 1)
+	# Animated sigil emblem (left side); reduced motion keeps it static.
+	var emblem := Vector2(rect.position.x + 78, rect.position.y + 84)
+	var spin := elapsed * 0.5 if (chosen and not game.reduced_motion) else 0.0
+	draw_circle(emblem, 46, Color(tint, 0.22 if chosen else 0.12))
+	draw_arc(emblem, 44, 0.0, TAU, 48, Color(tint, 0.9), 3.0, true)
+	draw_arc(emblem, 34, 0.0, TAU, 48, Color(GOLD, 0.55), 1.5, true)
+	for spoke in range(6):
+		var a := TAU * float(spoke) / 6.0 + spin
+		draw_line(emblem + Vector2(cos(a), sin(a)) * 17.0,
+				emblem + Vector2(cos(a), sin(a)) * 32.0, Color(tint, 0.85), 2.0)
+	draw_circle(emblem, 12, Color(tint, 0.9))
+	_text(SERIF_BOLD, str(banner.get("name", "")), Rect2(rect.position.x + 148, rect.position.y + 20, 262, 26), 17, tint)
+	_text(SANS, "FEATURED %s  ·  GUAR %s" % [str(banner.get("featured", "")).to_upper(), str(banner.get("guarantee", "")).to_upper()],
+			Rect2(rect.position.x + 148, rect.position.y + 50, 262, 16), 10, MUTED)
+	if chosen:
+		_text(SANS, "SELECTED", Rect2(rect.position.x + 300, rect.position.y + 14, 114, 16), 10, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(rect.position.x + 24, rect.position.y + 110),
+			Vector2(rect.position.x + 406, rect.position.y + 110), Color(tint, 0.35), 1)
+	_text(SANS, "PITY", Rect2(rect.position.x + 24, rect.position.y + 122, 100, 14), 10, MUTED)
+	_text(SERIF_BOLD, "%d / %d" % [pity_now, pity_cap], Rect2(rect.position.x + 24, rect.position.y + 140, 200, 30), 22, tint)
+	var bar := Rect2(rect.position.x + 24, rect.position.y + 178, 382, 14)
 	draw_rect(bar, Color(0.02, 0.03, 0.035, 0.9))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(pity_now) / float(maxi(1, pity_cap)), 0.0, 1.0), bar.size.y)), tint)
 	draw_rect(bar, Color(tint, 0.5), false, 1)
-	_text(SERIF_BOLD, "%d" % int(banner.get("cost", 10)), Rect2(rect.position.x + 300, rect.position.y + 74, 84, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "TOKENS", Rect2(rect.position.x + 300, rect.position.y + 104, 84, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(SANS, "featured or better resets  ·  cap guarantees",
+			Rect2(rect.position.x + 24, rect.position.y + 198, 382, 14), 9, MUTED)
+	_text(SERIF_BOLD, "%d TOK / PULL  ·  %d TOK / TEN" % [int(banner.get("cost", 10)), int(banner.get("cost", 10)) * 10],
+			Rect2(rect.position.x + 24, rect.position.y + 220, 382, 18), 13, GOLD)
 
 
 func _summon_banner_rect(i: int) -> Rect2:
-	return Rect2(305, 300 + i * 138, 400, 128)
+	# Four sigil cards in one row across the top of the rite.
+	return Rect2(170 + i * 450, 300, 430, 250)
 
 
 func _draw_summon_ritual() -> void:
