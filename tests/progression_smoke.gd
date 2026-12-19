@@ -43,6 +43,16 @@ func _initialize() -> void:
 	_check(int(restored.stars.get("1", 0)) == 3, "three stars recorded for the stage")
 	_check(restored.mark_stage_won(1, 1) == 20 and int(restored.stars.get("1", 0)) == 3, "replay pays flat and keeps best stars")
 	_check(restored.mark_stage_won(0, 7) == 20 and int(restored.stars.get("0", 0)) == 3, "replay raises stored stars without extra coins")
+	# --- pass-10 H: card skills and passive slots ---
+	var archer_skill: Dictionary = state.skill_for(state.unit_by_id("archer"))
+	_check(str(archer_skill.get("name", "")) == "SCORCH", "fire units carry the scorch skill")
+	var scout_skill: Dictionary = state.skill_for(state.unit_by_id("scout"))
+	_check(str(scout_skill.get("name", "")) == "DEEP CHILL", "frost units carry deep chill")
+	var veteran_skill: Dictionary = state.skill_for(state.unit_by_id("veteran"))
+	_check(str(veteran_skill.get("name", "")) == "REGENERATE", "explicit passives surface as skills")
+	_check(state.passive_slots("common") == 1 and state.passive_slots("rare") == 2
+			and state.passive_slots("legendary") == 3, "rarities open more passive slots")
+	_check(state.passive_slots("legendary") > state.passive_slots("common"), "slot count grows with rarity")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	if failures == 0:
 		print("Progression smoke tests passed")

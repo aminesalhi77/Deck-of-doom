@@ -76,6 +76,40 @@ func _initialize() -> void:
 	_check(legacy.save(), "migrated save writes")
 	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(legacy.save_path))
 	_check(int(written.get("version", 0)) == 4, "migration upgrades the save version")
+
+	# --- pass-10 C: sigil banners, tokens and per-banner pity ---
+	state.tokens = 5000
+	_check(not state.summon_on_banner("void", 1)["ok"], "unknown banner rejected")
+	state.banner_pity["azure"] = 49
+	var guaranteed: Dictionary = state.summon_on_banner("azure", 1)
+	_check(guaranteed["ok"], "banner pull commits with tokens")
+	_check(state.tokens == 5000 - 25, "banner pull spends its token price")
+	_check(int(state.banner_pity["azure"]) == 0, "the guarantee resets the pity counter")
+	_check(str(guaranteed["receipt"]["results"][0]["rarity"]) == "epic",
+			"a full pity guarantees the banner's epic")
+	_check(str(guaranteed["receipt"].get("banner", "")) == "azure", "receipt names its banner")
+	var saw_reset := false
+	for i in range(80):
+		if not state.summon_on_banner("azure", 1)["ok"]:
+			break
+		var last: Dictionary = state.summon_history[0]
+		var rolled: String = str(last["results"][0]["rarity"])
+		if GAME.RARITY_ORDER.find(rolled) >= GAME.RARITY_ORDER.find("rare"):
+			saw_reset = int(state.banner_pity["azure"]) == 0
+			if saw_reset:
+				break
+	_check(saw_reset, "pulling the featured tier or better resets pity to zero")
+	state.banner_pity["azure"] = 17
+	state.banner_pity["verdant"] = 5
+	state.summon_on_banner("verdant", 1)
+	var verdant_after: int = int(state.banner_pity["verdant"])
+	_check(int(state.banner_pity["azure"]) == 17 and (verdant_after == 0 or verdant_after == 6),
+			"each banner keeps its own independent pity counter")
+	state.tokens = 0
+	_check(not state.summon_on_banner("verdant", 1)["ok"] and state.tokens == 0,
+			"insufficient tokens reject the pull")
+	_check(state.summon_on_banner("verdant", 1)["error"].find("tokens") >= 0,
+			"the refusal names the token currency")
 	_cleanup()
 	if failures == 0:
 		print("Summon transaction smoke tests passed")

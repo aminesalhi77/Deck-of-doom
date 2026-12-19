@@ -42,6 +42,8 @@ const RECORDS_MEDALLION = preload("res://assets/production/models/records-medall
 const ARENA_BG = preload("res://assets/production/arena/arena-source.png")
 const ARENA_TOTEM = preload("res://assets/production/models/arena-totem.glb")
 const SHOP_FRONT = preload("res://assets/production/shop/shop-front-source.png")
+const SPARRING_YARD = preload("res://assets/production/sparring/sparring-yard-source.png")
+const STORE_FRONT = preload("res://assets/production/store/store-front-source.png")
 const FX_COINS = preload("res://assets/production/fx/fx-coins.png")
 const PEDESTAL = preload("res://assets/production/models/octagonal-pedestal-blockout.glb")
 const RARITY_COLORS = {
@@ -56,6 +58,7 @@ const NAV_ICONS = {
 	"campaign": preload("res://assets/production/navigation/ready/icon-campaign.png"),
 	"deck": preload("res://assets/production/navigation/ready/icon-deck.png"),
 	"summon": preload("res://assets/ui/icons/summon.png"),
+	"sparring": preload("res://assets/ui/icons/forge.png"),
 	"shop": preload("res://assets/ui/icons/shop.png"),
 	"inventory": preload("res://assets/production/navigation/ready/icon-inventory.png"),
 }
@@ -117,7 +120,7 @@ const WORLD_PLACES = [
 	{"id": "guild", "label": "GUILD", "pos": Vector2(915, 165), "page": 1},
 	{"id": "forge", "label": "FORGE", "pos": Vector2(335, 380), "page": 1},
 	{"id": "alchemist", "label": "ALCHEMIST", "pos": Vector2(800, 380), "page": 1},
-	{"id": "summon", "label": "SUMMON", "pos": Vector2(235, 618), "page": 1},
+	{"id": "sparring", "label": "SPARRING PIT", "pos": Vector2(235, 618), "page": 1},
 	{"id": "shop", "label": "MARKET", "pos": Vector2(900, 618), "page": 1},
 ]
 const PAGE_CENTER_OFFSET := Vector2(-130, 0)
@@ -140,6 +143,10 @@ const SUMMON_SHOCK_TIME := 0.55
 const SUMMON_FLY_TIME := 0.45
 var summon_phase := "idle"
 var summon_phase_t := 0.0
+var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
+var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
+
+const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
 # Portal choreography: phase-driven vortex/camera/light, shockwave, card fly-ins.
 var summon_shock_t := SUMMON_SHOCK_TIME
 var summon_arrivals: Dictionary = {}
@@ -327,6 +334,8 @@ func _draw() -> void:
 			"deck": _draw_desktop_deck()
 			"summon": _draw_desktop_summon()
 			"shop": _draw_desktop_shop()
+			"store": _draw_desktop_store()
+			"sparring": _draw_desktop_sparring()
 			"inventory": _draw_desktop_inventory()
 			"town": _draw_desktop_town()
 			"arena": _draw_desktop_arena()
@@ -1063,8 +1072,15 @@ func _draw_deck_detail(id: String) -> void:
 		line2 += "  ·  " + str(unit["element"]).to_upper()
 	_text(SANS, line2, Rect2(1510, 634, 340, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "STRENGTH  %d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(1510, 660, 340, 18), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	if unit.get("passive", "") == "regenerate":
-		_text(SANS, "PASSIVE  ·  REGENERATE +1", Rect2(1510, 684, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	# Card skill block (pass-10 H): innate element skill + passive slots.
+	var skill: Dictionary = game.skill_for(unit)
+	_text(SANS, "SKILL  ·  %s" % str(skill["name"]), Rect2(1510, 682, 340, 16), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, str(skill["text"]), Rect2(1510, 700, 340, 16), 10, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	var slots: int = game.passive_slots(rarity)
+	var pips := ""
+	for p in range(3):
+		pips += "\u25cf" if p < slots else "\u25cb"
+	_text(SANS, "PASSIVE SLOTS  %s" % pips, Rect2(1510, 718, 340, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var equip_line := "ARTIFACTS  "
 	var first := true
 	for artifact in game.equipment:
@@ -1073,18 +1089,18 @@ func _draw_deck_detail(id: String) -> void:
 			first = false
 	if first:
 		equip_line += "none"
-	_text(SANS, equip_line, Rect2(1510, 708, 340, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, equip_line, Rect2(1510, 734, 340, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if not owned:
-		_text(SANS, "SEALED — ANSWERED ONLY AT THE SUMMON RITE", Rect2(1510, 738, 340, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(Rect2(1510, 772, 340, 56), "OPEN SUMMON RITE", false)
+		_text(SANS, "SEALED — ANSWERED ONLY AT THE SUMMON RITE", Rect2(1510, 754, 340, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1510, 776, 340, 56), "OPEN SUMMON RITE", false)
 	elif selected:
-		_text(SANS, "IN LINEUP AS #%d OF 8" % (game.selected.find(id) + 1), Rect2(1510, 736, 340, 18), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(Rect2(1510, 764, 160, 44), "\u2039 EARLIER", false)
-		_draw_button(Rect2(1690, 764, 160, 44), "LATER \u203a", false)
-		_draw_button(Rect2(1510, 814, 340, 34), "REMOVE FROM LINEUP", false)
+		_text(SANS, "IN LINEUP AS #%d OF 8" % (game.selected.find(id) + 1), Rect2(1510, 752, 340, 16), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1510, 772, 160, 40), "\u2039 EARLIER", false)
+		_draw_button(Rect2(1690, 772, 160, 40), "LATER \u203a", false)
+		_draw_button(Rect2(1510, 816, 340, 30), "REMOVE FROM LINEUP", false)
 	else:
-		_text(SANS, "NOT IN LINEUP  ·  %d / 8 SELECTED" % game.selected.size(), Rect2(1510, 748, 340, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(Rect2(1510, 780, 340, 56), "ADD TO LINEUP", true)
+		_text(SANS, "NOT IN LINEUP  ·  %d / 8 SELECTED" % game.selected.size(), Rect2(1510, 754, 340, 16), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1510, 776, 340, 56), "ADD TO LINEUP", true)
 
 
 func _draw_deck_hero_detail() -> void:
@@ -1113,7 +1129,7 @@ func _draw_deck_hero_detail() -> void:
 
 func _draw_desktop_inventory() -> void:
 	_draw_page_backdrop(VAULT_BG)
-	_section_header("ARTIFACT COLLECTION", "Equip your cards", "Each artifact is unique. Equip it to a card or upgrade it with coins.")
+	_section_header("ARTIFACT COLLECTION", "Equip your cards", "Each artifact is unique: stars show its rarity, every piece has a named ability, and 2+ pieces of one set power the card up.")
 	var cards := _inventory_cards()
 	var card: Dictionary = cards[inventory_card_index]
 	var card_id: String = card["id"]
@@ -1139,12 +1155,26 @@ func _draw_desktop_inventory() -> void:
 		if TEX_GLOW_GOLD != null:
 			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-24, -18), rect.size + Vector2(48, 40)), false, Color(1, 0.86, 0.55, 0.30 if equipped else 0.14))
 		_draw_box(rect, Color("182b30"), Color(GOLD, 0.65) if equipped else Color("435456"))
+		var rarity := str(item.get("rarity", "common"))
+		_text(SANS, game.rarity_stars(rarity), Rect2(rect.position.x + 10, 397, 230, 16),
+				12, RARITY_COLORS.get(rarity, GOLD), HORIZONTAL_ALIGNMENT_CENTER)
 		draw_texture_rect(RELIC_ICONS.get(id, ICONS["forge"]), Rect2(rect.position.x + 75, 411, 100, 100), false)
 		_text(SERIF_BOLD, "%s  +%d" % [item["name"], level], Rect2(rect.position.x + 10, 527, 230, 26), 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
 		var bonus := "+%d STRENGTH" % (int(item["flat"]) + level) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
-		_text(SANS, bonus, Rect2(rect.position.x + 10, 560, 230, 20), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "%s  ·  %s" % [str(item.get("ability", "")), bonus], Rect2(rect.position.x + 6, 560, 238, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		var owner_label := "Unequipped" if owner == "" else "Equipped: " + str(game.card_by_id(owner).get("name", "Unknown"))
-		_text(SANS, owner_label, Rect2(rect.position.x + 10, 588, 230, 20), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, owner_label, Rect2(rect.position.x + 10, 586, 230, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		# Set tracker for THIS card: pieces worn and the power-up they grant.
+		var set_name := str(item.get("set", ""))
+		if set_name != "":
+			var progress: Dictionary = game.set_progress(card_id).get(set_name, {"pieces": 0, "bonus": 0})
+			var pieces := int(progress.get("pieces", 0))
+			var bonus_pct := int(progress.get("bonus", 0))
+			var set_label := "%s  %d / 3" % [str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces]
+			if bonus_pct > 0:
+				set_label += "  \u2192  +%d%%" % bonus_pct
+			_text(SANS, set_label, Rect2(rect.position.x + 6, 608, 238, 16),
+					10, GOLD if bonus_pct > 0 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(Rect2(rect.position.x + 20, 640, 210, 48), "UNEQUIP" if equipped else "EQUIP", false)
 		var cost: int = game.upgrade_cost(id)
 		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  \u00b7  %d" % cost, false)
@@ -1383,14 +1413,38 @@ func _draw_desktop_town() -> void:
 		_text(SERIF_BOLD, str(entry[0]), Rect2(rect.position.x + 20, rect.position.y + 190, rect.size.x - 40, 30), 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(SANS, str(entry[1]), Rect2(rect.position.x + 20, rect.position.y + 224, rect.size.x - 40, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(SANS, "OPEN  ›", Rect2(rect.position.x + 20, rect.position.y + 12, rect.size.x - 40, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "%d COINS" % game.coins, Rect2(305, 872, 450, 24), 15, GOLD)
+	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Faction bindings (pass-10 G): a % Strength boost for every element.
+	_text(SANS, "FACTION BINDINGS  ·  each level grants +2%% Strength to that element", Rect2(830, 844, 1040, 18), 12, TEAL)
+	for i in range(GAME_STATE.FACTIONS.size()):
+		var element: String = GAME_STATE.FACTIONS[i]
+		var rect := _faction_rect(i)
+		var level := game.faction_level(element)
+		var maxed: bool = game.faction_cost(element) == -1
+		var afford: bool = not maxed and game.coins >= game.faction_cost(element)
+		_draw_box(rect, Color("16272d"), Color(ELEMENT_TINTS.get(element, GOLD), 0.7))
+		_text(SERIF_BOLD, str(GAME_STATE.FACTION_NAMES.get(element, element.to_upper())), Rect2(rect.position.x + 16, rect.position.y + 8, 200, 24), 16, Color(ELEMENT_TINTS.get(element, GOLD)))
+		_text(SANS, "LVL %d  ·  +%d%% STRENGTH" % [level, game.faction_boost(element)], Rect2(rect.position.x + 16, rect.position.y + 40, 240, 20), 13, TEAL)
+		if maxed:
+			_text(SANS, "MAXIMUM", Rect2(rect.position.x + 250, rect.position.y + 24, 110, 24), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		else:
+			_draw_button(Rect2(rect.position.x + 245, rect.position.y + 14, 115, 44), str(game.faction_cost(element)), afford)
 	if notice != "":
-		_text(SANS, notice, Rect2(760, 872, 1000, 24), 13, Color("e6ad94"))
+		_text(SANS, notice, Rect2(305, 944, 1545, 22), 13, Color("e6ad94"))
+
+func _faction_rect(index: int) -> Rect2:
+	return Rect2(305 + index * 390, 864, 375, 72)
 
 func _desktop_town_click(pos: Vector2) -> void:
 	for entry in _town_services():
 		if (entry[0] as Rect2).has_point(pos):
 			_navigate(str(entry[1]))
+			return
+	for i in range(GAME_STATE.FACTIONS.size()):
+		if _faction_rect(i).has_point(pos):
+			var element: String = GAME_STATE.FACTIONS[i]
+			var outcome: Dictionary = game.level_faction(element)
+			notice = ("%s binding at +%d%% Strength." % [str(GAME_STATE.FACTION_NAMES.get(element, element)), game.faction_boost(element)]) if outcome["ok"] else str(outcome["error"])
 			return
 
 func _arena_bout_rects() -> Array:
@@ -2449,6 +2503,8 @@ func _desktop_click(pos: Vector2) -> void:
 		"deck": _desktop_deck_click(pos)
 		"summon": _desktop_summon_click(pos)
 		"shop": _desktop_shop_click(pos)
+		"store": _desktop_store_click(pos)
+		"sparring": _desktop_sparring_click(pos)
 		"inventory": _desktop_inventory_click(pos)
 		"town": _desktop_town_click(pos)
 		"arena": _desktop_arena_click(pos)
@@ -2921,7 +2977,8 @@ func _update_summon_portal(delta: float) -> void:
 		summon_motes.speed_scale = 0.0 if game.reduced_motion else 0.35 + summon_portal_progress * 1.5
 
 func _start_summon(count: int) -> void:
-	var outcome: Dictionary = game.summon(count)
+	# Pass-10 C: pulls pay in tokens on the selected sigil banner.
+	var outcome: Dictionary = game.summon_on_banner(summon_banner, count)
 	if not outcome["ok"]:
 		notice = str(outcome["error"])
 		return
@@ -2994,54 +3051,49 @@ func _draw_page_backdrop(texture: Texture2D) -> void:
 func _draw_desktop_summon() -> void:
 	_draw_page_backdrop(SUMMON_CHAMBER)
 	_draw_chamber_motes()
-	_section_header("THE ASHEN RITE", "Summon the sealed", "Pay in campaign coins. The rite commits and saves before any reveal begins.")
-	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Left panel: banner facts and committed history.
-	_draw_box(Rect2(305, 300, 400, 550), Color("101d23", 0.94), Color(GOLD, 0.45))
-	_text(SERIF_BOLD, "ASHEN RITE", Rect2(325, 320, 360, 30), 22, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Sealed units answer the circle.", Rect2(325, 356, 360, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "SINGLE  ·  100 COINS", Rect2(325, 396, 360, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "TEN  ·  900 COINS  (10 OFF)", Rect2(325, 422, 360, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "TEN GUARANTEES RARE OR BETTER", Rect2(325, 458, 360, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Duplicates refund %d coins." % GAME_STATE.SUMMON_DUPE_REFUND, Rect2(325, 484, 360, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	var owned_count := 0
-	for unit in game.all_units():
-		if game.owned.has(unit["id"]):
-			owned_count += 1
-	_text(SANS, "COLLECTION  %d / %d UNITS" % [owned_count, game.all_units().size()], Rect2(325, 520, 360, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_line(Vector2(325, 556), Vector2(685, 556), Color(GOLD, 0.3), 1)
-	_text(SANS, "COMMITTED RITES", Rect2(325, 570, 360, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_section_header("THE ASHEN RITE", "Summon the sealed", "Pay in summon tokens. Each sigil keeps its own pity counter. The rite commits and saves before any reveal begins.")
+	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Left column: the four sigil banners, each showing its pity counter.
+	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
+		var banner: Dictionary = GAME_STATE.SUMMON_BANNERS[i]
+		_draw_summon_banner(banner, Rect2(305, 300 + i * 138, 400, 128))
+	# Right panel: odds and pity rules for the SELECTED banner.
+	var selected: Dictionary = game.banner_by_id(summon_banner)
+	var sel_tint := Color(str(selected.get("tint", "a9b9c5")))
+	_draw_box(Rect2(1360, 300, 510, 550), Color("101d23", 0.94), Color(sel_tint, 0.55))
+	_text(SERIF_BOLD, str(selected.get("name", "")), Rect2(1380, 320, 470, 28), 20, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Weights for this sigil. Every tier can still drop.", Rect2(1380, 354, 470, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var rates: Dictionary = GAME_STATE.BANNER_RATES[summon_banner]
+	for i in range(GAME_STATE.RARITY_ORDER.size()):
+		var rarity: String = GAME_STATE.RARITY_ORDER[i]
+		var y := 386 + i * 40
+		var weight := int(rates.get(rarity, 0))
+		var pool := 0
+		for unit in game.all_units():
+			if str(unit.get("rarity", "common")) == rarity:
+				pool += 1
+		draw_rect(Rect2(1390, y, 450, 32), Color("16272d"))
+		_text(SANS, rarity.to_upper(), Rect2(1404, y + 6, 210, 20), 13, RARITY_COLORS.get(rarity, MUTED))
+		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(1580, y + 6, 244, 20), 13, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var pity_now := int(game.banner_pity.get(summon_banner, 0))
+	_text(SANS, "PITY %d / %d — featured or better resets it;" % [pity_now, int(selected.get("pity", 20))], Rect2(1390, 596, 460, 18), 11, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "reaching the cap guarantees %s." % str(selected.get("guarantee", "rare")).to_upper(), Rect2(1390, 618, 460, 18), 11, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(1390, 650), Vector2(1850, 650), Color(GOLD, 0.3), 1)
+	_text(SANS, "LAST RITES", Rect2(1390, 662, 460, 16), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.summon_history.is_empty():
-		_text(SANS, "No rites recorded yet.", Rect2(325, 600, 360, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(mini(5, game.summon_history.size())):
+		_text(SANS, "No pulls recorded yet.", Rect2(1390, 690, 460, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(mini(4, game.summon_history.size())):
 		var entry: Dictionary = game.summon_history[i]
 		var new_count := 0
 		for r in entry.get("results", []):
 			if not bool(r.get("dupe", false)):
 				new_count += 1
-		_text(SANS, "x%d  ·  %d NEW  ·  SEQ %d" % [int(entry.get("count", 0)), new_count, int(entry.get("seq", 0))], Rect2(325, 600 + i * 26, 360, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	# Right panel: rates derived from the live weights.
-	_draw_box(Rect2(1360, 300, 510, 550), Color("101d23", 0.94), Color(GOLD, 0.45))
-	_text(SERIF_BOLD, "DISCLOSED ODDS", Rect2(1380, 320, 470, 28), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Weights are read from the live pool.", Rect2(1380, 354, 470, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(GAME_STATE.RARITY_ORDER.size()):
-		var rarity: String = GAME_STATE.RARITY_ORDER[i]
-		var y := 392 + i * 46
-		var weight := int(GAME_STATE.SUMMON_RATES[rarity])
-		var pool := 0
-		for unit in game.all_units():
-			if str(unit.get("rarity", "common")) == rarity:
-				pool += 1
-		draw_rect(Rect2(1390, y, 450, 38), Color("16272d"))
-		_text(SANS, rarity.to_upper(), Rect2(1404, y + 9, 210, 20), 13, RARITY_COLORS.get(rarity, MUTED))
-		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(1580, y + 9, 244, 20), 13, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "Ten-pull: if all ten are common/uncommon,", Rect2(1390, 634, 460, 18), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "the last result re-rolls from rare+ weights.", Rect2(1390, 656, 460, 18), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "No hidden pity counter. Offline deterministic RNG.", Rect2(1390, 692, 460, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "%s  ·  x%d  ·  %d NEW" % [str(entry.get("banner", "rite")).to_upper(), int(entry.get("count", 0)), new_count], Rect2(1390, 690 + i * 24, 460, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_summon_ritual()
 	var idle: bool = summon_phase == "idle"
-	_draw_button(Rect2(820, 830, 220, 60), "SUMMON x1  ·  100", game.coins >= GAME_STATE.SUMMON_COST_ONE and idle)
-	_draw_button(Rect2(1060, 830, 220, 60), "SUMMON x10  ·  900", game.coins >= GAME_STATE.SUMMON_COST_TEN and idle)
+	var pull_cost := int(selected.get("cost", 10))
+	_draw_button(Rect2(820, 830, 220, 60), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
+	_draw_button(Rect2(1060, 830, 220, 60), "PULL x10  ·  %d TOK" % (pull_cost * 10), game.tokens >= pull_cost * 10 and idle)
 	if summon_phase == "channel":
 		_text(SANS, "THE CIRCLE ANSWERS...", Rect2(750, 806, 600, 20), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	if notice != "":
@@ -3055,6 +3107,35 @@ func _draw_desktop_summon() -> void:
 		for i in range(native_impact.get_count()):
 			var spark: Vector3 = native_impact.get_spark(i)
 			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
+
+func _draw_summon_banner(banner: Dictionary, rect: Rect2) -> void:
+	# One sigil card: colour, featured tier, visible pity bar, token price.
+	var bid := str(banner["id"])
+	var tint := Color(str(banner.get("tint", "a9b9c5")))
+	var chosen := summon_banner == bid
+	var pity_now := int(game.banner_pity.get(bid, 0))
+	var pity_cap := int(banner.get("pity", 20))
+	draw_rect(rect, Color("101d23", 0.96))
+	draw_rect(rect, Color(tint, 0.95 if chosen else 0.45), false, 3 if chosen else 1)
+	if chosen and TEX_GLOW_TEAL != null:
+		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(14), false, Color(tint, 0.16))
+	_text(SERIF_BOLD, str(banner.get("name", "")), Rect2(rect.position.x + 16, rect.position.y + 10, 250, 24), 16, tint)
+	_text(SANS, "%s  ·  GUARANTEE %s" % [str(banner.get("featured", "")).to_upper(), str(banner.get("guarantee", "")).to_upper()],
+			Rect2(rect.position.x + 16, rect.position.y + 38, 380, 16), 10, MUTED)
+	_text(SANS, "PITY", Rect2(rect.position.x + 16, rect.position.y + 62, 70, 14), 10, MUTED)
+	_text(SERIF_BOLD, "%d / %d" % [pity_now, pity_cap], Rect2(rect.position.x + 16, rect.position.y + 78, 130, 28), 18, tint)
+	# Pity progress bar: the counter visibly climbs toward the guarantee.
+	var bar := Rect2(rect.position.x + 156, rect.position.y + 90, 130, 12)
+	draw_rect(bar, Color(0.02, 0.03, 0.035, 0.9))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(pity_now) / float(maxi(1, pity_cap)), 0.0, 1.0), bar.size.y)), tint)
+	draw_rect(bar, Color(tint, 0.5), false, 1)
+	_text(SERIF_BOLD, "%d" % int(banner.get("cost", 10)), Rect2(rect.position.x + 300, rect.position.y + 74, 84, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(SANS, "TOKENS", Rect2(rect.position.x + 300, rect.position.y + 104, 84, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _summon_banner_rect(i: int) -> Rect2:
+	return Rect2(305, 300 + i * 138, 400, 128)
+
 
 func _draw_summon_ritual() -> void:
 	var center := Vector2(1050, 545)
@@ -3193,6 +3274,11 @@ func _desktop_summon_click(pos: Vector2) -> void:
 		return
 	if summon_phase != "idle":
 		return
+	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
+		if _summon_banner_rect(i).has_point(pos):
+			summon_banner = str(GAME_STATE.SUMMON_BANNERS[i]["id"])
+			notice = ""
+			return
 	if Rect2(820, 830, 220, 60).has_point(pos):
 		_start_summon(1)
 		return
@@ -3204,8 +3290,8 @@ func _desktop_summon_click(pos: Vector2) -> void:
 
 func _draw_desktop_shop() -> void:
 	_draw_page_backdrop(SHOP_FRONT)
-	_section_header("THE MARKET", "Recovered relics", "Trade campaign coins for permanent artifacts. Each relic can be owned once.")
-	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_section_header("THE MARKET", "Tokens and equipment", "Summon tokens by the crate, plus permanent equipment sorted by rarity. Each relic can be owned once.")
+	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	var sale: Array = []
 	for artifact in GAME_STATE.ARTIFACTS:
 		if int(artifact.get("price", 0)) > 0:
@@ -3217,6 +3303,10 @@ func _draw_desktop_shop() -> void:
 		var owned: bool = game.artifacts_owned.has(id)
 		all_owned = all_owned and owned
 		var rect := Rect2(305 + i * 526, 330, 496, 430)
+		# Equipment is grouped by rarity: each column wears its tier label.
+		var relic_rarity := str(item.get("rarity", "common"))
+		_text(SANS, relic_rarity.to_upper() + " EQUIPMENT", Rect2(rect.position.x, 302, 496, 22),
+				12, RARITY_COLORS.get(relic_rarity, GOLD), HORIZONTAL_ALIGNMENT_CENTER)
 		# Soft drop shadow grounds each relic card on the table.
 		draw_rect(rect.grow(7), Color(0, 0, 0, 0.5))
 		if TEX_GLOW_GOLD != null:
@@ -3259,7 +3349,252 @@ func _draw_desktop_shop() -> void:
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 846, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 
+# --- Sparring Pit (pass-10 F) ----------------------------------------------
+
+func _sparring_slot_rect(index: int) -> Rect2:
+	var col := index % 3
+	var row := int(index / 3)
+	return Rect2(305 + col * 526, 330 + row * 280, 496, 250)
+
+
+func _draw_desktop_sparring() -> void:
+	_draw_page_backdrop(SPARRING_YARD)
+	_section_header("THE SPARRING PIT", "Drill, wait, level up", "Six slots. One opens with the pit; the rest unlock with coins. Every drill runs on a clock and finishes with a manual LEVEL UP.")
+	_text(SANS, "%d COINS" % game.coins, Rect2(1465, 274, 400, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	game._ensure_sparring()
+	for i in range(GAME_STATE.SPARRING_SLOT_COSTS.size()):
+		var rect := _sparring_slot_rect(i)
+		var open_slot: bool = i < game.sparring_unlocked
+		var unit_id := str(game.sparring_slots[i].get("unit", ""))
+		_draw_box(rect, Color("101d23", 0.95), Color(GOLD, 0.6 if open_slot else 0.28))
+		_text(SERIF_BOLD, "SLOT %d" % (i + 1), Rect2(rect.position.x + 20, rect.position.y + 14, 200, 24), 15, GOLD if open_slot else MUTED)
+		if not open_slot:
+			var cost: int = game.sparring_unlock_cost(i)
+			var reachable: bool = cost >= 0 and i == game.sparring_unlocked and game.coins >= cost
+			_text(SANS, "LOCKED", Rect2(rect.position.x + 20, rect.position.y + 70, 456, 30), 24, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			if cost >= 0:
+				_draw_button(Rect2(rect.position.x + 68, rect.position.y + 150, 360, 56),
+						"UNLOCK  ·  %d COINS" % cost, reachable)
+			else:
+				_text(SANS, "Open the previous slot first.", Rect2(rect.position.x + 20, rect.position.y + 170, 456, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			continue
+		if unit_id == "":
+			_text(SANS, "EMPTY", Rect2(rect.position.x + 20, rect.position.y + 76, 456, 30), 22, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_draw_button(Rect2(rect.position.x + 68, rect.position.y + 150, 360, 56), "CHOOSE UNIT", true)
+			continue
+		var unit: Dictionary = game.unit_by_id(unit_id)
+		var level := game.unit_level(unit_id)
+		_text(SERIF_BOLD, str(unit.get("name", unit_id)), Rect2(rect.position.x + 20, rect.position.y + 48, 456, 28), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "LEVEL %d  ·  %d STRENGTH" % [level + 1, int(unit.get("strength", 0))], Rect2(rect.position.x + 20, rect.position.y + 80, 456, 20), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+		if game.sparring_ready(i):
+			_draw_button(Rect2(rect.position.x + 68, rect.position.y + 150, 360, 56), "LEVEL UP", true)
+		else:
+			var left := game.sparring_time_left(i)
+			var ratio := 1.0 - left / GAME_STATE.SPARRING_DURATION
+			var bar := Rect2(rect.position.x + 48, rect.position.y + 126, 400, 16)
+			draw_rect(bar, Color(0.02, 0.03, 0.035, 0.9))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), GOLD)
+			draw_rect(bar, Color(GOLD, 0.5), false, 1)
+			_text(SANS, "DRILLING  ·  %d S LEFT" % int(ceil(left)), Rect2(rect.position.x + 20, rect.position.y + 156, 456, 22), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "LEVEL UP when the clock runs out.", Rect2(rect.position.x + 20, rect.position.y + 190, 456, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if sparring_pick >= 0:
+		_draw_sparring_picker()
+	if notice != "":
+		_text(SANS, notice, Rect2(500, 900, 1100, 24), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _sparring_picker_rect(row: int) -> Rect2:
+	return Rect2(660, 372 + row * 44, 800, 40)
+
+
+func _draw_sparring_picker() -> void:
+	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.86))
+	_draw_box(Rect2(620, 300, 880, 560), Color("101d23", 0.98), Color(GOLD, 0.7))
+	_text(SERIF_BOLD, "CHOOSE A UNIT", Rect2(660, 320, 800, 32), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var row := 0
+	for unit in game.all_units():
+		var uid := str(unit["id"])
+		if not game.owned.has(uid):
+			continue
+		var busy := false
+		for slot in game.sparring_slots:
+			if str(slot.get("unit", "")) == uid:
+				busy = true
+		var rect := _sparring_picker_rect(row)
+		var hover := _hovered(rect)
+		draw_rect(rect, Color("1d3238") if hover else Color("16272d"))
+		draw_rect(rect, Color(GOLD, 0.6 if hover else 0.3), false, 1)
+		_text(SERIF_BOLD, str(unit.get("name", uid)), Rect2(rect.position.x + 16, rect.position.y + 8, 420, 24), 15, INK)
+		_text(SANS, "LVL %d  ·  %d STR%s" % [game.unit_level(uid) + 1, int(unit.get("strength", 0)), "  ·  TRAINING" if busy else ""],
+				Rect2(rect.position.x + 450, rect.position.y + 10, 330, 20), 12, MUTED if busy else TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
+		row += 1
+		if row >= 10:
+			break
+	_draw_button(Rect2(860, 806, 400, 44), "CLOSE", true)
+
+
+func _desktop_sparring_click(pos: Vector2) -> void:
+	if sparring_pick >= 0:
+		if Rect2(860, 806, 400, 44).has_point(pos):
+			sparring_pick = -1
+			notice = ""
+			return
+		var row := 0
+		for unit in game.all_units():
+			var uid := str(unit["id"])
+			if not game.owned.has(uid):
+				continue
+			var busy := false
+			for slot in game.sparring_slots:
+				if str(slot.get("unit", "")) == uid:
+					busy = true
+			if not busy and _sparring_picker_rect(row).has_point(pos):
+				var outcome: Dictionary = game.start_training(sparring_pick, uid)
+				notice = ("%s starts drilling." % str(unit.get("name", uid))) if outcome["ok"] else str(outcome["error"])
+				sparring_pick = -1
+				return
+			row += 1
+			if row >= 10:
+				break
+		return
+	game._ensure_sparring()
+	for i in range(GAME_STATE.SPARRING_SLOT_COSTS.size()):
+		var rect := _sparring_slot_rect(i)
+		if not rect.has_point(pos):
+			continue
+		if i >= game.sparring_unlocked:
+			var outcome: Dictionary = game.unlock_sparring(i)
+			notice = ("Slot %d unlocked." % (i + 1)) if outcome["ok"] else str(outcome["error"])
+			return
+		if str(game.sparring_slots[i].get("unit", "")) == "":
+			sparring_pick = i
+			notice = ""
+			return
+		if game.sparring_ready(i):
+			var outcome: Dictionary = game.claim_training(i)
+			if outcome["ok"]:
+				notice = "%s LEVELD UP." % str(game.unit_by_id(str(outcome["unit"])).get("name", "?"))
+			else:
+				notice = str(outcome["error"])
+			return
+		notice = "The drill is still running."
+		return
+
+
+# --- Market: token crates (pass-10 D) ---------------------------------------
+
+func _market_pack_rect(i: int) -> Rect2:
+	return Rect2(305 + i * 526, 790, 496, 66)
+
+
+func _market_store_rect() -> Rect2:
+	return Rect2(1415, 790, 460, 66)
+
+
+func _draw_market_crates() -> void:
+	for i in range(GAME_STATE.TOKEN_PACKS.size()):
+		var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
+		var rect := _market_pack_rect(i)
+		var afford: bool = game.coins >= int(pack["price"])
+		_draw_box(rect, Color("16272d"), Color(GOLD, 0.55 if afford else 0.3))
+		_text(SERIF_BOLD, str(pack["name"]), Rect2(rect.position.x + 18, rect.position.y + 10, 300, 24), 16, GOLD)
+		_text(SANS, "%d SUMMON TOKENS" % int(pack["tokens"]), Rect2(rect.position.x + 18, rect.position.y + 38, 300, 18), 12, TEAL)
+		_text(SERIF_BOLD, "%d" % int(pack["price"]), Rect2(rect.position.x + 380, rect.position.y + 12, 96, 30), 20, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(SANS, "COINS", Rect2(rect.position.x + 380, rect.position.y + 42, 96, 14), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var store := _market_store_rect()
+	_draw_box(store, Color("15262c"), Color(TEAL, 0.7))
+	_text(SERIF_BOLD, "VISIT THE SHOP", Rect2(store.position.x + 20, store.position.y + 10, 420, 24), 17, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Daily gift · weekly bundle · supplies", Rect2(store.position.x + 20, store.position.y + 38, 420, 16), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_desktop_store() -> void:
+	# The Shop (pass-10 D): a free daily, a weekly bundle and supply crates.
+	_draw_page_backdrop(STORE_FRONT)
+	_section_header("THE SHOP", "Daily and weekly offers", "A free gift every day, a bundled deal every week, road supplies on demand. No cards are ever sold here.")
+	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Daily gift.
+	var daily := Rect2(305, 330, 520, 300)
+	_draw_box(daily, Color("101d23", 0.96), Color(GOLD, 0.6))
+	_text(SERIF_BOLD, "DAILY OFFER", Rect2(daily.position.x + 24, daily.position.y + 18, 472, 30), 22, GOLD)
+	_text(SANS, "A free hand of tokens and coin.", Rect2(daily.position.x + 24, daily.position.y + 54, 472, 20), 13, MUTED)
+	var grant: Dictionary = game.daily_variant()
+	_text(SERIF_BOLD, "%d TOKENS  +  %d COINS" % [int(grant["tokens"]), int(grant["coins"])], Rect2(daily.position.x + 24, daily.position.y + 96, 472, 34), 20, TEAL)
+	var daily_ready: bool = game.can_claim_daily()
+	_draw_button(Rect2(daily.position.x + 24, daily.position.y + 200, 472, 56),
+			"CLAIM FREE" if daily_ready else "CLAIMED TODAY", daily_ready)
+	_text(SANS, "Resets at the day change.", Rect2(daily.position.x + 24, daily.position.y + 264, 472, 18), 11, MUTED)
+	# Weekly bundle.
+	var weekly := Rect2(860, 330, 520, 300)
+	_draw_box(weekly, Color("101d23", 0.96), Color(GOLD, 0.6))
+	_text(SERIF_BOLD, "WEEKLY BUNDLE", Rect2(weekly.position.x + 24, weekly.position.y + 18, 472, 30), 22, GOLD)
+	_text(SANS, "Tokens plus one unreached relic.", Rect2(weekly.position.x + 24, weekly.position.y + 54, 472, 20), 13, MUTED)
+	_text(SERIF_BOLD, "100 TOKENS  +  RANDOM RELIC", Rect2(weekly.position.x + 24, weekly.position.y + 96, 472, 34), 20, TEAL)
+	var weekly_ready: bool = game.can_claim_weekly() and game.coins >= int(GAME_STATE.WEEKLY_GRANT["price"]) and not game._pick_unowned_relic().is_empty()
+	_draw_button(Rect2(weekly.position.x + 24, weekly.position.y + 200, 472, 56),
+			"BUY  ·  %d COINS" % int(GAME_STATE.WEEKLY_GRANT["price"]) if game.can_claim_weekly() else "CLAIMED THIS WEEK", weekly_ready)
+	_text(SANS, "Resets each week.", Rect2(weekly.position.x + 24, weekly.position.y + 264, 472, 18), 11, MUTED)
+	# Supplies: repeatable token crates.
+	var supplies := Rect2(1415, 330, 600, 300)
+	_draw_box(supplies, Color("101d23", 0.96), Color(GOLD, 0.6))
+	_text(SERIF_BOLD, "SUPPLIES", Rect2(supplies.position.x + 24, supplies.position.y + 14, 552, 28), 20, GOLD)
+	for i in range(GAME_STATE.SUPPLY_PACKS.size()):
+		var pack: Dictionary = GAME_STATE.SUPPLY_PACKS[i]
+		var row := Rect2(supplies.position.x + 20, supplies.position.y + 54 + i * 76, 560, 66)
+		draw_rect(row, Color("16272d"))
+		_text(SERIF_BOLD, str(pack["name"]), Rect2(row.position.x + 14, row.position.y + 8, 300, 22), 15, INK)
+		_text(SANS, "%d TOKENS" % int(pack["tokens"]), Rect2(row.position.x + 14, row.position.y + 34, 300, 18), 12, TEAL)
+		_text(SERIF_BOLD, "%d" % int(pack["price"]), Rect2(row.position.x + 350, row.position.y + 10, 92, 28), 18, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(SANS, "COINS", Rect2(row.position.x + 350, row.position.y + 40, 92, 14), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+		_draw_button(Rect2(row.position.x + 456, row.position.y + 12, 90, 42), "BUY", game.coins >= int(pack["price"]))
+	# Back to the market square.
+	_draw_button(Rect2(860, 700, 400, 56), "BACK TO THE MARKET", true)
+	if notice != "":
+		_text(SANS, notice, Rect2(500, 790, 1100, 24), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _desktop_store_click(pos: Vector2) -> void:
+	var daily := Rect2(305, 330, 520, 300)
+	if Rect2(daily.position.x + 24, daily.position.y + 200, 472, 56).has_point(pos):
+		var outcome: Dictionary = game.claim_daily()
+		if outcome["ok"]:
+			var grant: Dictionary = outcome.get("grant", {})
+			notice = "Daily offer claimed: %d tokens and %d coins." % [int(grant.get("tokens", 0)), int(grant.get("coins", 0))]
+		else:
+			notice = str(outcome["error"])
+		return
+	var weekly := Rect2(860, 330, 520, 300)
+	if Rect2(weekly.position.x + 24, weekly.position.y + 200, 472, 56).has_point(pos):
+		var outcome: Dictionary = game.claim_weekly()
+		if outcome["ok"]:
+			notice = "Weekly bundle claimed: 100 tokens and one relic."
+		else:
+			notice = str(outcome["error"])
+		return
+	for i in range(GAME_STATE.SUPPLY_PACKS.size()):
+		var row := Rect2(1435, 384 + i * 76, 560, 66)
+		if Rect2(row.position.x + 456, row.position.y + 12, 90, 42).has_point(pos):
+			var pack: Dictionary = GAME_STATE.SUPPLY_PACKS[i]
+			var outcome: Dictionary = game.buy_supply(str(pack["id"]))
+			notice = ("%s acquired: %d tokens." % [str(pack["name"]), int(pack["tokens"])]) if outcome["ok"] else str(outcome["error"])
+			return
+	if Rect2(860, 700, 400, 56).has_point(pos):
+		notice = ""
+		_navigate("shop")
+		return
+
+
 func _desktop_shop_click(pos: Vector2) -> void:
+	# Token crates and the shop door come first: they sit below the relics.
+	for i in range(GAME_STATE.TOKEN_PACKS.size()):
+		if _market_pack_rect(i).has_point(pos):
+			var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
+			var outcome: Dictionary = game.buy_token_pack(str(pack["id"]))
+			notice = ("%s: %d tokens acquired." % [str(pack["name"]), int(pack["tokens"])]) if outcome["ok"] else str(outcome["error"])
+			return
+	if _market_store_rect().has_point(pos):
+		notice = ""
+		modal = "store"
+		return
 	var sale: Array = []
 	for artifact in GAME_STATE.ARTIFACTS:
 		if int(artifact.get("price", 0)) > 0:

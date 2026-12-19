@@ -4,11 +4,11 @@ extends RefCounted
 const SAVE_PATH = "user://deck_of_doom_save.json"
 const HERO = {"id": "wayfarer", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
 const UNITS = [
-	{"id": "warden", "name": "Ash Warden", "strength": 12, "type": "melee", "rarity": "common"},
+	{"id": "warden", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon"},
-	{"id": "guard", "name": "Iron Guard", "strength": 14, "type": "melee", "rarity": "common"},
+	{"id": "guard", "name": "Iron Guard", "strength": 14, "type": "melee", "element": "lightning", "rarity": "common"},
 	{"id": "archer", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "lancer", "name": "Hollow Lancer", "strength": 11, "type": "melee", "rarity": "common"},
+	{"id": "lancer", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common"},
 	{"id": "slinger", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon"},
 	{"id": "veteran", "name": "Gate Veteran", "strength": 13, "type": "melee", "passive": "regenerate", "rarity": "rare"},
 	{"id": "bowyer", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
@@ -33,14 +33,65 @@ const ARENA_BOUTS = [
 ]
 
 # Starter artifacts have price 0 (always owned); relics with a price are sold in the Market.
+# Equipment carries a rarity (shown as stars), a named ability and a set.
+# Wearing 2 / 3 / 4 pieces of one set on a card grants +5% / +10% / +15%
+# Strength on top of the individual piece bonuses (pass-10 E).
 const ARTIFACTS = [
-	{"id": "ash_blade", "name": "Ashen Blade", "flat": 2, "percent": 0, "price": 0},
-	{"id": "ward_plate", "name": "Warden Plate", "flat": 3, "percent": 0, "price": 0},
-	{"id": "rune_seal", "name": "Rune Seal", "flat": 0, "percent": 10, "price": 0},
-	{"id": "ember_idol", "name": "Ember Idol", "flat": 2, "percent": 0, "price": 180},
-	{"id": "tide_charm", "name": "Tide Charm", "flat": 0, "percent": 8, "price": 320},
-	{"id": "grave_bell", "name": "Grave Bell", "flat": 4, "percent": 0, "price": 480},
+	{"id": "ash_blade", "name": "Ashen Blade", "flat": 2, "percent": 0, "price": 0, "rarity": "common",
+		"set": "standard", "ability": "Ember Edge"},
+	{"id": "ward_plate", "name": "Warden Plate", "flat": 3, "percent": 0, "price": 0, "rarity": "common",
+		"set": "standard", "ability": "Bulwark"},
+	{"id": "rune_seal", "name": "Rune Seal", "flat": 0, "percent": 10, "price": 0, "rarity": "common",
+		"set": "standard", "ability": "Ward Rune"},
+	{"id": "ember_idol", "name": "Ember Idol", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "ashen_circle", "ability": "Cinder Heart"},
+	{"id": "tide_charm", "name": "Tide Charm", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "ashen_circle", "ability": "Undertow"},
+	{"id": "grave_bell", "name": "Grave Bell", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "ashen_circle", "ability": "Toll of the Grave"},
 ]
+const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE"}
+const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
+# Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
+# that element +2% Strength (capped at level 10 = +20%).
+const FACTIONS := ["fire", "frost", "lightning", "poison"]
+const FACTION_NAMES := {"fire": "EMBER", "frost": "FROST", "lightning": "VOLT", "poison": "VENOM"}
+const FACTION_MAX_LEVEL := 10
+const FACTION_GAIN := 2
+# Pass-10 (H): card skills follow the Black Deck ability model (read-only
+# reference) as documented in rules/CARD_ABILITIES_AND_EFFECTS.md — each
+# element carries one innate skill that battle.gd already resolves, and
+# rarity opens more passive slots.
+const ELEMENT_SKILLS := {
+	"fire": {"name": "SCORCH", "text": "Hits scorch the foe for 2 turns."},
+	"frost": {"name": "DEEP CHILL", "text": "A chill can freeze the struck foe."},
+	"poison": {"name": "VENOM", "text": "Struck foes suffer poison for 2 turns."},
+	"lightning": {"name": "SURGE", "text": "Shocks silence passives for 2 turns."},
+}
+const RARITY_PASSIVE_SLOTS := {"common": 1, "uncommon": 1, "rare": 2, "epic": 2, "legendary": 3}
+# Pass-10 (D): the Market sells summon tokens by the crate; the Shop runs a
+# free daily, a weekly bundle and repeatable supply crates. No cards, ever.
+const TOKEN_PACKS := [
+	{"id": "crate_small", "name": "TOKEN POUCH", "tokens": 30, "price": 250},
+	{"id": "crate_large", "name": "TOKEN CHEST", "tokens": 150, "price": 1000},
+]
+const SUPPLY_PACKS := [
+	{"id": "supply_10", "name": "ROAD CRATE", "tokens": 10, "price": 110},
+	{"id": "supply_50", "name": "CARAVAN CRATE", "tokens": 50, "price": 500},
+	{"id": "supply_120", "name": "ARMORY CRATE", "tokens": 120, "price": 1100},
+]
+const DAILY_VARIANTS := [
+	{"tokens": 5, "coins": 50},
+	{"tokens": 8, "coins": 30},
+	{"tokens": 3, "coins": 80},
+]
+const WEEKLY_GRANT := {"tokens": 100, "relic": true, "price": 750}
+# Pass-10 (F): the Sparring Pit. Six slots, one open at the start; each
+# unlock costs more, each drill runs on a timer and finishes with a manual
+# LEVEL UP that permanently raises the unit's Strength by 2.
+const SPARRING_SLOT_COSTS := [0, 500, 1200, 2500, 5000, 9000]
+const SPARRING_DURATION := 120.0
+const LEVEL_UP_GAIN := 2
 # Summon-only original units. Every rarity needs at least one pool member.
 const SUMMON_UNITS = [
 	{"id": "clockwork_sentry", "name": "Clockwork Sentry", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
@@ -54,6 +105,26 @@ const SUMMON_UNITS = [
 const SAVE_VERSION := 4
 const SUMMON_COST_ONE := 100
 const SUMMON_COST_TEN := 900
+# Pass-10 (C): four sigil banners, each with its own featured tier, its own
+# pity counter (pulls since the last featured-or-better hit) and its own
+# token price. Pools always contain EVERY tier — the featured tier just
+# gets the weight and the guarantee.
+const SUMMON_BANNERS := [
+	{"id": "verdant", "name": "VERDANT SIGIL", "tint": "78ce9b",
+		"featured": "uncommon", "pity": 20, "guarantee": "rare", "cost": 10},
+	{"id": "azure", "name": "AZURE SIGIL", "tint": "66c9e8",
+		"featured": "rare", "pity": 50, "guarantee": "epic", "cost": 25},
+	{"id": "violet", "name": "VIOLET SIGIL", "tint": "c28fea",
+		"featured": "epic", "pity": 60, "guarantee": "legendary", "cost": 60},
+	{"id": "rainbow", "name": "RAINBOW SIGIL", "tint": "f2c775",
+		"featured": "legendary", "pity": 80, "guarantee": "legendary", "cost": 120},
+]
+const BANNER_RATES := {
+	"verdant": {"common": 40, "uncommon": 35, "rare": 18, "epic": 5, "legendary": 2},
+	"azure": {"common": 30, "uncommon": 25, "rare": 30, "epic": 11, "legendary": 4},
+	"violet": {"common": 20, "uncommon": 20, "rare": 30, "epic": 23, "legendary": 7},
+	"rainbow": {"common": 10, "uncommon": 15, "rare": 30, "epic": 30, "legendary": 15},
+}
 const SUMMON_DUPE_REFUND := 25
 const SUMMON_RATES := {"common": 55, "uncommon": 27, "rare": 12, "epic": 4, "legendary": 2}
 const RARITY_ORDER := ["common", "uncommon", "rare", "epic", "legendary"]
@@ -72,6 +143,14 @@ var owned: Array = []
 var artifacts_owned: Array = []
 var summon_count: int = 0
 var summon_history: Array = []
+var tokens: int = 20                                  # summon tokens (banner pulls)
+var daily_claimed := ""                               # "YYYY-MM-DD" of the last free daily
+var weekly_claimed := ""                              # week key of the last weekly bundle
+var sparring_unlocked := 1                            # slots open for training
+var sparring_slots: Array = []                        # 6 x {"unit": String, "ends_at": float}
+var unit_levels := {}                                 # unit_id -> training levels
+var faction_levels := {"fire": 0, "frost": 0, "lightning": 0, "poison": 0}
+var banner_pity := {"verdant": 0, "azure": 0, "violet": 0, "rainbow": 0}
 # Best star rating per stage (string index -> 1..3); first-clear bonus pays once.
 var stars: Dictionary = {}
 # Deterministic offline RNG; tests may set the seed. Not a security mechanism.
@@ -156,6 +235,33 @@ func load_save() -> void:
 		for entry in data["summon_history"]:
 			if entry is Dictionary and entry.get("results") is Array and summon_history.size() < SUMMON_HISTORY_LIMIT:
 				summon_history.append(entry)
+	if data.get("tokens") is float or data.get("tokens") is int:
+		tokens = clampi(int(data["tokens"]), 0, 999999999)
+	if data.get("banner_pity") is Dictionary:
+		for key in banner_pity.keys():
+			if data["banner_pity"].get(key) is float or data["banner_pity"].get(key) is int:
+				banner_pity[key] = clampi(int(data["banner_pity"][key]), 0, 999999)
+	if data.get("daily_claimed") is String:
+		daily_claimed = str(data["daily_claimed"])
+	if data.get("weekly_claimed") is String:
+		weekly_claimed = str(data["weekly_claimed"])
+	if data.get("sparring_unlocked") is float or data.get("sparring_unlocked") is int:
+		sparring_unlocked = clampi(int(data["sparring_unlocked"]), 1, SPARRING_SLOT_COSTS.size())
+	if data.get("sparring_slots") is Array:
+		sparring_slots = []
+		for slot in data["sparring_slots"]:
+			if slot is Dictionary:
+				sparring_slots.append({"unit": str(slot.get("unit", "")), "ends_at": float(slot.get("ends_at", 0.0))})
+	if data.get("unit_levels") is Dictionary:
+		unit_levels = {}
+		for key in data["unit_levels"]:
+			if data["unit_levels"][key] is float or data["unit_levels"][key] is int:
+				unit_levels[str(key)] = clampi(int(data["unit_levels"][key]), 0, 9999)
+	if data.get("faction_levels") is Dictionary:
+		for key in FACTIONS:
+			var value = data["faction_levels"].get(key, 0)
+			if value is float or value is int:
+				faction_levels[key] = clampi(int(value), 0, FACTION_MAX_LEVEL)
 	if data.get("completed") is float or data.get("completed") is int:
 		completed = clampi(int(data["completed"]), 0, STAGES.size())
 	if data.get("reduced_motion") is bool:
@@ -209,11 +315,22 @@ func _replace_save_file(from_path: String, to_path: String) -> Error:
 func unit_by_id(id: String) -> Dictionary:
 	for unit in UNITS:
 		if unit["id"] == id:
-			return unit
+			return _with_training_level(unit)
 	for unit in SUMMON_UNITS:
 		if unit["id"] == id:
-			return unit
+			return _with_training_level(unit)
 	return {}
+
+
+func _with_training_level(unit: Dictionary) -> Dictionary:
+	# Training levels (Sparring Pit) add LEVEL_UP_GAIN Strength each; an
+	# untrained unit is returned untouched so existing balances hold.
+	var level := int(unit_levels.get(str(unit["id"]), 0))
+	if level <= 0:
+		return unit
+	var trained := unit.duplicate(true)
+	trained["strength"] = int(unit["strength"]) + LEVEL_UP_GAIN * level
+	return trained
 
 func all_units() -> Array:
 	return UNITS + SUMMON_UNITS
@@ -354,12 +471,115 @@ func _ids_have_rare_plus(ids: Array) -> bool:
 			return true
 	return false
 
+func banner_by_id(banner_id: String) -> Dictionary:
+	for banner in SUMMON_BANNERS:
+		if str(banner["id"]) == banner_id:
+			return banner
+	return {}
+
+
+# --- Sigil banners (pass-10 C) ----------------------------------------------
+
+func summon_on_banner(banner_id: String, count: int) -> Dictionary:
+	# A banner pull pays in TOKENS and rolls that banner's own weights with
+	# its own pity counter. Pity: pulling the featured tier OR better resets
+	# the counter to 0; reaching the cap guarantees the banner's guarantee
+	# tier and resets.
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled; summons are unavailable."}
+	var banner := banner_by_id(banner_id)
+	if banner.is_empty():
+		return {"ok": false, "error": "Unknown summon banner."}
+	if count not in [1, 10]:
+		return {"ok": false, "error": "Only single or ten pulls are available."}
+	if not _pool_valid():
+		return {"ok": false, "error": "The summon pool is invalid; summons are unavailable."}
+	var price := int(banner["cost"]) * count
+	if tokens < price:
+		return {"ok": false, "error": "Not enough summon tokens."}
+	var ids := _roll_banner_batch(banner, count)
+	return _commit_banner_batch(banner, count, price, ids)
+
+
+func _roll_banner_batch(banner: Dictionary, count: int) -> Array:
+	var bid := str(banner["id"])
+	var rates: Dictionary = BANNER_RATES[bid]
+	var featured_rank := RARITY_ORDER.find(str(banner["featured"]))
+	var pity_cap := int(banner["pity"])
+	var ids: Array = []
+	for _i in range(count):
+		var pity_now := int(banner_pity.get(bid, 0))
+		var rarity := ""
+		if pity_now + 1 >= pity_cap:
+			# The counter is full: the guarantee drops, then it restarts.
+			rarity = str(banner["guarantee"])
+			banner_pity[bid] = 0
+		else:
+			rarity = _roll_with_rates(rates)
+			if RARITY_ORDER.find(rarity) >= featured_rank:
+				# Featured or better (an early epic on the azure banner, for
+				# example) resets the counter to zero.
+				banner_pity[bid] = 0
+			else:
+				banner_pity[bid] = pity_now + 1
+		ids.append(_pick_unit(rarity))
+	return ids
+
+
+func _roll_with_rates(rates: Dictionary) -> String:
+	var total := 0
+	for rarity in RARITY_ORDER:
+		total += int(rates.get(rarity, 0))
+	if total <= 0:
+		return "common"
+	var roll := rng.randi_range(1, total)
+	for rarity in RARITY_ORDER:
+		roll -= int(rates.get(rarity, 0))
+		if roll <= 0:
+			return rarity
+	return "common"
+
+
+func _commit_banner_batch(banner: Dictionary, count: int, price: int, ids: Array) -> Dictionary:
+	for id in ids:
+		if unit_by_id(id).is_empty():
+			return {"ok": false, "error": "The summon pool references an unknown unit."}
+	var snapshot := _snapshot_progress()
+	var refunds := 0
+	var entries: Array = []
+	for id in ids:
+		var unit := unit_by_id(id)
+		var dupe: bool = owned.has(id)
+		if dupe:
+			refunds += SUMMON_DUPE_REFUND
+		else:
+			owned.append(id)
+		entries.append({"id": id, "rarity": str(unit.get("rarity", "common")), "dupe": dupe})
+	tokens -= price
+	coins += refunds
+	summon_count += count
+	var receipt := {"seq": summon_count, "count": count, "price": price, "refunds": refunds,
+			"banner": str(banner["id"]), "pity": int(banner_pity.get(str(banner["id"]), 0)),
+			"results": entries}
+	summon_history.push_front(receipt)
+	while summon_history.size() > SUMMON_HISTORY_LIMIT:
+		summon_history.pop_back()
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the pull was cancelled and tokens returned."}
+	return {"ok": true, "receipt": receipt}
+
+
 func _snapshot_progress() -> Dictionary:
 	return {
 		"coins": coins, "owned": owned.duplicate(), "artifacts": artifacts_owned.duplicate(),
 		"summon_count": summon_count, "history": summon_history.duplicate(true),
 		"equipment": equipment.duplicate(), "upgrades": upgrades.duplicate(),
 		"selected": selected.duplicate(), "completed": completed, "stars": stars.duplicate(),
+		"tokens": tokens, "banner_pity": banner_pity.duplicate(),
+		"daily": daily_claimed, "weekly": weekly_claimed,
+		"sparring_unlocked": sparring_unlocked, "sparring_slots": sparring_slots.duplicate(true),
+		"unit_levels": unit_levels.duplicate(), "faction_levels": faction_levels.duplicate(),
 	}
 
 func _restore_progress(snapshot: Dictionary) -> void:
@@ -373,6 +593,14 @@ func _restore_progress(snapshot: Dictionary) -> void:
 	selected = snapshot["selected"]
 	completed = snapshot["completed"]
 	stars = snapshot["stars"]
+	tokens = snapshot["tokens"]
+	banner_pity = snapshot["banner_pity"]
+	daily_claimed = snapshot["daily"]
+	weekly_claimed = snapshot["weekly"]
+	sparring_unlocked = int(snapshot["sparring_unlocked"])
+	sparring_slots = snapshot["sparring_slots"]
+	unit_levels = snapshot["unit_levels"]
+	faction_levels = snapshot["faction_levels"]
 
 func _commit_batch(count: int, price: int, ids: Array) -> Dictionary:
 	for id in ids:
@@ -479,6 +707,277 @@ func upgrade_artifact(id: String) -> bool:
 		return false
 	return true
 
+# --- Shop and Market (pass-10 D) --------------------------------------------
+
+func _day_key() -> String:
+	var d: Dictionary = Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [d.year, d.month, d.day]
+
+
+func _week_key() -> String:
+	var d: Dictionary = Time.get_date_dict_from_system()
+	var day_of_year := 0
+	for m in range(1, d.month):
+		day_of_year += [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+	day_of_year += d.day
+	if d.month > 2 and (d.year % 4 == 0 and d.year % 100 != 0 or d.year % 400 == 0):
+		day_of_year += 1
+	return "%04d-W%02d" % [d.year, (day_of_year - 1) / 7 + 1]
+
+
+func can_claim_daily() -> bool:
+	return daily_claimed != _day_key()
+
+
+func can_claim_weekly() -> bool:
+	return weekly_claimed != _week_key()
+
+
+func daily_variant() -> Dictionary:
+	# The day's bundle rotates through the native OfferRng so every client
+	# agrees without a server (pass-10 I).
+	var idx := 0
+	if ClassDB.class_exists("DeckOfferRng"):
+		var epoch := int(Time.get_unix_time_from_system())
+		idx = DeckOfferRng.day_variant(DeckOfferRng.day_index(epoch), DAILY_VARIANTS.size())
+	return DAILY_VARIANTS[idx]
+
+
+func claim_daily() -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	if not can_claim_daily():
+		return {"ok": false, "error": "Today's offer is already claimed."}
+	var grant := daily_variant()
+	var snapshot := _snapshot_progress()
+	daily_claimed = _day_key()
+	tokens += int(grant["tokens"])
+	coins += int(grant["coins"])
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the claim was rolled back."}
+	return {"ok": true, "grant": grant}
+
+
+func claim_weekly() -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	if not can_claim_weekly():
+		return {"ok": false, "error": "This week's bundle is already claimed."}
+	var price := int(WEEKLY_GRANT["price"])
+	if coins < price:
+		return {"ok": false, "error": "Not enough coins."}
+	var relic := _pick_unowned_relic()
+	if relic.is_empty():
+		return {"ok": false, "error": "Every relic is already owned."}
+	var snapshot := _snapshot_progress()
+	coins -= price
+	tokens += int(WEEKLY_GRANT["tokens"])
+	artifacts_owned.append(relic)
+	weekly_claimed = _week_key()
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the bundle was rolled back."}
+	return {"ok": true, "tokens": int(WEEKLY_GRANT["tokens"]), "relic": relic}
+
+
+func _pick_unowned_relic() -> String:
+	var pool: Array = []
+	for artifact in ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0 and not artifacts_owned.has(str(artifact["id"])):
+			pool.append(str(artifact["id"]))
+	if pool.is_empty():
+		return ""
+	return str(pool[rng.randi_range(0, pool.size() - 1)])
+
+
+func buy_supply(supply_id: String) -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	var pack := {}
+	for candidate in SUPPLY_PACKS:
+		if str(candidate["id"]) == supply_id:
+			pack = candidate
+	if pack.is_empty():
+		return {"ok": false, "error": "Unknown supply."}
+	var price := int(pack["price"])
+	if coins < price:
+		return {"ok": false, "error": "Not enough coins."}
+	var snapshot := _snapshot_progress()
+	coins -= price
+	tokens += int(pack["tokens"])
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the purchase was rolled back."}
+	return {"ok": true, "pack": pack}
+
+
+func buy_token_pack(pack_id: String) -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	var pack := {}
+	for candidate in TOKEN_PACKS:
+		if str(candidate["id"]) == pack_id:
+			pack = candidate
+	if pack.is_empty():
+		return {"ok": false, "error": "Unknown token pack."}
+	var price := int(pack["price"])
+	if coins < price:
+		return {"ok": false, "error": "Not enough coins."}
+	var snapshot := _snapshot_progress()
+	coins -= price
+	tokens += int(pack["tokens"])
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the purchase was rolled back."}
+	return {"ok": true, "pack": pack}
+
+
+# --- Sparring Pit (pass-10 F) ----------------------------------------------
+
+func _ensure_sparring() -> void:
+	while sparring_slots.size() < SPARRING_SLOT_COSTS.size():
+		sparring_slots.append({"unit": "", "ends_at": 0.0})
+
+
+func sparring_unlock_cost(index: int) -> int:
+	# -1 when the slot is open or out of reach; only the next slot unlocks.
+	if index < 0 or index >= SPARRING_SLOT_COSTS.size() or index < sparring_unlocked:
+		return -1
+	if index != sparring_unlocked:
+		return -2
+	return int(SPARRING_SLOT_COSTS[index])
+
+
+func unlock_sparring(index: int) -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	_ensure_sparring()
+	var cost := sparring_unlock_cost(index)
+	if cost == -1:
+		return {"ok": false, "error": "That slot is already open."}
+	if cost == -2:
+		return {"ok": false, "error": "Open the previous slot first."}
+	if coins < cost:
+		return {"ok": false, "error": "Not enough coins."}
+	var snapshot := _snapshot_progress()
+	coins -= cost
+	sparring_unlocked = index + 1
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the unlock was rolled back."}
+	return {"ok": true, "cost": cost}
+
+
+func start_training(index: int, unit_id: String) -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	_ensure_sparring()
+	if index < 0 or index >= sparring_unlocked:
+		return {"ok": false, "error": "That slot is locked."}
+	if unit_by_id(unit_id).is_empty():
+		return {"ok": false, "error": "Unknown unit."}
+	if not owned.has(unit_id):
+		return {"ok": false, "error": "You have not recruited that unit."}
+	for slot in sparring_slots:
+		if str(slot.get("unit", "")) == unit_id:
+			return {"ok": false, "error": "That unit is already training."}
+	if str(sparring_slots[index].get("unit", "")) != "":
+		return {"ok": false, "error": "That slot is occupied."}
+	var snapshot := _snapshot_progress()
+	sparring_slots[index] = {"unit": unit_id, "ends_at": Time.get_unix_time_from_system() + SPARRING_DURATION}
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the drill was cancelled."}
+	return {"ok": true}
+
+
+func sparring_time_left(index: int) -> float:
+	_ensure_sparring()
+	if index < 0 or index >= sparring_slots.size():
+		return 0.0
+	return maxf(0.0, float(sparring_slots[index].get("ends_at", 0.0)) - Time.get_unix_time_from_system())
+
+
+func sparring_ready(index: int) -> bool:
+	_ensure_sparring()
+	if index < 0 or index >= sparring_slots.size():
+		return false
+	return str(sparring_slots[index].get("unit", "")) != "" and sparring_time_left(index) <= 0.0
+
+
+func claim_training(index: int) -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	_ensure_sparring()
+	if not sparring_ready(index):
+		return {"ok": false, "error": "The drill is still running."}
+	var unit_id := str(sparring_slots[index]["unit"])
+	var snapshot := _snapshot_progress()
+	unit_levels[unit_id] = int(unit_levels.get(unit_id, 0)) + 1
+	sparring_slots[index] = {"unit": "", "ends_at": 0.0}
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the level-up was rolled back."}
+	return {"ok": true, "unit": unit_id, "level": int(unit_levels[unit_id])}
+
+
+func unit_level(unit_id: String) -> int:
+	return int(unit_levels.get(unit_id, 0))
+
+
+# --- Card skills (pass-10 H) ------------------------------------------------
+
+func skill_for(unit: Dictionary) -> Dictionary:
+	# The innate skill: an element skill first, then an explicit passive.
+	var element := str(unit.get("element", ""))
+	if ELEMENT_SKILLS.has(element):
+		var skill: Dictionary = ELEMENT_SKILLS[element].duplicate()
+		skill["element"] = element
+		return skill
+	if str(unit.get("passive", "")) == "regenerate":
+		return {"name": "REGENERATE", "text": "Restores 1 Strength each turn.", "element": ""}
+	return {"name": "NONE", "text": "No innate skill; equipment fills the slots.", "element": ""}
+
+
+func passive_slots(rarity: String) -> int:
+	return int(RARITY_PASSIVE_SLOTS.get(rarity, 1))
+
+
+# --- Town Hall factions (pass-10 G) ----------------------------------------
+
+func faction_level(element: String) -> int:
+	return int(faction_levels.get(element, 0))
+
+
+func faction_boost(element: String) -> int:
+	# Percent Strength granted to every unit of this element.
+	return mini(faction_level(element), FACTION_MAX_LEVEL) * FACTION_GAIN
+
+
+func faction_cost(element: String) -> int:
+	if not FACTIONS.has(element) or faction_level(element) >= FACTION_MAX_LEVEL:
+		return -1
+	return 250 * (faction_level(element) + 1)
+
+
+func level_faction(element: String) -> Dictionary:
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled."}
+	var cost := faction_cost(element)
+	if cost == -1:
+		return {"ok": false, "error": "That binding is already at maximum."}
+	if coins < cost:
+		return {"ok": false, "error": "Not enough coins."}
+	var snapshot := _snapshot_progress()
+	coins -= cost
+	faction_levels[element] = faction_level(element) + 1
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the binding was rolled back."}
+	return {"ok": true, "level": faction_level(element), "boost": faction_boost(element)}
+
+
 func modified_card(source: Dictionary) -> Dictionary:
 	var card := source.duplicate(true)
 	var base := int(card["strength"])
@@ -493,9 +992,51 @@ func modified_card(source: Dictionary) -> Dictionary:
 			flat += int(artifact["flat"]) + level
 		else:
 			percent += int(artifact["percent"]) + 5 * level
+	# Set bonuses (pass-10 E): count same-set pieces worn by this card.
+	var sets_worn := {}
+	for artifact in ARTIFACTS:
+		var aid: String = artifact["id"]
+		if equipment.get(aid, "") != card.get("id", ""):
+			continue
+		var set_name := str(artifact.get("set", ""))
+		if set_name == "":
+			continue
+		sets_worn[set_name] = int(sets_worn.get(set_name, 0)) + 1
+	for set_name in sets_worn:
+		var pieces: int = int(sets_worn[set_name])
+		if pieces >= 2:
+			percent += int(SET_BONUS_BY_PIECES.get(mini(pieces, 4), 0))
+	# Town Hall faction bindings (pass-10 G): % for the card's element.
+	var faction := str(card.get("element", ""))
+	if faction != "":
+		percent += faction_boost(faction)
 	# Bonuses are additive; the percentage is applied to base Strength.
 	card["strength"] = base + flat + int(floor(float(base * percent) / 100.0))
 	return card
+
+func set_progress(card_id: String) -> Dictionary:
+	# {"standard": {"pieces": 2, "bonus": 5}, ...} for one card's loadout.
+	var counts := {}
+	for artifact in ARTIFACTS:
+		var aid: String = artifact["id"]
+		if equipment.get(aid, "") != card_id:
+			continue
+		var set_name := str(artifact.get("set", ""))
+		if set_name == "":
+			continue
+		counts[set_name] = int(counts.get(set_name, 0)) + 1
+	var progress := {}
+	for set_name in counts:
+		var pieces: int = int(counts[set_name])
+		progress[set_name] = {"pieces": pieces,
+				"bonus": int(SET_BONUS_BY_PIECES.get(mini(pieces, 4), 0)) if pieces >= 2 else 0}
+	return progress
+
+
+func rarity_stars(rarity: String) -> String:
+	var filled := clampi(RARITY_ORDER.find(rarity) + 1, 1, 5)
+	return "\u2605".repeat(filled) + "\u2606".repeat(5 - filled)
+
 
 func stars_for(units_remaining: int) -> int:
 	# Original rating: how many of your eight units survived the victory.

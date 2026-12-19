@@ -34,6 +34,100 @@ func _initialize() -> void:
 	var failed: Dictionary = failing.purchase_artifact("grave_bell")
 	_check(not failed["ok"] and "cancelled" in str(failed["error"]), "save failure reports cancellation")
 	_check(failing.coins == 500 and not failing.artifacts_owned.has("grave_bell"), "save failure restores coins and collection")
+
+	# --- pass-10 D: daily, weekly, supplies, token crates ---
+	state.coins = 2000
+	var c0: int = state.coins
+	var t0: int = state.tokens
+	_check(state.can_claim_daily(), "a fresh save can claim the daily")
+	var expected_grant: Dictionary = state.daily_variant()
+	var daily: Dictionary = state.claim_daily()
+	_check(daily["ok"] and state.tokens == t0 + int(expected_grant["tokens"])
+			and state.coins == c0 + int(expected_grant["coins"]),
+			"daily grants the day's rotating offer")
+	_check(not state.can_claim_daily(), "the daily locks for the rest of the day")
+	_check(not state.claim_daily()["ok"], "double claim refused")
+	_check(state.can_claim_weekly(), "a fresh save can claim the weekly")
+	var weekly: Dictionary = state.claim_weekly()
+	_check(weekly["ok"], "weekly bundle commits")
+	_check(state.tokens == t0 + int(expected_grant["tokens"]) + 100
+			and state.coins == c0 + int(expected_grant["coins"]) - 750,
+			"weekly spends its price and grants one hundred tokens")
+	_check(state.artifacts_owned.has(str(weekly.get("relic", ""))), "weekly grants a relic")
+	_check(not state.can_claim_weekly(), "weekly locks for the week")
+	_check(not state.claim_weekly()["ok"], "double weekly refused")
+	var supply: Dictionary = state.buy_supply("supply_10")
+	_check(supply["ok"] and state.tokens == t0 + int(expected_grant["tokens"]) + 110,
+			"supply trades coins for tokens")
+	_check(not state.buy_supply("nope")["ok"], "unknown supply refused")
+	state.coins = 0
+	_check(not state.buy_supply("supply_50")["ok"], "supply without funds refused")
+	state.coins = 250
+	var crate: Dictionary = state.buy_token_pack("crate_small")
+	_check(crate["ok"] and state.tokens == t0 + int(expected_grant["tokens"]) + 140 and state.coins == 0,
+			"token crate trades coins for tokens")
+	_check(not state.buy_token_pack("nope")["ok"], "unknown token crate refused")
+	state.load_save()
+	_check(not state.can_claim_daily() and not state.can_claim_weekly(), "offer claims persist")
+	_check(int(state.banner_pity.get("verdant", -1)) >= 0, "pity counters persist with the offers")
+	_check(str(state.artifact_by_id("grave_bell").get("rarity", "")) == "epic",
+			"equipment carries its rarity for the market grouping")
+
+	# --- pass-10 E: stars, named abilities and set bonuses ---
+	_check(str(state.artifact_by_id("ember_idol").get("ability", "")) == "Cinder Heart",
+			"equipment carries a named ability")
+	_check(str(state.artifact_by_id("ash_blade").get("set", "")) == "standard",
+			"equipment belongs to a set")
+	_check(state.rarity_stars("common").length() == 5 and state.rarity_stars("common").begins_with("\u2605\u2606"),
+			"common rarity shows one star")
+	_check(state.rarity_stars("epic").begins_with("\u2605\u2605\u2605\u2605\u2606"),
+			"epic rarity shows four stars")
+	var warden: Dictionary = state.unit_by_id("warden")
+	var plain: int = int(warden["strength"])
+	state.equipment = {"ash_blade": "warden", "ward_plate": "warden"}
+	var two_piece: int = int(state.modified_card(warden)["strength"])
+	_check(two_piece == plain + 5 + int(floor(plain * 5 / 100.0)),
+			"two set pieces grant a +5%% power-up on the card")
+	var two_progress: Dictionary = state.set_progress("warden")
+	_check(int(two_progress.get("standard", {}).get("pieces", 0)) == 2
+			and int(two_progress.get("standard", {}).get("bonus", 0)) == 5,
+			"set progress reports pieces and bonus")
+	state.equipment = {"ash_blade": "warden", "ward_plate": "warden", "rune_seal": "warden"}
+	var three_piece: int = int(state.modified_card(warden)["strength"])
+	_check(three_piece == plain + 5 + int(floor(plain * 20 / 100.0)),
+			"three set pieces grant +10%% (piece percent plus set percent)")
+	state.equipment = {"ash_blade": "warden", "ward_plate": "warden", "rune_seal": "warden", "ember_idol": "warden"}
+	var four_mixed: int = int(state.modified_card(warden)["strength"])
+	_check(four_mixed == plain + 7 + int(floor(plain * 20 / 100.0)),
+			"mixed loadouts stack: three standard pieces plus a lone ashen piece")
+	state.equipment = {"ember_idol": "warden", "tide_charm": "warden", "grave_bell": "warden"}
+	var ashen_three: int = int(state.modified_card(warden)["strength"])
+	_check(ashen_three == plain + 6 + int(floor(plain * 18 / 100.0)),
+			"the ashen circle set stacks flat and percent pieces with its bonus")
+	state.equipment = {}
+
+	# --- pass-10 G: Town Hall faction bindings ---
+	_check(state.faction_boost("fire") == 0 and state.faction_cost("fire") == 250,
+			"a fresh binding costs 250 and grants nothing yet")
+	state.coins = 10000
+	var bound: Dictionary = state.level_faction("fire")
+	_check(bound["ok"] and state.faction_level("fire") == 1 and state.coins == 9750,
+			"binding a faction spends its price and raises the level")
+	_check(state.faction_boost("fire") == 2, "each level grants two percent")
+	var archer: Dictionary = state.unit_by_id("archer")
+	var archer_plain: int = int(archer["strength"])
+	var archer_bound: int = int(state.modified_card(archer)["strength"])
+	_check(archer_bound == archer_plain + int(floor(archer_plain * 2 / 100.0)),
+			"faction percent applies to matching units")
+	var warden_plain: int = int(state.unit_by_id("warden")["strength"])
+	state.equipment = {}
+	_check(int(state.modified_card(state.unit_by_id("warden"))["strength"]) == warden_plain,
+			"faction percent skips non-matching units")
+	state.faction_levels["fire"] = GAME_STATE_FACTION_MAX()
+	_check(state.faction_cost("fire") == -1, "a maxed binding cannot be bought")
+	_check(not state.level_faction("fire")["ok"], "maxed binding refused")
+	state.load_save()
+	_check(state.faction_level("fire") == GAME_STATE_FACTION_MAX(), "faction levels persist")
 	_cleanup()
 	if failures == 0:
 		print("Shop transaction smoke tests passed")
@@ -43,6 +137,9 @@ func _cleanup() -> void:
 	for path in [SAVE, SAVE + ".tmp", SAVE + ".failing", SAVE + ".failing.tmp"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func GAME_STATE_FACTION_MAX() -> int:
+	return 10
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

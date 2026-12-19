@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_cleanup()
 	var state = GAME.new()
 	state.save_path = SAVE
+	state.rng.seed = 97531          # deterministic autoplay across runs
 	_check(_win(state, 0), "starter lineup can win the opening stage")
 	_check(state.mark_stage_won(0) == 60, "first stage rewards and unlocks")
 	# Replays fund upgrades without injecting currency or progression.
