@@ -131,23 +131,40 @@ func _run() -> void:
 	_check(desktop.NAV_ITEMS.size() == 6, "bottom navigation has six destinations")
 	desktop._desktop_click(Vector2(700, 1010))
 	_check(desktop.modal == "deck", "deck bottom button")
-	_check(desktop._is_interactive(Vector2(200, 450)), "centered deck card is interactive")
-	# Local coordinates: left/right arrows on Scout (second card in the top row).
-	desktop._desktop_deck_click(Vector2(520, 367))
+	_check(desktop._is_interactive(Vector2(650, 400)), "lineup grid card is interactive")
+	_check(desktop._is_interactive(Vector2(300, 450)), "hero panel is interactive")
+	# Page coordinates: reorder arrows on Scout in grid slot 1 (4x2 layout).
+	desktop._desktop_deck_click(Vector2(1027, 362))
 	_check(desktop.game.selected[0] == "scout", "deck arrow moves selected unit earlier")
-	desktop._desktop_deck_click(Vector2(560, 367))
+	# Scout now leads slot 0; its later arrow swaps the order back.
+	desktop._desktop_deck_click(Vector2(891, 362))
 	_check(desktop.game.selected[0] == "warden", "deck arrow moves selected unit later")
-	# Filters and the sealed-collection hook.
-	desktop._desktop_deck_click(Vector2(1280, 297))
+	# The grid card body only sets the detail focus.
+	desktop._desktop_deck_click(Vector2(780, 400))
+	_check(desktop.deck_focus == "warden", "grid card sets detail focus")
+	# Kind filter row (CardType) under the grid: all / hero / units.
+	desktop._desktop_deck_click(Vector2(1038, 789))
+	_check(desktop.deck_kind == "units", "kind chip switches to units")
+	_check(desktop._deck_filtered_units().size() == desktop.game.all_units().size(),
+			"units kind shows every unit")
+	desktop._desktop_deck_click(Vector2(924, 789))
+	_check(desktop.deck_kind == "hero", "kind chip switches to hero")
+	_check(desktop._deck_filtered_units().size() == 1, "hero kind shows only the hero")
+	desktop._desktop_deck_click(Vector2(810, 789))
+	_check(desktop.deck_kind == "all", "kind chip resets to all")
+	# Attack filter row (AttackType): all / melee / ranged.
+	desktop._desktop_deck_click(Vector2(1266, 789))
 	_check(desktop.deck_filter == "melee", "deck filter chip switches to melee")
 	for u in desktop._deck_filtered_units():
 		_check(u["type"] == "melee", "melee filter shows only melee units")
-	desktop._desktop_deck_click(Vector2(1405, 297))
+	desktop._desktop_deck_click(Vector2(1380, 789))
 	_check(desktop.deck_filter == "ranged", "deck filter chip switches to ranged")
-	desktop._desktop_deck_click(Vector2(1155, 297))
+	desktop._desktop_deck_click(Vector2(1152, 789))
 	_check(desktop.deck_filter == "all", "deck filter chip resets to all")
-	# Clockwork Sentry (first sealed unit) sits at slot 10 on page one.
-	desktop._desktop_deck_click(Vector2(1150, 700))
+	# Sealed Clockwork Sentry: collection page 2, strip slot 5 (hero-first order).
+	desktop._desktop_deck_click(Vector2(1406, 825))
+	_check(desktop.deck_page == 1, "collection next page")
+	desktop._desktop_deck_click(Vector2(1395, 916))
 	_check(desktop.modal == "summon" and desktop.notice != "", "sealed card opens the summon rite")
 	# Return to the deck (transitions still disabled) before the transition exercise.
 	desktop._navigate("deck")

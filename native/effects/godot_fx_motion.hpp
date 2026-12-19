@@ -1,6 +1,7 @@
 #pragma once
 #include "arc_motion.hpp"
 #include "shake_field.hpp"
+#include "spring_motion.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
@@ -36,4 +37,21 @@ public:
     bool is_active() const;
     double offset_x() const;
     double offset_y() const;
+};
+
+class DeckSpringMotion : public godot::RefCounted {
+    GDCLASS(DeckSpringMotion, godot::RefCounted)
+    deck_of_doom::effects::SpringMotion spring_;
+protected:
+    static void _bind_methods();
+public:
+    void configure(double value, double target, double stiffness, double damping,
+                   bool reduced_motion);
+    void set_target(double target);
+    void step(double delta_seconds);
+    double value() const;
+    double velocity() const;
+    double target() const;
+    bool is_settled(double epsilon) const;
+    bool is_reduced() const;
 };

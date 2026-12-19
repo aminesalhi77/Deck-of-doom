@@ -1,11 +1,13 @@
-// Standalone test for the pass-7 motion cores (no Godot dependencies).
+// Standalone test for the pass-7/9 motion cores (no Godot dependencies).
 // Build & run (one line):
 //   c++ -std=c++17 -Wall -Wextra -Werror -pedantic native/effects/arc_motion.cpp
-//   native/effects/shake_field.cpp native/effects/test_motion_cores.cpp
-//   -o /tmp/deck-motion-test && /tmp/deck-motion-test
+//   native/effects/shake_field.cpp native/effects/spring_motion.cpp
+//   native/effects/test_motion_cores.cpp -o /tmp/deck-motion-test
+//   && /tmp/deck-motion-test
 
 #include "arc_motion.hpp"
 #include "shake_field.hpp"
+#include "spring_motion.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -86,6 +88,64 @@ int main() {
     shake.trigger(4.0f, 0.2f, false);
     shake.advance(0.05f);
     Check(shake.active(), "retrigger restarts");
+
+    // --- SpringMotion (pass 9: nav slab + backdrop pan easing) ---
+    using deck_of_doom::effects::SpringMotion;
+
+    SpringMotion spring;
+    spring.configure(0.0f, 100.0f, 350.0f, 12.0f, false);
+    Check(!spring.settled(), "fresh spring is not settled");
+    float max_value = 0.0f;
+    float max_velocity = 0.0f;
+    bool finite = true;
+    for (int i = 0; i < 600 && !spring.settled(0.01f); ++i) {
+        spring.step(1.0f / 60.0f);
+        if (!std::isfinite(spring.value()) || !std::isfinite(spring.velocity())) {
+            finite = false;
+            break;
+        }
+        max_value = std::fmax(max_value, spring.value());
+        max_velocity = std::fmax(max_velocity, std::fabs(spring.velocity()));
+    }
+    Check(finite, "spring stays finite");
+    Check(spring.settled(0.05f), "click-feel spring settles on target");
+    Check(Near(spring.value(), 100.0f, 0.1f), "spring converges to the target value");
+    // oil-ui's click feel (350/12) is deliberately bouncy for small badges:
+    // zeta ~ 0.32 => ~34% overshoot, so allow up to 40% here.
+    Check(max_value <= 140.0f, "click-feel overshoot matches the bouncy feel table");
+    Check(max_velocity > 0.0f, "spring actually moves");
+
+    // Near-critical slab config (used by the nav-rail indicator): tiny overshoot.
+    SpringMotion slab;
+    slab.configure(0.0f, 100.0f, 350.0f, 26.0f, false);
+    float slab_peak = 0.0f;
+    for (int i = 0; i < 400 && !slab.settled(0.01f); ++i) {
+        slab.step(1.0f / 60.0f);
+        slab_peak = std::fmax(slab_peak, slab.value());
+    }
+    Check(slab.settled(0.05f), "slab spring settles");
+    Check(slab_peak <= 106.0f, "slab spring overshoot stays under 6%");
+
+    spring.configure(0.0f, 60.0f, 180.0f, 35.0f, false);
+    spring.step(1.0f / 60.0f);
+    Check(spring.value() > 0.0f && spring.value() < 60.0f,
+          "flow-feel spring heads toward its target without jumping");
+
+    spring.set_target(0.0f);
+    for (int i = 0; i < 600 && !spring.settled(0.01f); ++i) {
+        spring.step(1.0f / 60.0f);
+    }
+    Check(spring.settled(0.05f), "retargeting to zero settles back");
+
+    spring.configure(13.0f, 99.0f, 350.0f, 12.0f, true);
+    Check(Near(spring.value(), 99.0f), "reduced motion snaps to the target");
+    spring.step(1.0f / 60.0f);
+    Check(Near(spring.value(), 99.0f) && Near(spring.velocity(), 0.0f),
+          "reduced-motion spring never travels");
+
+    spring.configure(0.0f, 100.0f, 350.0f, 12.0f, false);
+    spring.step(5.0f); // huge frame gap (tab switch)
+    Check(std::isfinite(spring.value()), "huge delta clamps instead of exploding");
 
     if (failures == 0) {
         std::printf("MOTION_CORES_OK\n");

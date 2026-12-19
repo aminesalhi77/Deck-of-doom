@@ -94,14 +94,27 @@ func _run() -> void:
 	# Deck filters round-trip through the new screen.
 	desktop._desktop_click(Vector2(700, 1010))
 	_check(desktop.modal == "deck", "nav opens the deck")
-	desktop._desktop_deck_click(Vector2(1280, 297))
+	desktop._desktop_deck_click(Vector2(1266, 789))
 	_check(desktop.deck_filter == "melee", "deck melee filter engages")
 	for u in desktop._deck_filtered_units():
 		_check(u["type"] == "melee", "melee filter shows only melee units")
-	desktop._desktop_deck_click(Vector2(1155, 297))
+	desktop._desktop_deck_click(Vector2(1152, 789))
 	_check(desktop.deck_filter == "all", "deck filter returns to all")
-	# Clockwork Sentry (sealed) sits at slot 10 in the unfiltered grid.
-	desktop._desktop_deck_click(Vector2(1150, 700))
+	# Earlier rites may have owned some units: pick the first sealed unit that
+	# lives on collection page 2 (sealed units always sit at coll indices >= 10).
+	var coll: Array = desktop._deck_filtered_units()
+	var sealed_index := -1
+	for i in range(6, coll.size()):
+		var uid: String = str(coll[i]["id"])
+		if uid != "wayfarer" and not desktop.game.owned.has(uid):
+			sealed_index = i
+			break
+	_check(sealed_index >= 6, "a sealed unit waits on page 2")
+	while desktop.deck_page < sealed_index / 6:
+		desktop._desktop_deck_click(Vector2(1406, 825))
+	_check(desktop.deck_page == sealed_index / 6, "collection pages to the sealed unit")
+	var sealed_rect: Rect2 = desktop._deck_coll_rect(sealed_index % 6)
+	desktop._desktop_deck_click(sealed_rect.position + sealed_rect.size * 0.5)
 	_check(desktop.modal == "summon", "sealed slot routes to the summon rite")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(desktop.game.save_path))
 	if failures == 0:

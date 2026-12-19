@@ -180,6 +180,25 @@ var _fx_max_seq := 0      # highest seen seq; a drop means a fresh battle
 const LUNGE_DURATION := 0.45
 const ELEMENT_COLORS := {"fire": Color("ef9b64"), "poison": Color("8fd376"),
 		"frost": Color("87dce5"), "lightning": Color("d5c7ff")}
+# --- Pass 9: deck-builder interface, directional transitions, nav slab ---
+const HERO_PORTRAIT := preload("res://assets/production/deck/hero-portrait.png")
+const HERO_PANEL := Rect2(305, 344, 430, 500)
+const DECK_GRID_ORIGIN := Vector2(757, 344)
+const DECK_GRID_CARD := Vector2(156, 200)
+const DECK_GRID_GAP := Vector2(16, 14)
+const DECK_KIND_ROW := Rect2(757, 770, 334, 38)
+const DECK_ATTACK_ROW := Rect2(1099, 770, 334, 38)
+const COLL_ORIGIN := Vector2(757, 848)
+const COLL_CARD := Vector2(106, 136)
+const COLL_GAP := 11.0
+const COLL_PAGE := 6
+var deck_kind := "all"            # "all" | "hero" | "units" (CardType filter)
+var deck_entrance := -1.0         # elapsed stamp of the deck screen entrance
+var nav_slab_x := -1.0            # eased x of the bottom-nav indicator slab
+var bg_pan := 0.0                 # eased backdrop parallax pan (px)
+var transition_direction := 1.0   # wipe sweep direction (+1 rightward travel)
+var native_slab_spring: Object = null
+var native_pan_spring: Object = null
 var fx: Node2D = null
 var coin_shown := -1.0
 var swap_picker_open := false
@@ -226,6 +245,8 @@ func _process(delta: float) -> void:
 	_update_battle_arena(delta)
 	_update_battle_fx()
 	_expire_battle_fx_state()
+	_update_nav_slab(delta)
+	_update_bg_pan(delta)
 	_update_results(delta)
 	_update_town(delta)
 	_update_arena(delta)
@@ -250,6 +271,20 @@ func _transition_to(destination: String) -> void:
 		fx.clear_all()
 	if modal == "battle" and destination != "battle" and native_impact != null:
 		native_impact.clear()
+	# Direction-consistent travel: later nav items sweep rightward, earlier left.
+	var cur_i := 0
+	var dst_i := -1
+	for i in range(NAV_ITEMS.size()):
+		if str(NAV_ITEMS[i]["id"]) == modal:
+			cur_i = i
+		if str(NAV_ITEMS[i]["id"]) == destination:
+			dst_i = i
+	if dst_i >= 0:
+		transition_direction = 1.0 if dst_i >= cur_i else -1.0
+	else:
+		transition_direction = 1.0
+	if destination == "deck":
+		deck_entrance = elapsed   # first-entry stagger for the deck screen
 	if not transitions_enabled or game.reduced_motion:
 		modal = destination
 		transition_active = false
@@ -271,12 +306,19 @@ func _draw() -> void:
 	# (which carried foreign UI labels) are no longer displayed on PC.
 	draw_texture_rect_region(WORLD_WILDS, Rect2(0, 96, 1920, 862), Rect2(0, 130, 1376, 590), Color(0.19, 0.22, 0.23, 0.30))
 	_draw_desktop_header()
+	# Directional wipe + content offset: screens travel as one connected
+	# world (oil-ui echo rule), backdrop pan rides along via bg_pan.
+	var content_dx := _transition_content_offset()
 	if modal == "":
+		if absf(content_dx) > 0.01:
+			draw_set_transform(Vector2(content_dx, 0))
 		_draw_desktop_world()
+		if absf(content_dx) > 0.01:
+			draw_set_transform(Vector2.ZERO)
 	else:
 		# Center existing content in the full PC canvas without stretching artwork or text.
 		page_draw_active = true
-		draw_set_transform(PAGE_CENTER_OFFSET)
+		draw_set_transform(PAGE_CENTER_OFFSET + Vector2(content_dx, 0))
 		match modal:
 			"campaign": _draw_desktop_campaign()
 			"deck": _draw_desktop_deck()
@@ -300,19 +342,42 @@ func _draw() -> void:
 	if confirm_retreat:
 		_draw_retreat_confirmation()
 	if transition_active:
-		# Gold-edged panels sweep in from both sides, meet at the seam, then part.
-		var fraction := transition_elapsed / transition_duration
-		var cover := 1.0 - absf(2.0 * fraction - 1.0)
-		var panel_w := 960.0 * cover
+		# One directional edge sweep travels in the swipe direction; content
+		# offset + bg_pan keep the background connected across screens.
+		var p := transition_elapsed / maxf(0.001, transition_duration)
 		var veil := Color(0.01, 0.018, 0.022, 0.97)
-		draw_rect(Rect2(0, 0, panel_w, 1080), veil)
-		draw_rect(Rect2(1920 - panel_w, 0, panel_w, 1080), veil)
-		if cover > 0.002 and cover < 0.998:
-			var edge := Color(GOLD, 0.35 + 0.45 * cover)
-			draw_line(Vector2(panel_w, 0), Vector2(panel_w, 1080), edge, 2.0)
-			draw_line(Vector2(1920 - panel_w, 0), Vector2(1920 - panel_w, 1080), edge, 2.0)
-		if cover > 0.92:
-			draw_rect(Rect2(0, 0, 1920, 1080), Color(1.0, 0.93, 0.75, (cover - 0.92) / 0.08 * 0.22))
+		var edge_x := 0.0
+		if p < 0.5:
+			var c := ease(p * 2.0, 1.4)
+			if transition_direction >= 0.0:
+				edge_x = 1920.0 * (1.0 - c)
+				draw_rect(Rect2(edge_x, 0, 1920.0 - edge_x, 1080), veil)
+				if c < 0.995:
+					draw_line(Vector2(edge_x, 0), Vector2(edge_x, 1080),
+							Color(GOLD, 0.55 + 0.35 * c), 2.5)
+			else:
+				edge_x = 1920.0 * c
+				draw_rect(Rect2(0, 0, edge_x, 1080), veil)
+				if c < 0.995:
+					draw_line(Vector2(edge_x, 0), Vector2(edge_x, 1080),
+							Color(GOLD, 0.55 + 0.35 * c), 2.5)
+		else:
+			var u := ease((p - 0.5) * 2.0, -1.5)
+			if transition_direction >= 0.0:
+				edge_x = 1920.0 * (1.0 - u)
+				draw_rect(Rect2(0, 0, edge_x, 1080), veil)
+				if u > 0.005:
+					draw_line(Vector2(edge_x, 0), Vector2(edge_x, 1080),
+							Color(GOLD, 0.55 + 0.35 * u), 2.5)
+			else:
+				edge_x = 1920.0 * u
+				draw_rect(Rect2(edge_x, 0, 1920.0 - edge_x, 1080), veil)
+				if u > 0.005:
+					draw_line(Vector2(edge_x, 0), Vector2(edge_x, 1080),
+							Color(GOLD, 0.55 + 0.35 * u), 2.5)
+		if p > 0.455 and p < 0.545:
+			var flash := 1.0 - absf(p - 0.5) / 0.09
+			draw_rect(Rect2(0, 0, 1920, 1080), Color(Color("b49b66"), 0.16 * flash))
 
 func _draw_desktop_header() -> void:
 	draw_rect(Rect2(0, 0, 1920, 96), Color("101e25"))
@@ -333,21 +398,31 @@ func _nav_rect(index: int) -> Rect2:
 
 func _draw_desktop_navigation() -> void:
 	# Persistent bottom navigation is drawn above each page and below dialogs.
+	# The active state rides ONE sliding slab (oil-ui tab rule); items light up
+	# immediately while the slab eases toward them.
 	draw_rect(Rect2(0, 958, 1920, 122), Color("101b21"))
 	draw_line(Vector2(0, 958), Vector2(1920, 958), Color(GOLD, 0.6), 2)
+	var slab := Rect2(nav_slab_x, 974, 245, 80)
+	if TEX_GLOW_VIOLET != null:
+		var pulse := 0.30 + 0.10 * sin(_atmos_t * 2.4)
+		draw_texture_rect(TEX_GLOW_VIOLET, Rect2(slab.position + Vector2(-8, -8), slab.size + Vector2(16, 16)), false, Color(1, 1, 1, pulse))
+	draw_rect(slab, Color("293e40"))
+	draw_rect(slab, Color(GOLD, 0.8), false, 2)
+	draw_rect(Rect2(slab.position.x + 8, slab.position.y + 4, slab.size.x - 16, 3), GOLD)
 	for i in range(NAV_ITEMS.size()):
 		var item: Dictionary = NAV_ITEMS[i]
 		var rect := _nav_rect(i)
 		var active: bool = modal == item["id"]
 		var hover := _hovered(rect)
-		if active and TEX_GLOW_VIOLET != null:
-			var pulse := 0.30 + 0.10 * sin(_atmos_t * 2.4)
-			draw_texture_rect(TEX_GLOW_VIOLET, Rect2(rect.position + Vector2(-8, -8), rect.size + Vector2(16, 16)), false, Color(1, 1, 1, pulse))
-		draw_rect(rect, Color("293e40") if active else (Color("23383d") if hover else Color("17282e")))
-		draw_rect(rect, Color(GOLD, 0.8 if active else 0.32), false, 2 if active else 1)
-		if active:
-			draw_rect(Rect2(rect.position.x + 8, rect.position.y + 4, rect.size.x - 16, 3), GOLD)
-		draw_texture_rect(NAV_ICONS[item["icon"]], Rect2(rect.position.x + 8, rect.position.y + 12, 56, 56), false)
+		if hover and not active:
+			draw_rect(rect, Color("23383d"))
+		var icon_scale := 1.0
+		if active and not game.reduced_motion:
+			icon_scale = 1.06 + 0.06 * sin(_atmos_t * 2.4)  # selected icon pops <= 1.12
+		draw_texture_rect(NAV_ICONS[item["icon"]], Rect2(
+				rect.position.x + 8 + 28.0 * (1.0 - icon_scale),
+				rect.position.y + 12 + 28.0 * (1.0 - icon_scale),
+				56.0 * icon_scale, 56.0 * icon_scale), false)
 		_text(SANS, item["name"], Rect2(rect.position.x + 70, rect.position.y + 24, 142, 24), 14, INK if active else MUTED)
 		_text(SANS, item["key"], Rect2(rect.end.x - 34, rect.position.y + 27, 24, 20), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
@@ -433,7 +508,12 @@ func _draw_world_segment(texture: Texture2D, page: int) -> void:
 	var source := _world_source_rect(texture, panel)
 	var relative := (visible.position - panel.position) / panel.size
 	var visible_source := Rect2(source.position + relative * source.size, visible.size / panel.size * source.size)
+	# bg_pan (wipe-only) keeps the world art travelling with the transition.
+	if absf(bg_pan) > 0.01:
+		draw_set_transform(Vector2(bg_pan, 0))
 	draw_texture_rect_region(texture, visible, visible_source)
+	if absf(bg_pan) > 0.01:
+		draw_set_transform(Vector2(_transition_content_offset(), 0))
 
 func _draw_water_glints() -> void:
 	if native_atmosphere == null:
@@ -544,67 +624,257 @@ func _draw_desktop_campaign() -> void:
 	_draw_button(Rect2(1465, 841, 405, 62), "EDIT YOUR DECK", false)
 
 func _deck_filtered_units() -> Array:
-	var units: Array = []
-	for unit in game.all_units():
-		if deck_filter == "melee" and unit["type"] != "melee":
-			continue
-		if deck_filter == "ranged" and unit["type"] != "ranged":
-			continue
-		units.append(unit)
-	return units
+	# Collection entries honour Black Deck RE's dual filters: CardType kind
+	# (all/hero/units) plus AttackType mode (all/melee/ranged). The hero is
+	# kept whenever the kind allows it and is never attack-filtered out.
+	var entries: Array = []
+	if deck_kind in ["all", "hero"]:
+		entries.append(GAME_STATE.HERO)
+	if deck_kind in ["all", "units"]:
+		for unit in game.all_units():
+			if deck_filter == "melee" and unit["type"] != "melee":
+				continue
+			if deck_filter == "ranged" and unit["type"] != "ranged":
+				continue
+			entries.append(unit)
+	return entries
 
-func _deck_card_rect(slot: int) -> Rect2:
-	return Rect2(305 + (slot % 6) * 196, 348 + int(slot / 6) * 257, 180, 245)
+
+func _deck_lineup() -> Array:
+	# Battle order: the selected eight units in selection order.
+	var out: Array = []
+	for id in game.selected:
+		var unit := game.unit_by_id(id)
+		if not unit.is_empty():
+			out.append(unit)
+	return out
+
+
+func _deck_grid_rect(slot: int) -> Rect2:
+	# 4 columns x 2 rows of lineup cards (page coordinates).
+	var col := slot % 4
+	var row := int(slot / 4)
+	return Rect2(DECK_GRID_ORIGIN + Vector2(
+			float(col) * (DECK_GRID_CARD.x + DECK_GRID_GAP.x),
+			float(row) * (DECK_GRID_CARD.y + DECK_GRID_GAP.y)), DECK_GRID_CARD)
+
+
+func _deck_coll_rect(slot: int) -> Rect2:
+	# Collection strip slot (page coordinates).
+	return Rect2(COLL_ORIGIN + Vector2(float(slot) * (COLL_CARD.x + COLL_GAP), 0.0), COLL_CARD)
+
 
 func _deck_page_count(units: Array) -> int:
-	return maxi(1, ceili(float(units.size()) / 12.0))
+	return maxi(1, ceili(float(units.size()) / float(COLL_PAGE)))
+
 
 func _deck_hovered_id(units: Array, start: int) -> String:
-	for slot in range(mini(12, units.size() - start)):
-		if _hovered(_deck_card_rect(slot)):
+	# Hover resolves from the collection strip first, then the lineup grid.
+	for slot in range(mini(COLL_PAGE, units.size() - start)):
+		if _hovered(_deck_coll_rect(slot)):
 			return str(units[start + slot]["id"])
+	var lineup := _deck_lineup()
+	for slot in range(mini(8, lineup.size())):
+		if _hovered(_deck_grid_rect(slot)):
+			return str(lineup[slot]["id"])
 	return ""
 
+
 func _deck_focus_id(units: Array, start: int) -> String:
-	if deck_focus != "" and not game.unit_by_id(deck_focus).is_empty():
+	if deck_focus != "" and (deck_focus == str(GAME_STATE.HERO["id"])
+			or not game.unit_by_id(deck_focus).is_empty()):
 		return deck_focus
 	var hovered := _deck_hovered_id(units, start)
 	if hovered != "":
 		return hovered
+	var lineup := _deck_lineup()
+	if lineup.size() > 0:
+		return str(lineup[0]["id"])
 	if units.size() > start:
 		return str(units[start]["id"])
 	return ""
 
+
+func _deck_k(delay: float) -> float:
+	# First-entry stagger (oil-ui): hero leads, cards follow at 60ms steps.
+	# Reduced motion or a non-deck visit lands everything instantly.
+	if game.reduced_motion or deck_entrance < 0.0:
+		return 1.0
+	return ease(clampf((elapsed - deck_entrance - delay) / 0.3, 0.0, 1.0), -1.6)
+
+
+func _deck_push(rect: Rect2, k: float, angle: float = 0.0) -> bool:
+	# draw_set_transform wrapper: scale/rise around the card centre plus a
+	# pointer tilt (<= ~2.9deg). p' = c + R*s*(p - c) + (0, dy).
+	var s := 0.94 + 0.06 * k
+	var dy := (1.0 - k) * 26.0
+	var c := rect.get_center()
+	if absf(angle) < 0.0005 and k >= 0.999:
+		return false
+	var sc := Vector2(c.x * s, c.y * s)
+	var rot := Vector2(sc.x * cos(angle) - sc.y * sin(angle),
+			sc.x * sin(angle) + sc.y * cos(angle))
+	draw_set_transform(c - rot + Vector2(0, dy), angle, Vector2(s, s))
+	return true
+
+
+func _deck_pop(pushed: bool) -> void:
+	if pushed:
+		# Restore the page transform (content offset included).
+		draw_set_transform(PAGE_CENTER_OFFSET + Vector2(_transition_content_offset(), 0))
+
+
+func _deck_hover_angle(rect: Rect2) -> float:
+	# Card tilt follows the pointer across the card (oil-ui hover tilt).
+	if game.reduced_motion or not _hovered(rect):
+		return 0.0
+	var m := get_local_mouse_position()
+	if page_draw_active:
+		m -= PAGE_CENTER_OFFSET
+	var n := (m - rect.get_center()) / (rect.size * 0.5)
+	return clampf(-n.x * 0.05, -0.05, 0.05)
+
+
+func _deck_gloss(rect: Rect2) -> void:
+	# Pointer-following sheen: a soft light band + the lit edge nearest the
+	# pointer (oil-ui radial sheen, flattened for CanvasItem drawing).
+	if game.reduced_motion or not _hovered(rect):
+		return
+	var m := get_local_mouse_position()
+	if page_draw_active:
+		m -= PAGE_CENTER_OFFSET
+	var n := clampf((m.x - rect.get_center().x) / (rect.size.x * 0.5), -1.0, 1.0)
+	var band_x := rect.get_center().x + n * rect.size.x * 0.3 - 24.0
+	draw_rect(Rect2(band_x, rect.position.y, 48.0, rect.size.y), Color(1, 1, 1, 0.045))
+	var edge_x := rect.end.x if n > 0.0 else rect.position.x
+	draw_line(Vector2(edge_x, rect.position.y), Vector2(edge_x, rect.end.y),
+			Color(GOLD, 0.45), 2.0)
+
 func _draw_desktop_deck() -> void:
+	# Black Deck RE-style builder: big hero panel, 4x2 lineup grid, filter
+	# rows underneath, then the paginated collection strip (study §4).
 	if fx != null:
 		fx.set_shimmer(Rect2(), null, false)
-	_section_header("YOUR COLLECTION", "Build your lineup", "Select eight owned units; arrows on a lineup card set battle order. Sealed cards open the Summon rite.")
-	_draw_box(Rect2(305, 258, 775, 78), Color("1a3034"), Color(GOLD, 0.6))
-	_draw_portrait(GAME_STATE.HERO, Rect2(320, 265, 48, 64))
-	_text(SERIF_BOLD, GAME_STATE.HERO["name"], Rect2(383, 270, 460, 28), 20, INK)
-	_text(SANS, "HERO  ·  MELEE  ·  %d STRENGTH" % game.modified_card(GAME_STATE.HERO)["strength"], Rect2(383, 304, 480, 20), 12, GOLD)
-	var filters := [{"id": "all", "label": "ALL"}, {"id": "melee", "label": "MELEE"}, {"id": "ranged", "label": "RANGED"}]
-	for i in range(3):
-		var chip := Rect2(1100 + i * 125, 277, 110, 40)
-		var active: bool = deck_filter == filters[i]["id"]
-		_draw_box(chip, Color("2a4046") if active or _hovered(chip) else Color("15252b"), Color(GOLD, 0.85 if active else 0.4))
-		_text(SANS, filters[i]["label"], Rect2(chip.position.x, chip.position.y + 10, chip.size.x, 20), 12, GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	var units := _deck_filtered_units()
-	deck_page = clampi(deck_page, 0, _deck_page_count(units) - 1)
-	var start := deck_page * 12
-	for slot in range(mini(12, units.size() - start)):
-		_draw_deck_card(units[start + slot], _deck_card_rect(slot))
-	_draw_deck_detail(_deck_focus_id(units, start))
-	# Pagination and readiness row
-	_draw_button(Rect2(305, 862, 130, 44), "PREVIOUS", deck_page > 0)
-	_draw_button(Rect2(445, 862, 130, 44), "NEXT", deck_page < _deck_page_count(units) - 1)
-	_text(SANS, "PAGE %d / %d  ·  %d SHOWN" % [deck_page + 1, _deck_page_count(units), mini(12, units.size() - start)], Rect2(590, 874, 320, 20), 12, MUTED)
-	_text(SANS, ("READY FOR BATTLE  ·  %d / 8 UNITS" % game.selected.size()) if game.deck_ready() else ("SELECT EXACTLY EIGHT  ·  %d / 8" % game.selected.size()), Rect2(770, 874, 370, 20), 13, GOLD if game.deck_ready() else Color("e59c84"))
-	_draw_button(Rect2(1150, 862, 315, 50), "VIEW CAMPAIGN", true)
+	_section_header("YOUR COLLECTION", "Hero & lineup",
+			"Eight units in battle order — the hero always leads. Filter below; sealed cards open the Summon rite.")
+	_draw_box(Rect2(305, 258, 1128, 66), Color("1a3034"), Color(GOLD, 0.6))
+	_text(SANS, "LINEUP  %d / 8" % game.selected.size(), Rect2(325, 276, 260, 30),
+			17, GOLD if game.deck_ready() else Color("e59c84"))
+	_text(SANS, ("READY — THE ROAD AWAITS" if game.deck_ready() else "SELECT EXACTLY EIGHT UNITS"),
+			Rect2(620, 282, 420, 22), 12, MUTED)
+	_text(SANS, "BATTLE ORDER LEFT → RIGHT", Rect2(1050, 282, 360, 22), 11, MUTED,
+			HORIZONTAL_ALIGNMENT_RIGHT)
+	# Big hero portrait panel (page entry: hero leads the stagger).
+	var hero_pushed := _deck_push(HERO_PANEL, _deck_k(0.0), _deck_hover_angle(HERO_PANEL))
+	_draw_deck_hero()
+	_deck_gloss(HERO_PANEL)
+	_deck_pop(hero_pushed)
+	# Lineup grid: 4 columns x 2 rows, battle order, arrows to re-arrange.
+	var lineup := _deck_lineup()
+	for slot in range(8):
+		var rect := _deck_grid_rect(slot)
+		var k := _deck_k(0.12 + 0.06 * float(slot))
+		var pushed := false
+		if slot < lineup.size():
+			pushed = _deck_push(rect, k, _deck_hover_angle(rect))
+			_draw_deck_card(lineup[slot], rect)
+			_deck_gloss(rect)
+		else:
+			pushed = _deck_push(rect, k, 0.0)
+			draw_rect(rect, Color(0.05, 0.09, 0.11, 0.55))
+			draw_rect(rect, Color(GOLD, 0.16), false, 1)
+			_text(SANS, "+", Rect2(rect.position.x, rect.position.y + 52, rect.size.x, 40),
+					28, Color(GOLD, 0.35), HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "EMPTY SLOT", Rect2(rect.position.x, rect.position.y + 104, rect.size.x, 18),
+					10, Color("6c7c80"), HORIZONTAL_ALIGNMENT_CENTER)
+		_deck_pop(pushed)
+	# Filter rows underneath the grid: kind (CardType) then mode (AttackType).
+	_draw_deck_filters()
+	# Collection label row + pagination + paginated strip.
+	var coll := _deck_filtered_units()
+	deck_page = clampi(deck_page, 0, _deck_page_count(coll) - 1)
+	var start := deck_page * COLL_PAGE
+	var sealed := 0
+	if deck_kind != "hero":
+		for unit in game.all_units():
+			if deck_filter != "all" and str(unit["type"]) != deck_filter:
+				continue
+			if not game.owned.has(str(unit["id"])):
+				sealed += 1
+	_text(SANS, "COLLECTION", Rect2(757, 816, 170, 20), 12, GOLD)
+	_text(SANS, "LINEUP %d / 8  ·  SEALED %d" % [game.selected.size(), sealed],
+			Rect2(940, 816, 330, 20), 12, MUTED)
+	_draw_button(Rect2(1300, 810, 64, 30), "\u2039", deck_page > 0)
+	_draw_button(Rect2(1374, 810, 64, 30), "\u203a", deck_page < _deck_page_count(coll) - 1)
+	for slot in range(mini(COLL_PAGE, coll.size() - start)):
+		var s_rect := _deck_coll_rect(slot)
+		var s_k := _deck_k(0.55 + 0.05 * float(slot))
+		var s_pushed := _deck_push(s_rect, s_k, _deck_hover_angle(s_rect))
+		_draw_coll_card(coll[start + slot], s_rect)
+		_deck_gloss(s_rect)
+		_deck_pop(s_pushed)
+	_draw_deck_detail(_deck_focus_id(coll, start))
+	# Footer readiness + campaign entry; notice sits under the hero panel.
+	_text(SANS, ("READY FOR BATTLE  ·  %d / 8 UNITS" % game.selected.size()) if game.deck_ready()
+			else ("SELECT EXACTLY EIGHT  ·  %d / 8" % game.selected.size()),
+			Rect2(757, 1004, 370, 20), 13, GOLD if game.deck_ready() else Color("e59c84"))
+	_draw_button(Rect2(1150, 994, 295, 46), "VIEW CAMPAIGN", true)
 	if notice != "":
-		_text(SANS, notice, Rect2(305, 918, 1150, 22), 13, Color("e6ad94"))
+		_text(SANS, notice, Rect2(305, 866, 430, 44), 13, Color("e6ad94"))
 
 func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
+	# Lineup grid card (156x200): arrows set battle order, badge shows slot.
+	var id: String = unit["id"]
+	var is_hero: bool = id == str(GAME_STATE.HERO["id"])
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var hover := _hovered(rect)
+	draw_rect(rect, Color("1d3238") if hover else Color("132229"))
+	if hover:
+		for i in range(4, 0, -1):
+			draw_rect(rect.grow(float(i) * 2.0), Color(glow, 0.07 * float(i)))
+	draw_rect(rect, Color(GOLD, 0.9 if hover else 0.75), false, 2 if hover else 1)
+	var portrait := Rect2(rect.position.x + 12, rect.position.y + 34, 132, 96)
+	draw_rect(portrait, Color("17282d"))
+	if is_hero:
+		# Square hero art keeps its aspect: centre a 96x96 crop.
+		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 18, portrait.position.y, 96, 96), false)
+	else:
+		draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
+	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	if not is_hero:
+		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
+	if fx != null and hover and not is_hero and (rarity == "epic" or rarity == "legendary"):
+		fx.set_shimmer(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
+				CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), true)
+	# Slot badge (battle order) top-left; reorder arrows top-right.
+	var badge := Rect2(rect.position.x + 6, rect.position.y + 6, 34, 24)
+	draw_rect(badge, Color("0d1a20", 0.92))
+	draw_rect(badge, Color(GOLD, 0.7), false, 1)
+	_text(SANS, "#%d" % (game.selected.find(id) + 1), Rect2(badge.position.x, badge.position.y + 3, badge.size.x, 18),
+			12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var earlier := Rect2(rect.end.x - 74, rect.position.y + 6, 32, 24)
+	var later := Rect2(rect.end.x - 38, rect.position.y + 6, 32, 24)
+	_draw_box(earlier, Color("2a4046") if _hovered(earlier) else Color("15252b"), Color(GOLD, 0.5))
+	_draw_box(later, Color("2a4046") if _hovered(later) else Color("15252b"), Color(GOLD, 0.5))
+	_text(SANS, "\u2039", Rect2(earlier.position.x, earlier.position.y + 2, earlier.size.x, 20),
+			16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "\u203a", Rect2(later.position.x, later.position.y + 2, later.size.x, 20),
+			16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 136, 144, 18),
+			13, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var trait_label := str(unit.get("element", "")).to_upper()
+	if unit.get("passive", "") == "regenerate":
+		trait_label = "REGEN +1"
+	var type_line := str(unit["type"]).to_upper() + ("  ·  " + trait_label if trait_label != "" else "")
+	_text(SANS, type_line, Rect2(rect.position.x + 6, rect.position.y + 156, 144, 14),
+			9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]),
+			Rect2(rect.position.x + 6, rect.position.y + 170, 144, 22), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_coll_card(unit: Dictionary, rect: Rect2) -> void:
+	# Collection strip card (106x136): tap toggles the lineup; sealed opens summon.
 	var id: String = unit["id"]
 	var owned: bool = game.owned.has(id)
 	var selected: bool = game.selected.has(id)
@@ -612,48 +882,103 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
 	var hover := _hovered(rect)
 	draw_rect(rect, Color("1d3238") if hover else Color("132229"))
-	if hover or selected:
-		for i in range(4, 0, -1):
-			draw_rect(rect.grow(float(i) * 2.0), Color(glow, (0.10 if selected else 0.07) * float(i)))
-	draw_rect(rect, Color(GOLD, 0.9 if hover else (0.75 if selected else 0.35)), false, 2 if (hover or selected) else 1)
-	var portrait := Rect2(rect.position.x + 14, rect.position.y + 14, 152, 138)
+	if selected:
+		for i in range(3, 0, -1):
+			draw_rect(rect.grow(float(i) * 2.0), Color(glow, 0.08 * float(i)))
+	draw_rect(rect, Color(GOLD, 0.85 if (hover or selected) else 0.35), false, 2 if (hover or selected) else 1)
+	var portrait := Rect2(rect.position.x + 6, rect.position.y + 6, 94, 72)
 	draw_rect(portrait, Color("17282d"))
-	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.25), false, 1)
-	draw_line(portrait.position + Vector2(8, 8), portrait.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
-	draw_line(Vector2(portrait.end.x - 8, portrait.position.y + 8), Vector2(portrait.position.x + 8, portrait.end.y - 8), Color(GOLD, 0.10), 1)
-	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
-	if fx != null and hover and owned and (rarity == "epic" or rarity == "legendary"):
-		fx.set_shimmer(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
-				CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), true)
-	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 8, rect.position.y + 156, 164, 20), 13, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	var trait_label := str(unit.get("element", "")).to_upper()
-	if unit.get("passive", "") == "regenerate":
-		trait_label = "REGEN +1"
-	var type_line := str(unit["type"]).to_upper() + ("  ·  " + trait_label if trait_label != "" else "")
-	_text(SANS, type_line, Rect2(rect.position.x + 8, rect.position.y + 178, 164, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]), Rect2(rect.position.x + 8, rect.position.y + 196, 164, 24), 17, GOLD if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 8, rect.position.y + 222, 164, 14), 9, glow if owned else Color("6c7c80"), HORIZONTAL_ALIGNMENT_CENTER)
+	if id == str(GAME_STATE.HERO["id"]):
+		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 11, portrait.position.y, 50, 50), false)
+	else:
+		draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
+	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 4, rect.position.y + 82, 98, 16),
+			11, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]),
+			Rect2(rect.position.x + 4, rect.position.y + 100, 98, 18), 14, GOLD if owned else MUTED,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 4, rect.position.y + 120, 98, 12),
+			8, glow if owned else Color("6c7c80"), HORIZONTAL_ALIGNMENT_CENTER)
+	if selected:
+		var badge := Rect2(rect.end.x - 30, rect.position.y + 4, 26, 18)
+		draw_rect(badge, Color("0d1a20", 0.92))
+		_text(SANS, "#%d" % (game.selected.find(id) + 1), Rect2(badge.position.x, badge.position.y + 2, badge.size.x, 14),
+				10, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if not owned:
 		draw_rect(rect, Color(0.02, 0.04, 0.05, 0.62))
-		draw_texture_rect(LOCK_ICON, Rect2(rect.position.x + 66, rect.position.y + 58, 48, 48), false)
-		_text(SANS, "SEALED", Rect2(rect.position.x + 8, rect.position.y + 114, 164, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		return
-	if selected:
-		var badge := Rect2(rect.end.x - 46, rect.position.y + 8, 38, 26)
-		draw_rect(badge, Color("0d1a20", 0.92))
-		draw_rect(badge, Color(GOLD, 0.8), false, 1)
-		_text(SANS, "#%d" % (game.selected.find(id) + 1), Rect2(badge.position.x, badge.position.y + 4, badge.size.x, 18), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "\u2039", Rect2(rect.position.x + 6, rect.position.y + 4, 34, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "\u203a", Rect2(rect.position.x + 44, rect.position.y + 4, 34, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	if hover and not game.reduced_motion:
-		var sweep := fposmod(elapsed * 0.7, 1.0)
-		var x := rect.position.x - 40.0 + sweep * (rect.size.x + 80.0)
-		draw_rect(Rect2(x, rect.position.y, 22, rect.size.y), Color(1, 1, 1, 0.05))
+		draw_texture_rect(LOCK_ICON, Rect2(rect.position.x + 37, rect.position.y + 34, 32, 32), false)
+		_text(SANS, "SEALED", Rect2(rect.position.x + 4, rect.position.y + 78, 98, 16),
+				10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_deck_hero() -> void:
+	# Big hero portrait panel: art leads, stats column right, ability below.
+	var rect := HERO_PANEL
+	_draw_box(rect, Color("16272e"), Color(GOLD, 0.75))
+	var art := Rect2(rect.position.x + 16, rect.position.y + 16, 268, 268)
+	draw_texture_rect(HERO_PORTRAIT, art, false)
+	draw_rect(art, Color(GOLD, 0.7), false, 2)
+	# The screen's single ambient motion: a slow sheen sweep over the portrait.
+	if not game.reduced_motion:
+		var sweep := fposmod(elapsed * 0.05, 1.25) - 0.25
+		var band := Rect2(art.position.x + sweep * art.size.x, art.position.y, 56, art.size.y)
+		draw_rect(band, Color(1, 1, 1, 0.06))
+	var col_x := rect.position.x + 300
+	_text(SERIF_BOLD, str(GAME_STATE.HERO["name"]).to_upper(), Rect2(col_x, rect.position.y + 20, 118, 76),
+			19, INK)
+	_text(SANS, "HERO  ·  LEADS THE LINEUP", Rect2(col_x, rect.position.y + 104, 118, 32),
+			10, GOLD)
+	_text(SANS, "MELEE", Rect2(col_x, rect.position.y + 140, 118, 16), 10, MUTED)
+	_text(SERIF_BOLD, str(game.modified_card(GAME_STATE.HERO)["strength"]),
+			Rect2(col_x, rect.position.y + 162, 118, 44), 34, GOLD)
+	_text(SANS, "STRENGTH", Rect2(col_x, rect.position.y + 208, 118, 16), 10, MUTED)
+	var rarity := str(GAME_STATE.HERO.get("rarity", "rare"))
+	_text(SANS, rarity.to_upper(), Rect2(col_x, rect.position.y + 234, 118, 16), 10,
+			RARITY_COLORS.get(rarity, RARITY_COLORS["common"]))
+	# Ability plate under the portrait.
+	var ability := Rect2(rect.position.x + 16, rect.position.y + 300, 398, 116)
+	_draw_box(ability, Color("112026"), Color(GOLD, 0.4))
+	_text(SANS, "HERO ABILITY", Rect2(ability.position.x + 14, ability.position.y + 10, 370, 16),
+			10, MUTED)
+	_text(SERIF_BOLD, "RALLY", Rect2(ability.position.x + 14, ability.position.y + 30, 370, 24),
+			17, GOLD)
+	_text(SANS, "+3 STRENGTH FOR FOUR TURNS", Rect2(ability.position.x + 14, ability.position.y + 58, 370, 18),
+			11, INK)
+	_text(SANS, "COOLDOWN 4  ·  CAST AT THE START OF YOUR TURN",
+			Rect2(ability.position.x + 14, ability.position.y + 82, 370, 18), 10, MUTED)
+	_text(SANS, "The hero always leads the lineup and cannot be removed.",
+			Rect2(rect.position.x + 16, rect.position.y + 432, 398, 40), 11, MUTED)
+
+
+func _draw_deck_filters() -> void:
+	# Two filter rows under the grid (Black Deck RE): kind then attack mode.
+	var kind_ids := ["all", "hero", "units"]
+	var kind_labels := ["ALL", "HEROES", "UNITS"]
+	var mode_ids := ["all", "melee", "ranged"]
+	var mode_labels := ["ALL", "MELEE", "RANGED"]
+	for i in range(3):
+		var chip := Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38)
+		var active: bool = deck_kind == kind_ids[i]
+		_draw_box(chip, Color("2a4046") if active or _hovered(chip) else Color("15252b"),
+				Color(GOLD, 0.85 if active else 0.4))
+		_text(SANS, kind_labels[i], Rect2(chip.position.x, chip.position.y + 10, chip.size.x, 20),
+				12, GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(3):
+		var mode_chip := Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38)
+		var mode_active: bool = deck_filter == mode_ids[i]
+		_draw_box(mode_chip, Color("2a4046") if mode_active or _hovered(mode_chip) else Color("15252b"),
+				Color(GOLD, 0.85 if mode_active else 0.4))
+		_text(SANS, mode_labels[i], Rect2(mode_chip.position.x, mode_chip.position.y + 10, mode_chip.size.x, 20),
+				12, GOLD if mode_active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(1095, DECK_KIND_ROW.position.y + 6), Vector2(1095, DECK_KIND_ROW.end.y - 6),
+			Color(GOLD, 0.3), 1)
 
 func _draw_deck_detail(id: String) -> void:
 	var panel := Rect2(1490, 258, 380, 592)
 	_draw_box(panel, Color("14252b"), Color(GOLD, 0.5))
+	if id == str(GAME_STATE.HERO["id"]):
+		_draw_deck_hero_detail()
+		return
 	var unit := game.unit_by_id(id)
 	if unit.is_empty():
 		_text(SANS, "Select a card to inspect it.", Rect2(1510, 320, 340, 24), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -696,6 +1021,31 @@ func _draw_deck_detail(id: String) -> void:
 	else:
 		_text(SANS, "NOT IN LINEUP  ·  %d / 8 SELECTED" % game.selected.size(), Rect2(1510, 748, 340, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(Rect2(1510, 780, 340, 56), "ADD TO LINEUP", true)
+
+
+func _draw_deck_hero_detail() -> void:
+	# Hero inspection panel: portrait, stats, ability — no roster controls.
+	_text(SANS, "HERO DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var portrait := Rect2(1580, 302, 200, 200)
+	draw_texture_rect(HERO_PORTRAIT, portrait, false)
+	draw_rect(portrait, Color(GOLD, 0.55), false, 2)
+	_text(SERIF_BOLD, str(GAME_STATE.HERO["name"]), Rect2(1510, 522, 340, 28), 20, INK,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	var rarity := str(GAME_STATE.HERO.get("rarity", "rare"))
+	_text(SANS, "HERO  ·  " + rarity.to_upper() + "  ·  MELEE", Rect2(1510, 556, 340, 18), 11,
+			RARITY_COLORS.get(rarity, RARITY_COLORS["common"]), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "STRENGTH  %d" % int(game.modified_card(GAME_STATE.HERO)["strength"]),
+			Rect2(1510, 582, 340, 20), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	var ability := Rect2(1510, 616, 340, 116)
+	_draw_box(ability, Color("112026"), Color(GOLD, 0.4))
+	_text(SANS, "HERO ABILITY", Rect2(1524, 626, 312, 16), 10, MUTED)
+	_text(SERIF_BOLD, "RALLY", Rect2(1524, 646, 312, 24), 17, GOLD)
+	_text(SANS, "+3 STRENGTH FOR FOUR TURNS", Rect2(1524, 674, 312, 18), 11, INK)
+	_text(SANS, "COOLDOWN 4", Rect2(1524, 698, 312, 18), 10, MUTED)
+	_text(SANS, "The hero always leads the lineup.", Rect2(1510, 748, 340, 18), 12, GOLD,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "No roster controls — the Wayfarer marches regardless.", Rect2(1510, 774, 340, 40),
+			11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_desktop_inventory() -> void:
 	_draw_page_backdrop(VAULT_BG)
@@ -1306,6 +1656,62 @@ func _update_battle_fx() -> void:
 		if not live.has(key):
 			fx_spawn.erase(key)
 			fx_impact_done.erase(key)
+
+
+func _update_nav_slab(delta: float) -> void:
+	# One moving slab (oil-ui tab rule): the indicator chases the active item.
+	var target_x := _nav_rect(0).position.x
+	for i in range(NAV_ITEMS.size()):
+		if str(NAV_ITEMS[i]["id"]) == modal:
+			target_x = _nav_rect(i).position.x
+			break
+	if nav_slab_x < 0.0:
+		nav_slab_x = target_x
+	if game.reduced_motion:
+		nav_slab_x = target_x
+		return
+	if native_slab_spring == null and ClassDB.class_exists("DeckSpringMotion"):
+		native_slab_spring = ClassDB.instantiate("DeckSpringMotion")
+		native_slab_spring.configure(nav_slab_x, target_x, 350.0, 26.0, false)
+	if native_slab_spring != null:
+		native_slab_spring.set_target(target_x)
+		native_slab_spring.step(delta)
+		nav_slab_x = float(native_slab_spring.value())
+	else:
+		nav_slab_x = lerpf(nav_slab_x, target_x, 1.0 - exp(-delta * 14.0))
+
+
+func _update_bg_pan(delta: float) -> void:
+	# Backdrop parallax: the background travels with the wipe so screens feel
+	# like one connected place (oil-ui echo rule). At rest the pan settles at
+	# zero so the world's own scroll stays the only motion.
+	var target := 0.0
+	if transition_active:
+		var p := transition_elapsed / maxf(0.001, transition_duration)
+		target = 60.0 * transition_direction * sin(PI * p)
+	if game.reduced_motion:
+		bg_pan = target
+		return
+	if native_pan_spring == null and ClassDB.class_exists("DeckSpringMotion"):
+		native_pan_spring = ClassDB.instantiate("DeckSpringMotion")
+		native_pan_spring.configure(bg_pan, target, 160.0, 34.0, false)
+	if native_pan_spring != null:
+		native_pan_spring.set_target(target)
+		native_pan_spring.step(delta)
+		bg_pan = float(native_pan_spring.value())
+	else:
+		bg_pan = lerpf(bg_pan, target, 1.0 - exp(-delta * 9.0))
+
+
+func _transition_content_offset() -> float:
+	# Old screen exits in the travel direction; the new one enters from the
+	# opposite edge (direction consistency; hidden under the veil at swap).
+	if not transition_active:
+		return 0.0
+	var p := transition_elapsed / maxf(0.001, transition_duration)
+	if p < 0.5:
+		return -80.0 * transition_direction * (p / 0.5)
+	return 80.0 * transition_direction * ((1.0 - p) / 0.5)
 
 
 func _expire_battle_fx_state() -> void:
@@ -2014,27 +2420,15 @@ func _desktop_campaign_click(pos: Vector2) -> void:
 			return
 
 func _desktop_deck_click(pos: Vector2) -> void:
-	if Rect2(1150, 862, 315, 50).has_point(pos):
-		_navigate("campaign")
-		return
-	var filter_ids := ["all", "melee", "ranged"]
-	for i in range(3):
-		if Rect2(1100 + i * 125, 277, 110, 40).has_point(pos):
-			deck_filter = filter_ids[i]
-			deck_page = 0
-			notice = ""
+	notice = ""
+	var coll := _deck_filtered_units()
+	deck_page = clampi(deck_page, 0, _deck_page_count(coll) - 1)
+	var start := deck_page * COLL_PAGE
+	var focus := _deck_focus_id(coll, start)
+	# Detail-panel controls (the hero has none — it always leads).
+	if Rect2(1490, 258, 380, 592).has_point(pos) and focus != "":
+		if focus == str(GAME_STATE.HERO["id"]):
 			return
-	var units := _deck_filtered_units()
-	if Rect2(305, 862, 130, 44).has_point(pos):
-		deck_page = maxi(0, deck_page - 1)
-		return
-	if Rect2(445, 862, 130, 44).has_point(pos):
-		deck_page = mini(_deck_page_count(units) - 1, deck_page + 1)
-		return
-	var start := deck_page * 12
-	var focus := _deck_focus_id(units, start)
-	if focus != "":
-		# Detail-panel controls
 		if not game.owned.has(focus) and Rect2(1510, 772, 340, 56).has_point(pos):
 			_navigate("summon")
 			notice = "Seek sealed units at the Summon rite."
@@ -2062,29 +2456,68 @@ func _desktop_deck_click(pos: Vector2) -> void:
 			else:
 				notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
-	for slot in range(mini(12, units.size() - start)):
-		var rect := _deck_card_rect(slot)
+	# Kind filter row (CardType): all / hero / units.
+	var kind_ids := ["all", "hero", "units"]
+	for i in range(3):
+		if Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38).has_point(pos):
+			deck_kind = kind_ids[i]
+			deck_page = 0
+			return
+	# Attack filter row (AttackType): all / melee / ranged.
+	var mode_ids := ["all", "melee", "ranged"]
+	for i in range(3):
+		if Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38).has_point(pos):
+			deck_filter = mode_ids[i]
+			deck_page = 0
+			return
+	if Rect2(1300, 810, 64, 30).has_point(pos):
+		deck_page = maxi(0, deck_page - 1)
+		return
+	if Rect2(1374, 810, 64, 30).has_point(pos):
+		deck_page = mini(_deck_page_count(coll) - 1, deck_page + 1)
+		return
+	# Collection strip: tap toggles the lineup; sealed cards open the rite.
+	for slot in range(mini(COLL_PAGE, coll.size() - start)):
+		var rect := _deck_coll_rect(slot)
 		if not rect.has_point(pos):
 			continue
-		var unit: Dictionary = units[start + slot]
+		var unit: Dictionary = coll[start + slot]
 		var id: String = unit["id"]
 		deck_focus = id
+		if id == str(GAME_STATE.HERO["id"]):
+			return
 		if not game.owned.has(id):
 			_navigate("summon")
 			notice = "This unit is sealed. Seek it at the Summon rite."
-			return
-		if game.selected.has(id) and Rect2(rect.position + Vector2(6, 4), Vector2(72, 30)).has_point(pos):
-			var direction := -1 if pos.x < rect.position.x + 40 else 1
-			if game.move_unit(id, direction):
-				notice = "Lineup order saved."
-			else:
-				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
 		if game.toggle_unit(id):
 			notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
 		else:
 			notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
 		return
+	# Lineup grid: arrows set battle order, the card body only sets focus.
+	var lineup := _deck_lineup()
+	for slot in range(mini(8, lineup.size())):
+		var grid_rect := _deck_grid_rect(slot)
+		if not grid_rect.has_point(pos):
+			continue
+		var grid_id: String = str(lineup[slot]["id"])
+		deck_focus = grid_id
+		if Rect2(grid_rect.position + Vector2(82, 6), Vector2(32, 24)).has_point(pos):
+			if game.move_unit(grid_id, -1):
+				notice = "Lineup order saved."
+			else:
+				notice = "Already at the front of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+			return
+		if Rect2(grid_rect.position + Vector2(118, 6), Vector2(32, 24)).has_point(pos):
+			if game.move_unit(grid_id, 1):
+				notice = "Lineup order saved."
+			else:
+				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+			return
+		return
+	if Rect2(1150, 994, 295, 46).has_point(pos):
+		_navigate("campaign")
 
 func _desktop_inventory_click(pos: Vector2) -> void:
 	var cards := _inventory_cards()
@@ -2252,19 +2685,27 @@ func _is_interactive(pos: Vector2) -> bool:
 				if Rect2(305 + slot * 526, 303, 496, 477).has_point(pos):
 					return true
 		"deck":
-			if Rect2(1150, 862, 315, 50).has_point(pos):
+			if Rect2(1150, 994, 295, 46).has_point(pos):
 				return true
 			for i in range(3):
-				if Rect2(1100 + i * 125, 277, 110, 40).has_point(pos):
+				if Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38).has_point(pos):
 					return true
-			if Rect2(305, 862, 130, 44).has_point(pos) or Rect2(445, 862, 130, 44).has_point(pos):
+				if Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38).has_point(pos):
+					return true
+			if Rect2(1300, 810, 64, 30).has_point(pos) or Rect2(1374, 810, 64, 30).has_point(pos):
 				return true
-			if Rect2(1510, 258, 380, 592).has_point(pos):
+			if Rect2(1490, 258, 380, 592).has_point(pos):
+				return true
+			if HERO_PANEL.has_point(pos):
 				return true
 			var deck_units := _deck_filtered_units()
-			var deck_start := deck_page * 12
-			for slot in range(mini(12, deck_units.size() - deck_start)):
-				if _deck_card_rect(slot).has_point(pos):
+			var deck_start := deck_page * COLL_PAGE
+			for slot in range(mini(COLL_PAGE, deck_units.size() - deck_start)):
+				if _deck_coll_rect(slot).has_point(pos):
+					return true
+			var deck_line := _deck_lineup()
+			for slot in range(mini(8, deck_line.size())):
+				if _deck_grid_rect(slot).has_point(pos):
 					return true
 		"summon":
 			if summon_phase == "reveal":
@@ -2466,10 +2907,12 @@ func _draw_mist_bands(base_y: float, alpha: float) -> void:
 
 func _draw_page_backdrop(texture: Texture2D) -> void:
 	# The plate breathes: a slow pan keeps the painting alive (still when reduced).
+	# bg_pan rides the directional wipe so page backgrounds stay connected.
 	var t := _ambience_time()
 	var drift := Vector2(sin(t * 0.11) * 10.0, cos(t * 0.07) * 6.0)
-	draw_texture_rect(texture, Rect2(114 + drift.x, -16 + drift.y, 1952, 1112), true)
-	draw_rect(Rect2(114, -16, 1952, 1112), Color(0.015, 0.025, 0.035, 0.42))
+	var pan := bg_pan * 0.7
+	draw_texture_rect(texture, Rect2(114 + drift.x + pan, -16 + drift.y, 1952, 1112), true)
+	draw_rect(Rect2(34 + pan, -16, 2112, 1112), Color(0.015, 0.025, 0.035, 0.42))
 	_draw_mist_bands(540.0, 0.13)
 	# Moonlight shaft sways gently overhead.
 	var sway := sin(t * 0.35) * 24.0
