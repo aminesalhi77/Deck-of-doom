@@ -316,11 +316,8 @@ const UNIT_PORTRAITS := {
 	"wendigo": preload("res://assets/production/units/wendigo.png"),
 	"hyakume": preload("res://assets/production/units/hyakume.png"),
 	"griffin": preload("res://assets/production/units/griffin.png"),
-	"garuda": preload("res://assets/production/units/garuda.png"),
 	"quetzalcoatl": preload("res://assets/production/units/quetzalcoatl.png"),
-	"horus": preload("res://assets/production/units/horus.png"),
 	"anubis": preload("res://assets/production/units/anubis.png"),
-	"skadi": preload("res://assets/production/units/skadi.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
