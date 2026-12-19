@@ -292,7 +292,13 @@ func _enemy_turn() -> void:
 	var p_slots := alive_player_slots()
 	if p_slots.is_empty():
 		return
-	var target_slot := int(p_slots[rng.randi_range(0, p_slots.size() - 1)])
+	# Equipment (CHALLENGE set): TAUNT cards force the enemy's answer.
+	var taunters: Array = []
+	for p_slot in p_slots:
+		if int(player_card(p_slot).get("fx", {}).get("taunt", 0)) > 0:
+			taunters.append(p_slot)
+	var target_pool: Array = taunters if taunters.size() > 0 else p_slots
+	var target_slot := int(target_pool[rng.randi_range(0, target_pool.size() - 1)])
 	_strike(attacker, player_card(target_slot), "enemy", attacker_slot, target_slot)
 	_resolve_deaths()
 
@@ -383,6 +389,30 @@ func _decrement_effect(effects: Dictionary, element: String) -> int:
 
 # --- the strike (HP-only melee trade) ---------------------------------------
 
+func _strike_another(defender_side: String, defender_slot: int, damage: int,
+		shout: String, element: String, pierce: bool) -> bool:
+	# Arc/crush damage to a random other living foe on the defender's side.
+	if damage <= 0:
+		return false
+	var side_field: Array = enemy_field if defender_side == "enemy" else player_field
+	var victims: Array = []
+	for other_slot in range(FIELD_SIZE):
+		if other_slot == defender_slot or other_slot >= side_field.size():
+			continue
+		var other = side_field[other_slot]
+		if other is Dictionary and int(other.get("strength", 0)) > 0:
+			victims.append(other_slot)
+	if victims.is_empty():
+		return false
+	var victim_slot: int = victims[rng.randi() % victims.size()]
+	var victim: Dictionary = side_field[victim_slot]
+	_hurt(victim, damage, pierce)
+	log_lines.append("%s %s for %d." % [shout, str(victim["name"]), damage])
+	_emit_fx(defender_side, "damage", damage, element,
+			{"slot": victim_slot, "ranged": true, "element": element})
+	return true
+
+
 func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 		attacker_slot: int, defender_slot: int) -> void:
 	var defender_side := "enemy" if attacker_side == "player" else "player"
@@ -423,6 +453,10 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 		_emit_fx(defender_side, "evade", 0, "",
 				{"slot": defender_slot, "attacker_slot": attacker_slot})
 		return
+	# Equipment (NULLIFY set): DISPEL shatters the defender's shield first.
+	if bool(a_fx.get("dispel", false)) and int(defender.get("shield", 0)) > 0:
+		log_lines.append("%s's ward is unmade." % str(defender["name"]))
+		defender["shield"] = 0
 	var pre_defender := int(defender["strength"])
 	var hit := _hurt(defender, attack, bool(a_fx.get("piercing", false)))
 	# Melee contact: the defender strikes back with its PRE-hit HP even as it
@@ -463,23 +497,15 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 	# another living foe on the defender's side.
 	var chain := int(a_fx.get("chain", 0))
 	if chain > 0 and attack > 0:
-		var victims: Array = []
-		var side_field: Array = enemy_field if defender_side == "enemy" else player_field
-		for other_slot in range(FIELD_SIZE):
-			if other_slot == defender_slot or other_slot >= side_field.size():
-				continue
-			var other = side_field[other_slot]
-			if other is Dictionary and int(other.get("strength", 0)) > 0:
-				victims.append(other_slot)
-		if victims.size() > 0:
-			var victim_slot: int = victims[rng.randi() % victims.size()]
-			var victim: Dictionary = side_field[victim_slot]
-			var arc := int(floor(float(attack) * float(chain) / 100.0))
-			if arc > 0:
-				_hurt(victim, arc, bool(a_fx.get("piercing", false)))
-				log_lines.append("Lightning arcs to %s for %d." % [str(victim["name"]), arc])
-				_emit_fx(defender_side, "damage", arc, "lightning",
-						{"slot": victim_slot, "ranged": true, "element": "lightning"})
+		_strike_another(defender_side, defender_slot,
+				int(floor(float(attack) * float(chain) / 100.0)),
+				"Lightning arcs to", "lightning", bool(a_fx.get("piercing", false)))
+	# Equipment (ONSLAUGHT set): TRAMPLE carries the killing excess onward.
+	var trample := int(a_fx.get("trample", 0))
+	if trample > 0 and int(defender["strength"]) <= 0 and attack > pre_defender:
+		var crush := int(floor(float(attack - pre_defender) * float(trample) / 100.0))
+		_strike_another(defender_side, defender_slot, crush,
+				"The charge crushes", "", bool(a_fx.get("piercing", false)))
 	# An attack carries its element even if its attacker died to the counter.
 	if int(defender["strength"]) > 0:
 		_apply_element(defender, str(attacker.get("element", "")),
@@ -524,6 +550,8 @@ func _emit_fx(side: String, kind: String, amount: int, element: String, data: Di
 # --- deaths, reserves, result ------------------------------------------------
 
 func _resolve_deaths() -> void:
+	_try_revive("player")
+	_try_revive("enemy")
 	_fill_side("player")
 	_fill_side("enemy")
 	if result == "":
@@ -531,6 +559,26 @@ func _resolve_deaths() -> void:
 			result = "defeat"
 		elif alive_enemy_slots().size() + enemy_reserve.size() == 0:
 			result = "victory"
+
+
+func _try_revive(side: String) -> void:
+	# Equipment (SECONDWIND set): RESURRECT lifts the fallen once per
+	# battle, at the set's percentage of max Strength, before reserves fill.
+	var field: Array = player_field if side == "player" else enemy_field
+	for slot in range(FIELD_SIZE):
+		var card = field[slot]
+		if card == null or int(card.get("strength", 0)) > 0:
+			continue
+		var fx: Dictionary = card.get("fx", {})
+		var resurrect := int(fx.get("resurrect", 0))
+		if resurrect <= 0 or bool(card.get("resurrect_spent", false)):
+			continue
+		card["resurrect_spent"] = true
+		var cap := int(card.get("max_strength", card.get("strength", 1)))
+		card["strength"] = maxi(1, int(floor(float(cap) * float(resurrect) / 100.0)))
+		log_lines.append("%s refuses to stay down — %d Strength restored." %
+				[str(card["name"]), int(card["strength"])])
+		_emit_fx(side, "heal", int(card["strength"]), "", {"slot": slot})
 
 
 func _fill_side(side: String) -> void:
@@ -549,6 +597,25 @@ func _fill_side(side: String) -> void:
 					{"slot": slot, "rarity": str(card.get("rarity", "common"))})
 			field[slot] = null
 			if reserve.is_empty():
+				# Equipment (WARHOST set): SUMMON raises a hollow ally once
+				# per summoner when the line would otherwise break.
+				var summoned := false
+				for ally in field:
+					if ally is Dictionary and int(ally.get("strength", 0)) > 0 \
+							and not bool(ally.get("summon_spent", false)) \
+							and int(ally.get("fx", {}).get("summon", 0)) > 0:
+						ally["summon_spent"] = true
+						var token_strength := int(ally["fx"]["summon"])
+						field[slot] = {"name": "Hollow Sentinel", "type": "melee",
+								"strength": token_strength, "max_strength": token_strength,
+								"rarity": "common", "effects": {}, "fx": {}}
+						log_lines.append("%s beats the war drum — a Hollow Sentinel rises." %
+								[str(ally["name"])])
+						_emit_fx(side, "summon", token_strength, "", {"slot": slot})
+						summoned = true
+						break
+				if summoned:
+					continue
 				log_lines.append("%s falls." % str(card["name"]))
 				continue
 			# The reserve answer is RANDOM: any waiting card may take the gap.

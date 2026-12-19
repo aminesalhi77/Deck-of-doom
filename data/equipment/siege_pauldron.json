@@ -1,0 +1,13 @@
+{
+  "id": "siege_pauldron",
+  "name": "Siege Pauldron",
+  "flat": 2,
+  "percent": 0,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "onslaught",
+  "ability": "Battering Shoulder",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/siege_pauldron.png"
+}

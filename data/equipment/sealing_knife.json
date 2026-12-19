@@ -1,0 +1,13 @@
+{
+  "id": "sealing_knife",
+  "name": "Sealing Knife",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "nullify",
+  "ability": "Sever",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/sealing_knife.png"
+}

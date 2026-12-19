@@ -1,0 +1,13 @@
+{
+  "id": "rebirth_bracelet",
+  "name": "Rebirth Bracelet",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "secondwind",
+  "ability": "Circlet of Return",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/rebirth_bracelet.png"
+}

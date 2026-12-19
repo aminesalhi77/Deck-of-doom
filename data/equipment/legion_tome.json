@@ -1,0 +1,13 @@
+{
+  "id": "legion_tome",
+  "name": "Legion Tome",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "warhost",
+  "ability": "Legion Codex",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/legion_tome.png"
+}

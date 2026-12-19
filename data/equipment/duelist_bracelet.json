@@ -1,0 +1,13 @@
+{
+  "id": "duelist_bracelet",
+  "name": "Duelist Bracelet",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "challenge",
+  "ability": "Dare",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/duelist_bracelet.png"
+}

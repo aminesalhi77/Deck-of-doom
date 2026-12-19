@@ -1,0 +1,13 @@
+{
+  "id": "reckless_blade",
+  "name": "Reckless Blade",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "onslaught",
+  "ability": "Reckless Charge",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/reckless_blade.png"
+}

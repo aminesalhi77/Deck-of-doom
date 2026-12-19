@@ -1,0 +1,13 @@
+{
+  "id": "dispel_scroll",
+  "name": "Dispel Scroll",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "nullify",
+  "ability": "Banishing Script",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/dispel_scroll.png"
+}

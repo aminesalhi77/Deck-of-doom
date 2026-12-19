@@ -1,0 +1,13 @@
+{
+  "id": "charge_boots",
+  "name": "Charge Boots",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "onslaught",
+  "ability": "Stampede",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/charge_boots.png"
+}
