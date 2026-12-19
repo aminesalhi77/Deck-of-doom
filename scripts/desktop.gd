@@ -312,6 +312,15 @@ const UNIT_PORTRAITS := {
 	"bog_queen": preload("res://assets/production/units/bog_queen.png"),
 	"wisp_sovereign": preload("res://assets/production/units/wisp_sovereign.png"),
 	"sluagh": preload("res://assets/production/units/sluagh.png"),
+	# Category heroes wave: GROVE, SPIRE, SANCTUM (+ thor portrait retry).
+	"wendigo": preload("res://assets/production/units/wendigo.png"),
+	"hyakume": preload("res://assets/production/units/hyakume.png"),
+	"griffin": preload("res://assets/production/units/griffin.png"),
+	"garuda": preload("res://assets/production/units/garuda.png"),
+	"quetzalcoatl": preload("res://assets/production/units/quetzalcoatl.png"),
+	"horus": preload("res://assets/production/units/horus.png"),
+	"anubis": preload("res://assets/production/units/anubis.png"),
+	"skadi": preload("res://assets/production/units/skadi.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

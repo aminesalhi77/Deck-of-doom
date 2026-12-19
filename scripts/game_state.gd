@@ -38,7 +38,16 @@ const JOROGUMO = {"id": "jorogumo", "category": "FEN", "name": "Jorogumo", "stre
 const BOG_QUEEN = {"id": "bog_queen", "category": "FEN", "name": "Bog Queen", "strength": 15, "type": "ranged", "rarity": "legendary"}
 const WISP_SOVEREIGN = {"id": "wisp_sovereign", "category": "FEN", "name": "Wisp Sovereign", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
 const SLUAGH = {"id": "sluagh", "category": "FEN", "name": "Sluagh", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH]
+const WENDIGO = {"id": "wendigo", "category": "GROVE", "name": "Wendigo", "strength": 18, "type": "melee", "rarity": "legendary"}
+const HYAKUME = {"id": "hyakume", "category": "SPIRE", "name": "Hyakume", "strength": 17, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const GRIFFIN = {"id": "griffin", "category": "SPIRE", "name": "Griffin", "strength": 18, "type": "melee", "rarity": "legendary"}
+const GARUDA = {"id": "garuda", "category": "SANCTUM", "name": "Garuda", "strength": 17, "type": "melee", "element": "fire", "rarity": "legendary"}
+const QUETZALCOATL = {"id": "quetzalcoatl", "category": "SANCTUM", "name": "Quetzalcoatl", "strength": 17, "type": "melee", "rarity": "legendary"}
+const HORUS = {"id": "horus", "category": "SANCTUM", "name": "Horus", "strength": 17, "type": "ranged", "element": "lightning", "rarity": "legendary"}
+const ANUBIS = {"id": "anubis", "category": "SANCTUM", "name": "Anubis", "strength": 17, "type": "melee", "element": "poison", "rarity": "legendary"}
+const KALI = {"id": "kali", "category": "SANCTUM", "name": "Kali", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const SKADI = {"id": "skadi", "category": "SPIRE", "name": "Skadi", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, GARUDA, QUETZALCOATL, HORUS, ANUBIS, KALI, SKADI]
 const UNITS = [
 	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
