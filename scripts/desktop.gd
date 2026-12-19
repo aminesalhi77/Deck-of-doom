@@ -263,6 +263,17 @@ const UNIT_PORTRAITS := {
 	"veiled_lance": preload("res://assets/production/units/veiled_lance.png"),
 	"crown_bannerman": preload("res://assets/production/units/crown_bannerman.png"),
 	"crossbow_captain": preload("res://assets/production/units/crossbow_captain.png"),
+	# User-requested characters (phase 1) + hero card.
+	"yellow_mustache": preload("res://assets/production/units/yellow_mustache.png"),
+	"sightless_sage": preload("res://assets/production/units/sightless_sage.png"),
+	"salt_reaver": preload("res://assets/production/units/salt_reaver.png"),
+	"mirage_blade": preload("res://assets/production/units/mirage_blade.png"),
+	"dark_knight": preload("res://assets/production/units/dark_knight.png"),
+	# Phase 2: least-populated categories.
+	"coral_revenant": preload("res://assets/production/units/coral_revenant.png"),
+	"umbral_devourer": preload("res://assets/production/units/umbral_devourer.png"),
+	"fen_knight": preload("res://assets/production/units/fen_knight.png"),
+	"dune_bandit": preload("res://assets/production/units/dune_bandit.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

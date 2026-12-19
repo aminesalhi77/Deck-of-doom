@@ -3,6 +3,11 @@ extends RefCounted
 
 const SAVE_PATH = "user://deck_of_doom_save.json"
 const HERO = {"id": "wayfarer", "category": "HAVEN", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
+
+# Hero roster (grows toward 20): HERO stays the active hero; HEROES is
+# the codex pool. Heroes count toward their category.
+const DARK_KNIGHT = {"id": "dark_knight", "category": "DEEP", "name": "Dark Knight", "strength": 18, "type": "melee", "element": "frost", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT]
 const UNITS = [
 	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
@@ -185,6 +190,16 @@ const SUMMON_UNITS = [
 	{"id": "veiled_lance", "category": "FEN", "name": "Veiled Lance", "strength": 12, "type": "melee", "rarity": "rare"},
 	{"id": "crown_bannerman", "category": "HAVEN", "name": "Crown Bannerman", "strength": 10, "type": "melee", "rarity": "uncommon"},
 	{"id": "crossbow_captain", "category": "BADLANDS", "name": "Crossbow Captain", "strength": 11, "type": "ranged", "rarity": "rare"},
+	# User-requested characters (phase 1).
+	{"id": "yellow_mustache", "category": "SPIRE", "name": "Yellow Mustache", "strength": 14, "type": "melee", "rarity": "rare"},
+	{"id": "sightless_sage", "category": "SANCTUM", "name": "Sightless Sage", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "salt_reaver", "category": "REEF", "name": "Salt Reaver", "strength": 11, "type": "melee", "rarity": "uncommon"},
+	{"id": "mirage_blade", "category": "DUNE", "name": "Mirage Blade", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	# Phase 2: one unit for each least-populated category.
+	{"id": "coral_revenant", "category": "REEF", "name": "Coral Revenant", "strength": 10, "type": "melee", "element": "frost", "rarity": "uncommon"},
+	{"id": "umbral_devourer", "category": "DEEP", "name": "Umbral Devourer", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "fen_knight", "category": "FEN", "name": "Fen Knight", "strength": 10, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "dune_bandit", "category": "DUNE", "name": "Dune Bandit", "strength": 10, "type": "melee", "rarity": "uncommon"},
 	{"id": "pumpkin_brute", "category": "HAVEN", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	{"id": "storm_ram", "category": "SPIRE", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
 	{"id": "frost_mammoth", "category": "SPIRE", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
