@@ -1,0 +1,11 @@
+{
+  "id": "solar_amulet",
+  "name": "Solar Amulet",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "sunforged",
+  "ability": "Sun Ward",
+  "icon": "assets/production/equipment/solar_amulet.png"
+}

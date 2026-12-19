@@ -80,6 +80,16 @@ const RELIC_ICONS = {
 	"ember_idol": preload("res://assets/production/equipment/ember_idol.png"),
 	"tide_charm": preload("res://assets/production/equipment/tide_charm.png"),
 	"grave_bell": preload("res://assets/production/equipment/grave_bell.png"),
+	"volt_scepter": preload("res://assets/production/equipment/volt_scepter.png"),
+	"thunder_wrap": preload("res://assets/production/equipment/thunder_wrap.png"),
+	"tempest_crown": preload("res://assets/production/equipment/tempest_crown.png"),
+	"venom_fang": preload("res://assets/production/equipment/venom_fang.png"),
+	"mire_cloak": preload("res://assets/production/equipment/mire_cloak.png"),
+	"miasma_urn": preload("res://assets/production/equipment/miasma_urn.png"),
+	"dawn_edge": preload("res://assets/production/equipment/dawn_edge.png"),
+	"solar_amulet": preload("res://assets/production/equipment/solar_amulet.png"),
+	"pyre_crown": preload("res://assets/production/equipment/pyre_crown.png"),
+	"ember_gauntlet": preload("res://assets/production/equipment/ember_gauntlet.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")

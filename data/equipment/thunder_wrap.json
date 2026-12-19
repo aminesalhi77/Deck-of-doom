@@ -1,0 +1,11 @@
+{
+  "id": "thunder_wrap",
+  "name": "Thunder Wrap",
+  "flat": 2,
+  "percent": 0,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "stormcall",
+  "ability": "Charge Coil",
+  "icon": "assets/production/equipment/thunder_wrap.png"
+}

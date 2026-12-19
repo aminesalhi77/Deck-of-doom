@@ -115,8 +115,32 @@ const ARTIFACTS = [
 		"set": "ashen_circle", "ability": "Undertow"},
 	{"id": "grave_bell", "name": "Grave Bell", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "ashen_circle", "ability": "Toll of the Grave"},
+	# STORMCALL (lightning set)
+	{"id": "volt_scepter", "name": "Volt Scepter", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "stormcall", "ability": "Thunder Lash"},
+	{"id": "thunder_wrap", "name": "Thunder Wrap", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "stormcall", "ability": "Charge Coil"},
+	{"id": "tempest_crown", "name": "Tempest Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "stormcall", "ability": "Eye of the Storm"},
+	# NIGHTFALL (poison set)
+	{"id": "venom_fang", "name": "Venom Fang", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "nightfall", "ability": "Toxin Bite"},
+	{"id": "mire_cloak", "name": "Mire Cloak", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "nightfall", "ability": "Bog Shroud"},
+	{"id": "miasma_urn", "name": "Miasma Urn", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "nightfall", "ability": "Pestilence"},
+	# SUNFORGED (fire set — four pieces, the only set that can reach +15%)
+	{"id": "ember_gauntlet", "name": "Ember Gauntlet", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "sunforged", "ability": "Cinder Grip"},
+	{"id": "solar_amulet", "name": "Solar Amulet", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "sunforged", "ability": "Sun Ward"},
+	{"id": "dawn_edge", "name": "Dawn Edge", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "sunforged", "ability": "First Light"},
+	{"id": "pyre_crown", "name": "Pyre Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "sunforged", "ability": "Crown of Pyres"},
 ]
-const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE"}
+const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
+	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).

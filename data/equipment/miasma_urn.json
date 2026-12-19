@@ -1,0 +1,11 @@
+{
+  "id": "miasma_urn",
+  "name": "Miasma Urn",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "nightfall",
+  "ability": "Pestilence",
+  "icon": "assets/production/equipment/miasma_urn.png"
+}

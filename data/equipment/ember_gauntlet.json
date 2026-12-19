@@ -1,0 +1,11 @@
+{
+  "id": "ember_gauntlet",
+  "name": "Ember Gauntlet",
+  "flat": 2,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "sunforged",
+  "ability": "Cinder Grip",
+  "icon": "assets/production/equipment/ember_gauntlet.png"
+}

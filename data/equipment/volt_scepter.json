@@ -1,0 +1,11 @@
+{
+  "id": "volt_scepter",
+  "name": "Volt Scepter",
+  "flat": 0,
+  "percent": 8,
+  "price": 320,
+  "rarity": "rare",
+  "set": "stormcall",
+  "ability": "Thunder Lash",
+  "icon": "assets/production/equipment/volt_scepter.png"
+}

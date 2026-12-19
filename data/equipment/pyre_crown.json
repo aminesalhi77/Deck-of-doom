@@ -1,0 +1,11 @@
+{
+  "id": "pyre_crown",
+  "name": "Pyre Crown",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "sunforged",
+  "ability": "Crown of Pyres",
+  "icon": "assets/production/equipment/pyre_crown.png"
+}
