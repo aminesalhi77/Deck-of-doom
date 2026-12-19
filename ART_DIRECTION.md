@@ -61,6 +61,26 @@ labels:
   `game_state.gd`); families share their archetype's category.
 - A codex screen will group owned cards under these ten headings
   (later pass — data is in place now).
+- **Target ~30 cards per category** (units + heroes both count toward
+  their category), including **~6 heroes per category**.
+- **Check Black Deck RE's heroes before naming any hero** (user rule).
+  BDe's heroes are its 14 "Gods": Aqua, Eslin, EternalDawn, Gaia,
+  IskJem, Kalam, Khaas, Marok, Nameless, Omuxumo, Ptoraos, Rhiza, Thaa,
+  Torgin (game-ref/data/GodShard_GodAnimationCard_*.json) — all
+  blacklisted. Heroes may be human, devil, or mythical creature, must
+  look strongly cool, and must wear their CATEGORY's environment
+  (abyss look for DEEP, marsh for FEN, …) — user rule, 6 heroes per
+  category counted inside the ~30.
+- **Cultural legends program** (user rule): every nation's
+  legendary/mythical figures become hero cards so a player who finds
+  their country's legend loves the game — e.g. Hannibal and Dido
+  (Tunisia/Carthage), Davy Jones, Leonidas, Joan of Arc, Genghis Khan,
+  Thor, Sinbad, La Llorona, Cuchulainn. Sources: Wikipedia folk-heroes
+  and national-myth lists, Carthage Magazine (Tunisian legends incl.
+  Al-Kahina). Check BDe roster before naming. BARROW still needs its
+  death-legend heroes (Ah Puch, Orpheus-style figures) next.
+- **Tone: serious, grim, imposing — never cute or kid-oriented** (user
+  rejected the kappa as too childish; no sly/cheeky mascot designs).
 - Mythical/legendary creatures (bigfoot, samurai, giant devils, ...) are
   welcome as units and later heroes; check the 116-name Black Deck
   roster (`game-ref/data/Shard_*.json`) before naming any subject.

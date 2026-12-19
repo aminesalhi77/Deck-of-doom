@@ -62,6 +62,11 @@ func _initialize() -> void:
 	for member in state.family_units("archer"):
 		family_elements[str(member["element"])] = true
 	_check(family_elements.size() == 4, "the archer family spans fire, frost, lightning and poison")
+	_check(state.family_units("shaolin").size() == 4, "the four Shaolin brothers form one family")
+	var shaolin_elements: Dictionary = {}
+	for brother in state.family_units("shaolin"):
+		shaolin_elements[str(brother["element"])] = true
+	_check(shaolin_elements.size() == 4, "each Shaolin brother carries a different element")
 	var frost_archer: Dictionary = state.unit_by_id("frost_archer")
 	_check(str(frost_archer.get("family", "")) == "archer" and str(frost_archer.get("element", "")) == "frost",
 			"frost archer is a themed archer card")
