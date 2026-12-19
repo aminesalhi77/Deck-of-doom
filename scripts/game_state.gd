@@ -60,11 +60,6 @@ const UNITS = [
 	{"id": "bowyer", "category": "SWAMP", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
 	{"id": "sentinel", "category": "ABYSS", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
 	{"id": "hunter", "category": "SWAMP", "name": "Marsh Hunter", "strength": 9, "type": "ranged", "element": "fire", "rarity": "rare"},
-	{"id": "ash_hyena", "category": "WASTELAND", "name": "Ash Hyena", "strength": 10, "type": "melee", "rarity": "uncommon"},
-	{"id": "plague_beak", "category": "CITY", "name": "Plague Beak", "strength": 8, "type": "melee", "element": "poison", "rarity": "common"},
-	{"id": "totem_warden", "category": "ISLAND", "name": "Totem Warden", "strength": 12, "type": "melee", "element": "lightning", "rarity": "rare"},
-	{"id": "sand_vulture", "category": "DESERT", "name": "Sand Vulture", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
-	{"id": "spore_hag", "category": "FOREST", "name": "Spore Hag", "strength": 8, "type": "ranged", "element": "poison", "rarity": "common"},
 ]
 const STAGES = [
 	{"name": "The Broken Road", "subtitle": "The first crossing", "hero": 10, "units": [5, 6, 5, 7, 6, 6, 7, 8]},
@@ -278,6 +273,11 @@ const SUMMON_UNITS = [
 	{"id": "frost_slinger", "category": "DESERT", "name": "Frost Slinger", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "slinger"},
 	{"id": "ember_lancer", "category": "CRYPT", "name": "Ember Lancer", "strength": 12, "type": "melee", "element": "fire", "rarity": "uncommon", "family": "lancer"},
 	{"id": "storm_lancer", "category": "CRYPT", "name": "Storm Lancer", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare", "family": "lancer"},
+	{"id": "ash_hyena", "category": "WASTELAND", "name": "Ash Hyena", "strength": 10, "type": "melee", "rarity": "uncommon"},
+	{"id": "plague_beak", "category": "CITY", "name": "Plague Beak", "strength": 8, "type": "melee", "element": "poison", "rarity": "common"},
+	{"id": "totem_warden", "category": "ISLAND", "name": "Totem Warden", "strength": 12, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "sand_vulture", "category": "DESERT", "name": "Sand Vulture", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "spore_hag", "category": "FOREST", "name": "Spore Hag", "strength": 8, "type": "ranged", "element": "poison", "rarity": "common"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4
