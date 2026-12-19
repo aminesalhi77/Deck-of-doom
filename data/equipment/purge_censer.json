@@ -1,0 +1,13 @@
+{
+  "id": "purge_censer",
+  "name": "Purge Censer",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "purge",
+  "ability": "Incense",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/purge_censer.png"
+}

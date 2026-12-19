@@ -203,12 +203,34 @@ const ARTIFACTS = [
 		"set": "chainvolt", "ability": "Forked Bolt"},
 	{"id": "stormcaller_idol", "name": "Stormcaller Idol", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "chainvolt", "ability": "Tempest Call"},
+	# SOULREAP (execute set - bonus damage vs weak foes)
+	{"id": "soul_pendant", "name": "Soul Pendant", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "soulreap", "ability": "Last Rites"},
+	{"id": "soul_scythe", "name": "Soul Scythe", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "soulreap", "ability": "Harvest"},
+	{"id": "headsman_hood", "name": "Headsman Hood", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "soulreap", "ability": "Final Verdict"},
+	# PURGE (cleanse set - wards burn and poison each turn)
+	{"id": "purge_censer", "name": "Purge Censer", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "purge", "ability": "Incense"},
+	{"id": "sanctified_flask", "name": "Sanctified Flask", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "purge", "ability": "Ashwater"},
+	{"id": "absolution_chalice", "name": "Absolution Chalice", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "purge", "ability": "Absolution"},
+	# SERENE (regeneration set)
+	{"id": "prayer_beads", "name": "Prayer Beads", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "serene", "ability": "Still Mind"},
+	{"id": "mending_robe", "name": "Mending Robe", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "serene", "ability": "Knit Wounds"},
+	{"id": "serenity_stone", "name": "Serenity Stone", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "serene", "ability": "Perfect Calm"},
 ]
 const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
 	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
 	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT",
 	"glacial": "GLACIAL", "shatter": "SHATTER", "warhunt": "WARHUNT",
-	"ghostwalk": "GHOSTWALK", "bramble": "BRAMBLE", "chainvolt": "CHAINVOLT"}
+	"ghostwalk": "GHOSTWALK", "bramble": "BRAMBLE", "chainvolt": "CHAINVOLT",
+	"soulreap": "SOULREAP", "purge": "PURGE", "serene": "SERENE"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
 # Set ABILITY (BDe Set_* model): at 2 pieces the set also grants its
 # ability alongside the STR% - elements ride the card's strikes, pools
@@ -227,6 +249,9 @@ const SET_ABILITIES := {
 	"ghostwalk": {"stealth": true},
 	"bramble": {"thorns": [4, 8, 12]},
 	"chainvolt": {"chain": [40, 60, 80]},
+	"soulreap": {"reaper": [50, 75, 100]},
+	"purge": {"cleanse": true},
+	"serene": {"regen": [2, 3, 4]},
 }
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
@@ -1009,7 +1034,7 @@ func equipment_fx(card_id: String) -> Dictionary:
 			if not elements.has(element):
 				elements.append(element)
 			fx["strike_elements"] = elements
-		for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain"]:
+		for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain", "reaper", "regen"]:
 			if ability.has(key):
 				var tiers: Array = ability[key]
 				fx[key] = int(fx.get(key, 0)) + int(tiers[mini(pieces, 4) - 2])
@@ -1017,6 +1042,8 @@ func equipment_fx(card_id: String) -> Dictionary:
 			fx["piercing"] = true
 		if ability.get("stealth", false):
 			fx["stealth"] = true
+		if ability.get("cleanse", false):
+			fx["cleanse"] = true
 	return fx
 
 
@@ -1032,7 +1059,9 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 		return "STRIKES IGNORE PROTECTION"
 	if ability.get("stealth", false):
 		return "SLIPS THE FIRST STRIKE"
-	for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain"]:
+	if ability.get("cleanse", false):
+		return "CLEARS BURN AND POISON"
+	for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain", "reaper", "regen"]:
 		if ability.has(key):
 			var tiers: Array = ability[key]
 			var value := int(tiers[mini(pieces, 4) - 2])
@@ -1049,6 +1078,10 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 					return "+%d THORNS" % value
 				"chain":
 					return "+%d%% CHAIN ARC" % value
+				"reaper":
+					return "+%d%% VS WEAK FOES" % value
+				"regen":
+					return "+%d REGEN" % value
 	return ""
 
 

@@ -318,6 +318,14 @@ func _take_action(actor: Dictionary, side: String, slot: int) -> bool:
 
 func _tick_effects(card: Dictionary, side: String, slot: int) -> bool:
 	var effects: Dictionary = card["effects"]
+	var fx: Dictionary = card.get("fx", {})
+	# Equipment (PURGE set): CLEANSE purges burn and poison at turn start.
+	if bool(fx.get("cleanse", false)):
+		for cleanse_element in ["fire", "poison"]:
+			if int(effects.get(cleanse_element, 0)) > 0:
+				effects.erase(cleanse_element)
+				log_lines.append("%s's ward purges the %s." % [str(card["name"]), cleanse_element])
+				_emit_fx(side, "break", 0, cleanse_element, {"slot": slot})
 	for element in ["fire", "poison"]:
 		if int(effects.get(element, 0)) > 0:
 			card["strength"] = maxi(0, int(card["strength"]) - DOT_DAMAGE)
@@ -340,7 +348,6 @@ func _tick_effects(card: Dictionary, side: String, slot: int) -> bool:
 		if spark_left <= 0:
 			_emit_fx(side, "break", 0, "lightning", {"slot": slot})
 	# Equipment: REGEN restores Strength at the start of the card's turn.
-	var fx: Dictionary = card.get("fx", {})
 	var regen := int(fx.get("regen", 0))
 	if regen > 0 and int(card["strength"]) > 0:
 		var before := int(card["strength"])
@@ -401,6 +408,13 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 		if savage_cap > 0 and int(attacker["strength"]) * 2 < savage_cap:
 			attack += int(floor(float(attack) * float(savage) / 100.0))
 			log_lines.append("%s flies into a FRENZY." % str(attacker["name"]))
+	# Equipment (SOULREAP set): REAPER adds damage against weak foes.
+	var reaper := int(a_fx.get("reaper", 0))
+	if reaper > 0:
+		var reaper_max := int(defender.get("max_strength", defender["strength"]))
+		if reaper_max > 0 and int(defender["strength"]) * 10 <= reaper_max * 3:
+			attack += int(floor(float(attack) * float(reaper) / 100.0))
+			log_lines.append("%s reads the killing wound." % str(attacker["name"]))
 	var contact := str(attacker.get("type", "")) == "melee"
 	# Equipment: EVADE sidesteps the strike entirely — no damage, no counter.
 	var evade := int(d_fx.get("evade", 0))

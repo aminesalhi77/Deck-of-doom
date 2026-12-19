@@ -118,6 +118,15 @@ const RELIC_ICONS = {
 	"storm_ring": preload("res://assets/production/equipment/storm_ring.png"),
 	"voltaic_orb": preload("res://assets/production/equipment/voltaic_orb.png"),
 	"stormcaller_idol": preload("res://assets/production/equipment/stormcaller_idol.png"),
+	"soul_pendant": preload("res://assets/production/equipment/soul_pendant.png"),
+	"soul_scythe": preload("res://assets/production/equipment/soul_scythe.png"),
+	"headsman_hood": preload("res://assets/production/equipment/headsman_hood.png"),
+	"purge_censer": preload("res://assets/production/equipment/purge_censer.png"),
+	"sanctified_flask": preload("res://assets/production/equipment/sanctified_flask.png"),
+	"absolution_chalice": preload("res://assets/production/equipment/absolution_chalice.png"),
+	"prayer_beads": preload("res://assets/production/equipment/prayer_beads.png"),
+	"mending_robe": preload("res://assets/production/equipment/mending_robe.png"),
+	"serenity_stone": preload("res://assets/production/equipment/serenity_stone.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")

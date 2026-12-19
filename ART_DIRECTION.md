@@ -156,6 +156,9 @@ Nothing from `game-ref` ships; only style rules travel across.
   ability (`SET_ABILITIES`): elements (fire/frost/poison/lightning
   strikes), shield, protect, lifesteal, savage, piercing, stealth,
   thorns, chain.
+- **Never generate the same equipment twice** (user rule): every new
+  batch gets fresh ids/names, asserted unique against the roster and
+  the BDe Shard list before generation.
 - Art rules for icons: square 1024, object-centered, **plain mood
   background only — never depict the ability**, rarity stars baked in
   (1–5 by rarity), spectacle scales with rarity, **no white border /

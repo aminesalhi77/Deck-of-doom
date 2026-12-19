@@ -170,6 +170,40 @@ func _initialize() -> void:
 	_check(int(battle.enemy_field[1]["strength"]) == 4, "chain arcs the blow to a second foe")
 	battle.enemy_field = []
 
+	# --- new set mechanics: soulreap / purge / serene --------------------
+	game.equipment.clear()
+	game.equipment["soul_pendant"] = "iron_golem"
+	game.equipment["soul_scythe"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("reaper", 0)) == 50, "two soulreap pieces grant the reaper tier")
+	# reaper adds50% only against foes at/below 30% max strength
+	var reaper_card := battle._make_card({"name": "Reaper", "type": "ranged", "strength": 10, "fx": {"reaper": 50}})
+	var weak := {"name": "Weak", "type": "melee", "strength": 3, "max_strength": 30, "fx": {}, "effects": {}}
+	battle.log_lines.clear()
+	battle._strike(reaper_card, weak, "player", 0, 0)
+	_check(int(weak["strength"]) == 0, "reaper executes the weak (10 +50% vs 3 HP)")
+	var fresh := {"name": "Fresh", "type": "melee", "strength": 30, "max_strength": 30, "fx": {}, "effects": {}}
+	reaper_card = battle._make_card({"name": "Reaper", "type": "ranged", "strength": 10, "fx": {"reaper": 50}})
+	battle._strike(reaper_card, fresh, "player", 0, 0)
+	_check(int(fresh["strength"]) == 20, "reaper stays quiet at full health")
+	game.equipment.clear()
+	game.equipment["purge_censer"] = "iron_golem"
+	game.equipment["sanctified_flask"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(fx.get("cleanse", false) == true, "two purge pieces grant cleanse")
+	var purified := battle._make_card({"name": "Pure", "type": "melee", "strength": 10, "fx": {"cleanse": true}})
+	purified["effects"] = {"fire": 2, "poison": 2, "frost": 2}
+	battle.log_lines.clear()
+	battle._tick_effects(purified, "player", 0)
+	_check(not purified["effects"].has("fire") and not purified["effects"].has("poison")
+			and int(purified["effects"].get("frost", 0)) == 1,
+			"cleanse purges burn and poison, frost runs its clock")
+	game.equipment.clear()
+	game.equipment["prayer_beads"] = "iron_golem"
+	game.equipment["mending_robe"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("regen", 0)) == 2, "two serene pieces grant the regen tier")
+
 	# --- regen ticks at the card's turn ----------------------------------
 	made["strength"] = 5
 	made["fx"] = {"regen": 3}

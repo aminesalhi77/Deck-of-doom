@@ -1,0 +1,13 @@
+{
+  "id": "mending_robe",
+  "name": "Mending Robe",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "serene",
+  "ability": "Knit Wounds",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/mending_robe.png"
+}
