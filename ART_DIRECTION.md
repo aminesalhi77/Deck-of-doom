@@ -66,6 +66,10 @@ Black Deck's own words** — plain English like TEMPLE, FOREST, ABYSS
   their category), including **~6 heroes per category**. When a
   category reaches 30, the agent decides which cards are heroes by
   looking at each portrait (user rule).
+- **Character-first portraits (user, standing):** every portrait
+  must FIT THE GAME — a character with presence (warrior, demon,
+  mythic figure, ruler, humanoid creature with gear and identity).
+  Never a plain animal portrait, never an object/prop scene.
 - **Reclassifications (user):** hyakume (three-eyed lion) is a hero of
   FOREST; "the sulking" is a hero of TEMPLE (identity pending user
   confirmation).

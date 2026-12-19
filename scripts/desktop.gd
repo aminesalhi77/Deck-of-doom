@@ -327,13 +327,9 @@ const UNIT_PORTRAITS := {
 	"spore_hag": preload("res://assets/production/units/spore_hag.png"),
 	"thor": preload("res://assets/production/units/thor.png"),
 	"ifrit": preload("res://assets/production/units/ifrit.png"),
-	"queen_amina": preload("res://assets/production/units/queen_amina.png"),
-	"sundiata": preload("res://assets/production/units/sundiata.png"),
 	"zahhak": preload("res://assets/production/units/zahhak.png"),
 	"kupe": preload("res://assets/production/units/kupe.png"),
 	"gilgamesh": preload("res://assets/production/units/gilgamesh.png"),
-	"bell_ringer": preload("res://assets/production/units/bell_ringer.png"),
-	"ram_wraith": preload("res://assets/production/units/ram_wraith.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
