@@ -231,6 +231,17 @@ const UNIT_PORTRAITS := {
 	"dawnwing_seraph": preload("res://assets/production/units/dawnwing_seraph.png"),
 	"piper_satyr": preload("res://assets/production/units/piper_satyr.png"),
 	"thunderhead": preload("res://assets/production/units/thunderhead.png"),
+	# International mythology batch.
+	"crypt_djinn": preload("res://assets/production/units/crypt_djinn.png"),
+	"pazuzu": preload("res://assets/production/units/pazuzu.png"),
+	"rakshasa": preload("res://assets/production/units/rakshasa.png"),
+	"ammit": preload("res://assets/production/units/ammit.png"),
+	"kappa": preload("res://assets/production/units/kappa.png"),
+	"bunyip": preload("res://assets/production/units/bunyip.png"),
+	"taotie": preload("res://assets/production/units/taotie.png"),
+	"kikimora": preload("res://assets/production/units/kikimora.png"),
+	"lamassu": preload("res://assets/production/units/lamassu.png"),
+	"popobawa": preload("res://assets/production/units/popobawa.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

@@ -147,6 +147,20 @@ const SUMMON_UNITS = [
 	{"id": "dawnwing_seraph", "category": "SANCTUM", "name": "Dawnwing Seraph", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
 	{"id": "piper_satyr", "category": "GROVE", "name": "Piper Satyr", "strength": 9, "type": "ranged", "element": "poison", "rarity": "uncommon"},
 	{"id": "thunderhead", "category": "BADLANDS", "name": "Thunderhead", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	# International mythology batch (checked vs BDe roster): myths from
+	# Assyria, India, Egypt, Japan, Australia, China, Slavia, Mesopotamia,
+	# Africa — plus the user's signature card: a nightmare djinn of the
+	# crypt, legendary BARROW, designed to be insanely scary.
+	{"id": "crypt_djinn", "category": "BARROW", "name": "Crypt Djinn", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"},
+	{"id": "pazuzu", "category": "DEEP", "name": "Pazuzu", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "rakshasa", "category": "SANCTUM", "name": "Rakshasa", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "ammit", "category": "BARROW", "name": "Ammit", "strength": 14, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "kappa", "category": "REEF", "name": "Kappa", "strength": 9, "type": "melee", "element": "frost", "rarity": "uncommon"},
+	{"id": "bunyip", "category": "REEF", "name": "Bunyip", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "taotie", "category": "SANCTUM", "name": "Taotie", "strength": 12, "type": "melee", "rarity": "rare"},
+	{"id": "kikimora", "category": "FEN", "name": "Kikimora", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "lamassu", "category": "HAVEN", "name": "Lamassu", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "popobawa", "category": "DEEP", "name": "Popobawa", "strength": 12, "type": "ranged", "element": "poison", "rarity": "rare"},
 	{"id": "pumpkin_brute", "category": "HAVEN", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	{"id": "storm_ram", "category": "SPIRE", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
 	{"id": "frost_mammoth", "category": "SPIRE", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
