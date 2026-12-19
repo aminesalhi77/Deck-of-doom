@@ -191,6 +191,18 @@ const UNIT_PORTRAITS := {
 	"sandwyrm": preload("res://assets/production/units/sandwyrm.png"),
 	"grimoire_wisp": preload("res://assets/production/units/grimoire_wisp.png"),
 	"obsidian_panther": preload("res://assets/production/units/obsidian_panther.png"),
+	# Batch 4b: first units that had no art at all (sentinel, hunter)
+	# plus eight more roster members.
+	"sentinel": preload("res://assets/production/units/sentinel.png"),
+	"hunter": preload("res://assets/production/units/hunter.png"),
+	"crystal_archon": preload("res://assets/production/units/crystal_archon.png"),
+	"void_gazer": preload("res://assets/production/units/void_gazer.png"),
+	"storm_ram": preload("res://assets/production/units/storm_ram.png"),
+	"frost_mammoth": preload("res://assets/production/units/frost_mammoth.png"),
+	"ember_stag": preload("res://assets/production/units/ember_stag.png"),
+	"dune_scorpion": preload("res://assets/production/units/dune_scorpion.png"),
+	"gilded_scarab": preload("res://assets/production/units/gilded_scarab.png"),
+	"pumpkin_brute": preload("res://assets/production/units/pumpkin_brute.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

@@ -38,6 +38,18 @@ never committed). Portraits were opened and studied directly
 - **Generation batches:** max 10 images per turn; when the user types `c`,
   continue with the next batch. Review between batches.
 
+## Elements & equipment (user rule — noted for the equipment pass)
+
+- **Not every card has an element.** No fire/frost/poison/lightning is a
+  perfectly normal card, not a placeholder.
+- **Equipment can grant an element/ability** to a card — certain gear
+  guarantees the grant.
+- **A card can carry TWO element themes at once.**
+- **The portrait never changes** for element grants or dual themes: art
+  belongs to the printed card, elements are game state (badges/pips on
+  the card, never new art). Family variant art exists only for the
+  printed elemental families themselves.
+
 ## Roster batches
 
 | Batch | Contents | Status |

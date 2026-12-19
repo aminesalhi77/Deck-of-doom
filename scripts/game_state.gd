@@ -113,6 +113,16 @@ const SUMMON_UNITS = [
 	{"id": "sandwyrm", "name": "Sandwyrm", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
 	{"id": "grimoire_wisp", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
 	{"id": "obsidian_panther", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "ember_crab", "name": "Ember Crab", "strength": 8, "type": "melee", "element": "fire", "rarity": "common"},
+	{"id": "dune_scorpion", "name": "Dune Scorpion", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "fungus_shaman", "name": "Fungus Shaman", "strength": 9, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "gilded_scarab", "name": "Gilded Scarab", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
+	{"id": "pumpkin_brute", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "storm_ram", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "frost_mammoth", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "ember_stag", "name": "Ember Stag", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "crystal_archon", "name": "Crystal Archon", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "void_gazer", "name": "Void Gazer", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
 	# Elemental families (user rule): the same card archetype wearing a
 	# different element theme — each variant carries its element's skill.
 	{"id": "ember_scout", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
