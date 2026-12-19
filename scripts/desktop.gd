@@ -180,6 +180,17 @@ const UNIT_PORTRAITS := {
 	"cinder_imp": preload("res://assets/production/units/cinder_imp.png"),
 	"grave_choir": preload("res://assets/production/units/grave_choir.png"),
 	"ash_colossus": preload("res://assets/production/units/ash_colossus.png"),
+	# Roster expansion (batch 4).
+	"mire_toad": preload("res://assets/production/units/mire_toad.png"),
+	"spark_sprite": preload("res://assets/production/units/spark_sprite.png"),
+	"ember_fox": preload("res://assets/production/units/ember_fox.png"),
+	"gale_harpy": preload("res://assets/production/units/gale_harpy.png"),
+	"iron_scarecrow": preload("res://assets/production/units/iron_scarecrow.png"),
+	"frost_finback": preload("res://assets/production/units/frost_finback.png"),
+	"glacier_rhino": preload("res://assets/production/units/glacier_rhino.png"),
+	"sandwyrm": preload("res://assets/production/units/sandwyrm.png"),
+	"grimoire_wisp": preload("res://assets/production/units/grimoire_wisp.png"),
+	"obsidian_panther": preload("res://assets/production/units/obsidian_panther.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

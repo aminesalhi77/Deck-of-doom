@@ -100,6 +100,19 @@ const SUMMON_UNITS = [
 	{"id": "cinder_imp", "name": "Cinder Imp", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
 	{"id": "grave_choir", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
 	{"id": "ash_colossus", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
+	# Roster expansion toward 50 units (batch 4): unique silhouettes, none
+	# copied from Black Deck's roster — checked against game-ref subjects
+	# (mimic, siren, rat king, golem, skeletons, pegasus, werewolf...).
+	{"id": "mire_toad", "name": "Mire Toad", "strength": 9, "type": "melee", "element": "poison", "rarity": "common"},
+	{"id": "spark_sprite", "name": "Spark Sprite", "strength": 6, "type": "ranged", "element": "lightning", "rarity": "common"},
+	{"id": "ember_fox", "name": "Ember Fox", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
+	{"id": "gale_harpy", "name": "Gale Harpy", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
+	{"id": "iron_scarecrow", "name": "Iron Scarecrow", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "frost_finback", "name": "Frost Finback", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "glacier_rhino", "name": "Glacier Rhino", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "sandwyrm", "name": "Sandwyrm", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "grimoire_wisp", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "obsidian_panther", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
 	# Elemental families (user rule): the same card archetype wearing a
 	# different element theme — each variant carries its element's skill.
 	{"id": "ember_scout", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
