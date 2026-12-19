@@ -318,6 +318,13 @@ const UNIT_PORTRAITS := {
 	"griffin": preload("res://assets/production/units/griffin.png"),
 	"quetzalcoatl": preload("res://assets/production/units/quetzalcoatl.png"),
 	"anubis": preload("res://assets/production/units/anubis.png"),
+	"kali": preload("res://assets/production/units/kali.png"),
+	"dangun": preload("res://assets/production/units/dangun.png"),
+	"ash_hyena": preload("res://assets/production/units/ash_hyena.png"),
+	"plague_beak": preload("res://assets/production/units/plague_beak.png"),
+	"totem_warden": preload("res://assets/production/units/totem_warden.png"),
+	"sand_vulture": preload("res://assets/production/units/sand_vulture.png"),
+	"spore_hag": preload("res://assets/production/units/spore_hag.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

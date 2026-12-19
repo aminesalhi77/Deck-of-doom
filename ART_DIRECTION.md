@@ -41,35 +41,41 @@ never committed). Portraits were opened and studied directly
 ## Categories & codex (user rule)
 
 Black Deck organizes every card (heroes and units) into ten biome
-categories. We use **our names for their concepts** — never their
-labels:
+categories. **REVISED (user, 2026-12-19):** use names **close to
+Black Deck's own words** — plain English like TEMPLE, FOREST, ABYSS
+(supersedes the old "our names only, never their labels" rule):
 
 | Their concept | Our category |
 |---|---|
-| abyss | **DEEP** |
-| forest | **GROVE** |
-| dessert | **DUNE** |
-| temple | **SANCTUM** |
-| city | **HAVEN** |
-| island | **REEF** |
-| crypt | **BARROW** |
-| mountain | **SPIRE** |
-| swap | **FEN** |
-| wasteland | **BADLANDS** |
+| abyss | **ABYSS** |
+| forest | **FOREST** |
+| dessert | **DESERT** |
+| temple | **TEMPLE** |
+| city | **CITY** |
+| island | **ISLAND** |
+| crypt | **CRYPT** |
+| mountain | **MOUNTAIN** |
+| swap | **SWAMP** |
+| wasteland | **WASTELAND** |
 
 - Every unit and hero carries a `category` field (stamped in
   `game_state.gd`); families share their archetype's category.
 - A codex screen will group owned cards under these ten headings
   (later pass — data is in place now).
 - **Target ~30 cards per category** (units + heroes both count toward
-  their category), including **~6 heroes per category**.
+  their category), including **~6 heroes per category**. When a
+  category reaches 30, the agent decides which cards are heroes by
+  looking at each portrait (user rule).
+- **Reclassifications (user):** hyakume (three-eyed lion) is a hero of
+  FOREST; "the sulking" is a hero of TEMPLE (identity pending user
+  confirmation).
 - **Check Black Deck RE's heroes before naming any hero** (user rule).
   BDe's heroes are its 14 "Gods": Aqua, Eslin, EternalDawn, Gaia,
   IskJem, Kalam, Khaas, Marok, Nameless, Omuxumo, Ptoraos, Rhiza, Thaa,
   Torgin (game-ref/data/GodShard_GodAnimationCard_*.json) — all
   blacklisted. Heroes may be human, devil, or mythical creature, must
   look strongly cool, and must wear their CATEGORY's environment
-  (abyss look for DEEP, marsh for FEN, …) — user rule, 6 heroes per
+  (abyss look for ABYSS, marsh for SWAMP, …) — user rule, 6 heroes per
   category counted inside the ~30.
 - **Cultural legends program** (user rule): every nation's
   legendary/mythical figures become hero cards so a player who finds
