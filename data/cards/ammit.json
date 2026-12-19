@@ -1,0 +1,13 @@
+{
+  "id": "ammit",
+  "name": "Ammit",
+  "category": "CRYPT",
+  "type": "melee",
+  "element": "poison",
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/ammit.png"
+}

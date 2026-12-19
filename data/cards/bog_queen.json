@@ -1,0 +1,13 @@
+{
+  "id": "bog_queen",
+  "name": "Bog Queen",
+  "category": "SWAMP",
+  "type": "ranged",
+  "element": null,
+  "strength": 15,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/bog_queen.png"
+}

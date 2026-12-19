@@ -1,0 +1,13 @@
+{
+  "id": "primordial_ooze",
+  "name": "Primordial Ooze",
+  "category": "SWAMP",
+  "type": "melee",
+  "element": "poison",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/primordial_ooze.png"
+}

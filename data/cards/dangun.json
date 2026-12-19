@@ -1,0 +1,13 @@
+{
+  "id": "dangun",
+  "name": "Dangun",
+  "category": "CITY",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/dangun.png"
+}

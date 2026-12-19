@@ -1,0 +1,13 @@
+{
+  "id": "frost_finback",
+  "name": "Frost Finback",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "frost",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/frost_finback.png"
+}

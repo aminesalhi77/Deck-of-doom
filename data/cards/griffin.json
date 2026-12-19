@@ -1,0 +1,13 @@
+{
+  "id": "griffin",
+  "name": "Griffin",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": null,
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/griffin.png"
+}

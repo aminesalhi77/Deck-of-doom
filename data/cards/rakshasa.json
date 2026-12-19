@@ -1,0 +1,13 @@
+{
+  "id": "rakshasa",
+  "name": "Rakshasa",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "fire",
+  "strength": 16,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/rakshasa.png"
+}

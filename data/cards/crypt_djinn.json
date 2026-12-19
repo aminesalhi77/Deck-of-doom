@@ -1,0 +1,13 @@
+{
+  "id": "crypt_djinn",
+  "name": "Crypt Djinn",
+  "category": "CRYPT",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/crypt_djinn.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "flame_moth",
+  "name": "Flame Moth",
+  "category": "TEMPLE",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/flame_moth.png"
+}

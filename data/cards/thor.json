@@ -1,0 +1,13 @@
+{
+  "id": "thor",
+  "name": "Thor",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 19,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/thor.png"
+}

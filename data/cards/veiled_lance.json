@@ -1,0 +1,13 @@
+{
+  "id": "veiled_lance",
+  "name": "Veiled Lance",
+  "category": "SWAMP",
+  "type": "melee",
+  "element": null,
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/veiled_lance.png"
+}

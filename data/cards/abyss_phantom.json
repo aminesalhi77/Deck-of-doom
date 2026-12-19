@@ -1,0 +1,13 @@
+{
+  "id": "abyss_phantom",
+  "name": "Abyss Phantom",
+  "category": "ABYSS",
+  "type": "ranged",
+  "element": null,
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/abyss_phantom.png"
+}

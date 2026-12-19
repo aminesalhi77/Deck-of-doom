@@ -1,0 +1,13 @@
+{
+  "id": "monkey_king",
+  "name": "Monkey King",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/monkey_king.png"
+}

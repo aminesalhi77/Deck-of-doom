@@ -1,0 +1,13 @@
+{
+  "id": "sinbad",
+  "name": "Sinbad",
+  "category": "DESERT",
+  "type": "melee",
+  "element": null,
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/sinbad.png"
+}

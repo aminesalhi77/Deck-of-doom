@@ -1,0 +1,13 @@
+{
+  "id": "jormungandr",
+  "name": "Jormungandr",
+  "category": "ABYSS",
+  "type": "melee",
+  "element": "frost",
+  "strength": 19,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/jormungandr.png"
+}

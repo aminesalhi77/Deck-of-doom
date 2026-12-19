@@ -1,0 +1,13 @@
+{
+  "id": "loki",
+  "name": "Loki",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "poison",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/loki.png"
+}

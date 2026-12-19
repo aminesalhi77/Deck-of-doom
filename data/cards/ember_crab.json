@@ -1,0 +1,13 @@
+{
+  "id": "ember_crab",
+  "name": "Ember Crab",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "fire",
+  "strength": 8,
+  "rarity": "common",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/ember_crab.png"
+}

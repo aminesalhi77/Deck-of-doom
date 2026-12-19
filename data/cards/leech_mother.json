@@ -1,0 +1,13 @@
+{
+  "id": "leech_mother",
+  "name": "Leech Mother",
+  "category": "SWAMP",
+  "type": "melee",
+  "element": "poison",
+  "strength": 11,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/leech_mother.png"
+}

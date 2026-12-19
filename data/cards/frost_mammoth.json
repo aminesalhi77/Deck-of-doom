@@ -1,0 +1,13 @@
+{
+  "id": "frost_mammoth",
+  "name": "Frost Mammoth",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "frost",
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/frost_mammoth.png"
+}

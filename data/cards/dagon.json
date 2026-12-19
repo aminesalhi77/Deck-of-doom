@@ -1,0 +1,13 @@
+{
+  "id": "dagon",
+  "name": "Dagon",
+  "category": "ABYSS",
+  "type": "melee",
+  "element": "frost",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/dagon.png"
+}

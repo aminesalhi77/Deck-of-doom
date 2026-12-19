@@ -1,0 +1,13 @@
+{
+  "id": "wisp_sovereign",
+  "name": "Wisp Sovereign",
+  "category": "SWAMP",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/wisp_sovereign.png"
+}

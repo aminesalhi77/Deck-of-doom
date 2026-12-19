@@ -1,0 +1,13 @@
+{
+  "id": "ash_colossus",
+  "name": "Ash Colossus",
+  "category": "WASTELAND",
+  "type": "melee",
+  "element": "fire",
+  "strength": 19,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/ash_colossus.png"
+}

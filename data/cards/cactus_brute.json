@@ -1,0 +1,13 @@
+{
+  "id": "cactus_brute",
+  "name": "Cactus Brute",
+  "category": "DESERT",
+  "type": "melee",
+  "element": "poison",
+  "strength": 11,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/cactus_brute.png"
+}

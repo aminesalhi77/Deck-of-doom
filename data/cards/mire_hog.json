@@ -1,0 +1,13 @@
+{
+  "id": "mire_hog",
+  "name": "Mire Hog",
+  "category": "SWAMP",
+  "type": "melee",
+  "element": "poison",
+  "strength": 11,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/mire_hog.png"
+}

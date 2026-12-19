@@ -1,0 +1,13 @@
+{
+  "id": "jorogumo",
+  "name": "Jorogumo",
+  "category": "SWAMP",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/jorogumo.png"
+}

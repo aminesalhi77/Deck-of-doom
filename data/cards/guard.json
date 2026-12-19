@@ -1,0 +1,13 @@
+{
+  "id": "guard",
+  "name": "Iron Guard",
+  "category": "CITY",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 14,
+  "rarity": "common",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/guard.png"
+}

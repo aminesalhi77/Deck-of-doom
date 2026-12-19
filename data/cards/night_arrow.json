@@ -1,0 +1,13 @@
+{
+  "id": "night_arrow",
+  "name": "Night Arrow",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": null,
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/night_arrow.png"
+}

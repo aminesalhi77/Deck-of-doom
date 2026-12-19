@@ -1,0 +1,13 @@
+{
+  "id": "fen_knight",
+  "name": "Fen Knight",
+  "category": "SWAMP",
+  "type": "melee",
+  "element": "poison",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/fen_knight.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "popobawa",
+  "name": "Popobawa",
+  "category": "ABYSS",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/popobawa.png"
+}

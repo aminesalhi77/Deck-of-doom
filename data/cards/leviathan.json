@@ -1,0 +1,13 @@
+{
+  "id": "leviathan",
+  "name": "Leviathan",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "frost",
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/leviathan.png"
+}

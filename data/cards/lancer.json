@@ -1,0 +1,13 @@
+{
+  "id": "lancer",
+  "name": "Hollow Lancer",
+  "category": "CRYPT",
+  "type": "melee",
+  "element": "frost",
+  "strength": 11,
+  "rarity": "common",
+  "passive": null,
+  "family": "lancer",
+  "hero": false,
+  "portrait": "assets/production/units/lancer.png"
+}

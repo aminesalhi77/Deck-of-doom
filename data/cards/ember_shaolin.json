@@ -1,0 +1,13 @@
+{
+  "id": "ember_shaolin",
+  "name": "Ember Shaolin",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "fire",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": "shaolin",
+  "hero": false,
+  "portrait": "assets/production/units/ember_shaolin.png"
+}

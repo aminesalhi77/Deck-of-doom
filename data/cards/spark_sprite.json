@@ -1,0 +1,13 @@
+{
+  "id": "spark_sprite",
+  "name": "Spark Sprite",
+  "category": "MOUNTAIN",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 6,
+  "rarity": "common",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/spark_sprite.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "dust_sultan",
+  "name": "Dust Sultan",
+  "category": "DESERT",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 16,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/dust_sultan.png"
+}

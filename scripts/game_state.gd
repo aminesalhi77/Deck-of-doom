@@ -54,7 +54,21 @@ const ROSTAM = {"id": "rostam", "category": "DESERT", "name": "Rostam", "strengt
 const NAMAKA = {"id": "namaka", "category": "ISLAND", "name": "Namaka", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
 const NIMROD = {"id": "nimrod", "category": "WASTELAND", "name": "Nimrod", "strength": 17, "type": "ranged", "rarity": "legendary"}
 const ENKIDU = {"id": "enkidu", "category": "WASTELAND", "name": "Enkidu", "strength": 17, "type": "melee", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, ZAHHAK, KUPE, GILGAMESH, PRINCE_MARKO, HELA, ROSTAM, NAMAKA, NIMROD, ENKIDU]
+const KRISHNA = {"id": "krishna", "category": "TEMPLE", "name": "Krishna", "strength": 17, "type": "ranged", "element": "lightning", "rarity": "legendary"}
+const ARCHANGEL_MICHAEL = {"id": "archangel_michael", "category": "TEMPLE", "name": "Archangel Michael", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const ARTEMIS = {"id": "artemis", "category": "FOREST", "name": "Artemis", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const LESHY = {"id": "leshy", "category": "FOREST", "name": "Leshy", "strength": 17, "type": "melee", "element": "poison", "rarity": "legendary"}
+const MULAN = {"id": "mulan", "category": "CITY", "name": "Mulan", "strength": 16, "type": "melee", "rarity": "legendary"}
+const ROBIN_HOOD = {"id": "robin_hood", "category": "CITY", "name": "Robin Hood", "strength": 16, "type": "ranged", "rarity": "legendary"}
+const VALKYRIE = {"id": "valkyrie", "category": "CRYPT", "name": "Valkyrie", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const OSIRIS = {"id": "osiris", "category": "CRYPT", "name": "Osiris", "strength": 17, "type": "melee", "rarity": "legendary"}
+const SARGON = {"id": "sargon", "category": "DESERT", "name": "Sargon", "strength": 17, "type": "melee", "rarity": "legendary"}
+const SHAMASH = {"id": "shamash", "category": "DESERT", "name": "Shamash", "strength": 17, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const TAGALOA = {"id": "tagaloa", "category": "ISLAND", "name": "Tagaloa", "strength": 17, "type": "ranged", "rarity": "legendary"}
+const MANANNAN = {"id": "manannan", "category": "ISLAND", "name": "Manannan", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const LOKI = {"id": "loki", "category": "MOUNTAIN", "name": "Loki", "strength": 16, "type": "melee", "element": "poison", "rarity": "legendary"}
+const SIEGFRIED = {"id": "siegfried", "category": "MOUNTAIN", "name": "Siegfried", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, ZAHHAK, KUPE, GILGAMESH, PRINCE_MARKO, HELA, ROSTAM, NAMAKA, NIMROD, ENKIDU, KRISHNA, ARCHANGEL_MICHAEL, ARTEMIS, LESHY, MULAN, ROBIN_HOOD, VALKYRIE, OSIRIS, SARGON, SHAMASH, TAGALOA, MANANNAN, LOKI, SIEGFRIED]
 const UNITS = [
 	{"id": "warden", "category": "MOUNTAIN", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "WASTELAND", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},

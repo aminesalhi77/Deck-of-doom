@@ -1,0 +1,13 @@
+{
+  "id": "mossback",
+  "name": "Mossback",
+  "category": "FOREST",
+  "type": "melee",
+  "element": null,
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/mossback.png"
+}

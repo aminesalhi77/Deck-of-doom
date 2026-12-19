@@ -1,0 +1,13 @@
+{
+  "id": "aurora_owl",
+  "name": "Aurora Owl",
+  "category": "MOUNTAIN",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/aurora_owl.png"
+}

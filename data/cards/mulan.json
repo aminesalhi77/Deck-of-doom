@@ -1,0 +1,13 @@
+{
+  "id": "mulan",
+  "name": "Mulan",
+  "category": "CITY",
+  "type": "melee",
+  "element": null,
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/mulan.png"
+}

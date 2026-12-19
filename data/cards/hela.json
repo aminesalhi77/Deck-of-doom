@@ -1,0 +1,13 @@
+{
+  "id": "hela",
+  "name": "Hela",
+  "category": "CRYPT",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/hela.png"
+}

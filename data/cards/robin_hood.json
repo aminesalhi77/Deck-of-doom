@@ -1,0 +1,13 @@
+{
+  "id": "robin_hood",
+  "name": "Robin Hood",
+  "category": "CITY",
+  "type": "ranged",
+  "element": null,
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/robin_hood.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "pumpkin_brute",
+  "name": "Pumpkin Brute",
+  "category": "CITY",
+  "type": "melee",
+  "element": "poison",
+  "strength": 11,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/pumpkin_brute.png"
+}

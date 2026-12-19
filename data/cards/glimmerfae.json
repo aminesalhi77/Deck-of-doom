@@ -1,0 +1,13 @@
+{
+  "id": "glimmerfae",
+  "name": "Glimmerfae",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/glimmerfae.png"
+}

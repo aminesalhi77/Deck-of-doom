@@ -1,0 +1,13 @@
+{
+  "id": "venom_archer",
+  "name": "Venom Archer",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 9,
+  "rarity": "rare",
+  "passive": null,
+  "family": "archer",
+  "hero": false,
+  "portrait": "assets/production/units/venom_archer.png"
+}

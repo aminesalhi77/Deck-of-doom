@@ -1,0 +1,13 @@
+{
+  "id": "dawnwing_seraph",
+  "name": "Dawnwing Seraph",
+  "category": "TEMPLE",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 15,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/dawnwing_seraph.png"
+}

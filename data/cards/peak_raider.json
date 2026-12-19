@@ -1,0 +1,13 @@
+{
+  "id": "peak_raider",
+  "name": "Peak Raider",
+  "category": "MOUNTAIN",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 11,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/peak_raider.png"
+}

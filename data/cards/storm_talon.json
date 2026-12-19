@@ -1,0 +1,13 @@
+{
+  "id": "storm_talon",
+  "name": "Storm Talon",
+  "category": "MOUNTAIN",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/storm_talon.png"
+}

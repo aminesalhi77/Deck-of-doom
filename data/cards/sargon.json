@@ -1,0 +1,13 @@
+{
+  "id": "sargon",
+  "name": "Sargon",
+  "category": "DESERT",
+  "type": "melee",
+  "element": null,
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/sargon.png"
+}

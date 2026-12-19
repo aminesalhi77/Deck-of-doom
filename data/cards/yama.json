@@ -1,0 +1,13 @@
+{
+  "id": "yama",
+  "name": "Yama",
+  "category": "CRYPT",
+  "type": "melee",
+  "element": null,
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/yama.png"
+}

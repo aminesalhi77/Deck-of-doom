@@ -1,0 +1,13 @@
+{
+  "id": "rostam",
+  "name": "Rostam",
+  "category": "DESERT",
+  "type": "melee",
+  "element": null,
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/rostam.png"
+}

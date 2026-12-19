@@ -1,0 +1,13 @@
+{
+  "id": "grave_jackal",
+  "name": "Grave Jackal",
+  "category": "CRYPT",
+  "type": "melee",
+  "element": "frost",
+  "strength": 11,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/grave_jackal.png"
+}

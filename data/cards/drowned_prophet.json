@@ -1,0 +1,13 @@
+{
+  "id": "drowned_prophet",
+  "name": "Drowned Prophet",
+  "category": "ABYSS",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/drowned_prophet.png"
+}

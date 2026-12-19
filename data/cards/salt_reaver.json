@@ -1,0 +1,13 @@
+{
+  "id": "salt_reaver",
+  "name": "Salt Reaver",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": null,
+  "strength": 11,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/salt_reaver.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "namaka",
+  "name": "Namaka",
+  "category": "ISLAND",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/namaka.png"
+}

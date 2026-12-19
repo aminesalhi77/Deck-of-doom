@@ -1,0 +1,13 @@
+{
+  "id": "storm_ram",
+  "name": "Storm Ram",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/storm_ram.png"
+}

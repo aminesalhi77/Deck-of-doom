@@ -1,0 +1,13 @@
+{
+  "id": "ember_lancer",
+  "name": "Ember Lancer",
+  "category": "CRYPT",
+  "type": "melee",
+  "element": "fire",
+  "strength": 12,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "lancer",
+  "hero": false,
+  "portrait": "assets/production/units/ember_lancer.png"
+}

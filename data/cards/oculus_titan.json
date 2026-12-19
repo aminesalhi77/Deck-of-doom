@@ -1,0 +1,13 @@
+{
+  "id": "oculus_titan",
+  "name": "Oculus Titan",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": null,
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/oculus_titan.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "yurei",
+  "name": "Yurei",
+  "category": "ABYSS",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 13,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/yurei.png"
+}

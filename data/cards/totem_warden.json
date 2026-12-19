@@ -1,0 +1,13 @@
+{
+  "id": "totem_warden",
+  "name": "Totem Warden",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/totem_warden.png"
+}

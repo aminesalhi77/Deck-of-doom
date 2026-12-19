@@ -1,0 +1,13 @@
+{
+  "id": "coral_revenant",
+  "name": "Coral Revenant",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "frost",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/coral_revenant.png"
+}

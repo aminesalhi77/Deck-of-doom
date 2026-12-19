@@ -1,0 +1,13 @@
+{
+  "id": "mirage_blade",
+  "name": "Mirage Blade",
+  "category": "DESERT",
+  "type": "melee",
+  "element": "fire",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/mirage_blade.png"
+}

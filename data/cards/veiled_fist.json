@@ -1,0 +1,13 @@
+{
+  "id": "veiled_fist",
+  "name": "Veiled Fist",
+  "category": "CITY",
+  "type": "melee",
+  "element": null,
+  "strength": 11,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/veiled_fist.png"
+}

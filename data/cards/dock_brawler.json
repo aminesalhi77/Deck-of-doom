@@ -1,0 +1,13 @@
+{
+  "id": "dock_brawler",
+  "name": "Dock Brawler",
+  "category": "CITY",
+  "type": "melee",
+  "element": null,
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/dock_brawler.png"
+}

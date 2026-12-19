@@ -1,0 +1,13 @@
+{
+  "id": "grave_choir",
+  "name": "Grave Choir",
+  "category": "CRYPT",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/grave_choir.png"
+}

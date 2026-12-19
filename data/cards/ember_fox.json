@@ -1,0 +1,13 @@
+{
+  "id": "ember_fox",
+  "name": "Ember Fox",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/ember_fox.png"
+}

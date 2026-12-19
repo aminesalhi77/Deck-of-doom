@@ -1,0 +1,13 @@
+{
+  "id": "ah_puch",
+  "name": "Ah Puch",
+  "category": "CRYPT",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/ah_puch.png"
+}
