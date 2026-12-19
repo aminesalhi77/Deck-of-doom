@@ -7,5 +7,7 @@
   "rarity": "uncommon",
   "set": "nightfall",
   "ability": "Bog Shroud",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/mire_cloak.png"
 }

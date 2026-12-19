@@ -138,9 +138,33 @@ const ARTIFACTS = [
 		"set": "sunforged", "ability": "First Light"},
 	{"id": "pyre_crown", "name": "Pyre Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "sunforged", "ability": "Crown of Pyres"},
+	# GUARDIAN (defense set - four pieces, BDe-style battle effects)
+	{"id": "aegis_plate", "name": "Aegis Plate", "flat": 0, "percent": 0, "price": 120, "rarity": "common",
+		"set": "guardian", "ability": "Guard", "fx": {"shield": 8}},
+	{"id": "bastion_charm", "name": "Bastion Charm", "flat": 0, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "guardian", "ability": "Sanctum", "fx": {"protect": 8}},
+	{"id": "mirror_shield", "name": "Mirror Shield", "flat": 0, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "guardian", "ability": "Riposte", "fx": {"thorns": 6}},
+	{"id": "warden_oath", "name": "Warden Oath", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "guardian", "ability": "Aegis Vow", "fx": {"shield": 14}},
+	# DIVINE (light set)
+	{"id": "dawn_talisman", "name": "Dawn Talisman", "flat": 0, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "divine", "ability": "Solace", "fx": {"regen": 5}},
+	{"id": "judgment_eye", "name": "Judgment Eye", "flat": 0, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "divine", "ability": "Smite", "fx": {"crit": 10}},
+	{"id": "martyr_sigil", "name": "Martyr Sigil", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "divine", "ability": "Martyr", "fx": {"lifesteal": 12}},
+	# REVENANT (death set)
+	{"id": "bone_idol", "name": "Bone Idol", "flat": 0, "percent": 0, "price": 120, "rarity": "common",
+		"set": "revenant", "ability": "Grudge", "fx": {"thorns": 4}},
+	{"id": "reaver_claw", "name": "Reaver Claw", "flat": 0, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "revenant", "ability": "Reap", "fx": {"lifesteal": 10}},
+	{"id": "soulchain", "name": "Soulchain", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "revenant", "ability": "Phase", "fx": {"evade": 15}},
 ]
 const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
-	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED"}
+	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
+	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
@@ -879,6 +903,57 @@ func card_by_id(id: String) -> Dictionary:
 		return HERO
 	return unit_by_id(id)
 
+func equipment_fx(card_id: String) -> Dictionary:
+	# Summed battle effects from every artifact equipped to this card.
+	# BDe-style relic abilities: shield, crit, protect, thorns, evade,
+	# lifesteal, regen. Pools grow +2 per upgrade level, percentages +1.
+	var fx := {}
+	for artifact in ARTIFACTS:
+		var id: String = artifact["id"]
+		if equipment.get(id, "") != card_id:
+			continue
+		var piece: Dictionary = artifact.get("fx", {})
+		if piece.is_empty():
+			continue
+		var level := int(upgrades.get(id, 0))
+		for key in piece:
+			var value := int(piece[key])
+			if key in ["shield", "thorns", "regen"]:
+				value += 2 * level
+			else:
+				value += level
+			fx[key] = int(fx.get(key, 0)) + value
+	return fx
+
+
+func artifact_effect_label(artifact: Dictionary, level: int = 0) -> String:
+	var fx: Dictionary = artifact.get("fx", {})
+	if fx.is_empty():
+		return ""
+	for key in fx:
+		var value := int(fx[key])
+		if key in ["shield", "thorns", "regen"]:
+			value += 2 * level
+		else:
+			value += level
+		match key:
+			"shield":
+				return "+%d SHIELD" % value
+			"crit":
+				return "+%d%% CRIT CHANCE" % value
+			"protect":
+				return "+%d%% PROTECTION" % value
+			"thorns":
+				return "+%d THORNS" % value
+			"evade":
+				return "+%d%% EVADE" % value
+			"lifesteal":
+				return "+%d%% LIFESTEAL" % value
+			"regen":
+				return "+%d REGEN" % value
+	return ""
+
+
 func artifact_by_id(id: String) -> Dictionary:
 	for artifact in ARTIFACTS:
 		if artifact["id"] == id:
@@ -1224,7 +1299,7 @@ func modified_card(source: Dictionary) -> Dictionary:
 		var level := int(upgrades.get(id, 0))
 		if int(artifact["flat"]) > 0:
 			flat += int(artifact["flat"]) + level
-		else:
+		elif int(artifact["percent"]) > 0:
 			percent += int(artifact["percent"]) + 5 * level
 	# Set bonuses (pass-10 E): count same-set pieces worn by this card.
 	var sets_worn := {}

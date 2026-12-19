@@ -12,6 +12,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "scripts", "game_state.gd")
 OUT = os.path.join(ROOT, "data", "cards")
 
+
+def _effect_label(a: dict) -> str:
+    fx = a.get("fx", {})
+    labels = {"shield": "+%d SHIELD", "crit": "+%d%% CRIT CHANCE",
+              "protect": "+%d%% PROTECTION", "thorns": "+%d THORNS",
+              "evade": "+%d%% EVADE", "lifesteal": "+%d%% LIFESTEAL",
+              "regen": "+%d REGEN"}
+    for key, value in fx.items():
+        if key in labels:
+            return labels[key] % int(value)
+    return ""
+
+
 def main():
     src = open(SRC).read()
     consts = dict(re.findall(r'const ([A-Z_]+) = \{"id": "([a-z_]+)"', src))
@@ -64,6 +77,11 @@ def export_equipment(src):
         def field(key, cast=str):
             f = _re.search(r'"%s": "?([^",}]+)"?' % key, body)
             return cast(f.group(1)) if f else None
+        fx = {}
+        fm = _re.search(r'"fx": \{([^}]*)\}', body)
+        if fm:
+            for km in _re.finditer(r'"([a-z]+)": (\d+)', fm.group(1)):
+                fx[km.group(1)] = int(km.group(2))
         piece = {
             "id": dm.group(1),
             "name": field("name"),
@@ -73,6 +91,8 @@ def export_equipment(src):
             "rarity": field("rarity"),
             "set": field("set"),
             "ability": field("ability"),
+            "fx": fx,
+            "effect": _effect_label({"fx": fx}),
             "icon": f"assets/production/equipment/{dm.group(1)}.png",
         }
         with open(os.path.join(out, piece["id"] + ".json"), "w") as f:

@@ -7,5 +7,7 @@
   "rarity": "rare",
   "set": "sunforged",
   "ability": "First Light",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/dawn_edge.png"
 }

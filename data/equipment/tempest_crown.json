@@ -7,5 +7,7 @@
   "rarity": "epic",
   "set": "stormcall",
   "ability": "Eye of the Storm",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/tempest_crown.png"
 }

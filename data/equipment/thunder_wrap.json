@@ -7,5 +7,7 @@
   "rarity": "uncommon",
   "set": "stormcall",
   "ability": "Charge Coil",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/thunder_wrap.png"
 }

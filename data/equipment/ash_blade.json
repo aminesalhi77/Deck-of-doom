@@ -7,5 +7,7 @@
   "rarity": "common",
   "set": "standard",
   "ability": "Ember Edge",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/ash_blade.png"
 }

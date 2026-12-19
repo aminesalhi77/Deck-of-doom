@@ -90,6 +90,16 @@ const RELIC_ICONS = {
 	"solar_amulet": preload("res://assets/production/equipment/solar_amulet.png"),
 	"pyre_crown": preload("res://assets/production/equipment/pyre_crown.png"),
 	"ember_gauntlet": preload("res://assets/production/equipment/ember_gauntlet.png"),
+	"aegis_plate": preload("res://assets/production/equipment/aegis_plate.png"),
+	"bastion_charm": preload("res://assets/production/equipment/bastion_charm.png"),
+	"mirror_shield": preload("res://assets/production/equipment/mirror_shield.png"),
+	"warden_oath": preload("res://assets/production/equipment/warden_oath.png"),
+	"dawn_talisman": preload("res://assets/production/equipment/dawn_talisman.png"),
+	"judgment_eye": preload("res://assets/production/equipment/judgment_eye.png"),
+	"martyr_sigil": preload("res://assets/production/equipment/martyr_sigil.png"),
+	"bone_idol": preload("res://assets/production/equipment/bone_idol.png"),
+	"reaver_claw": preload("res://assets/production/equipment/reaver_claw.png"),
+	"soulchain": preload("res://assets/production/equipment/soulchain.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")
@@ -1402,7 +1412,13 @@ func _draw_desktop_inventory() -> void:
 				12, RARITY_COLORS.get(rarity, GOLD), HORIZONTAL_ALIGNMENT_CENTER)
 		draw_texture_rect(RELIC_ICONS.get(id, ICONS["forge"]), Rect2(rect.position.x + 75, 411, 100, 100), false)
 		_text(SERIF_BOLD, "%s  +%d" % [item["name"], level], Rect2(rect.position.x + 10, 527, 230, 26), 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
-		var bonus := "+%d STRENGTH" % (int(item["flat"]) + level) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
+		var bonus := ""
+		if int(item["flat"]) > 0:
+			bonus = "+%d STRENGTH" % (int(item["flat"]) + level)
+		elif int(item["percent"]) > 0:
+			bonus = "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
+		else:
+			bonus = game.artifact_effect_label(item, level)
 		_text(SANS, "%s  ·  %s" % [str(item.get("ability", "")), bonus], Rect2(rect.position.x + 6, 560, 238, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		var owner_label := "Unequipped" if owner == "" else "Equipped: " + str(game.card_by_id(owner).get("name", "Unknown"))
 		_text(SANS, owner_label, Rect2(rect.position.x + 10, 586, 230, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2542,6 +2558,9 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 			30, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "HP", Rect2(inner_x, rect.position.y + 274, inner_w, 16), 10, MUTED,
 			HORIZONTAL_ALIGNMENT_CENTER)
+	if int(card.get("shield", 0)) > 0:
+		_text(SANS, "SHIELD %d" % int(card["shield"]), Rect2(inner_x, rect.position.y + 290, inner_w, 14),
+				11, Color("66c9e8"), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
@@ -3596,7 +3615,13 @@ func _draw_desktop_shop() -> void:
 				draw_texture_rect(FX_COINS, Rect2(coin_x, coin_y, 74, 74), false, Color(1, 1, 1, 1.0 - rise * 0.85))
 			draw_rect(rect, Color(1, 0.95, 0.8, 0.35 * (1.0 - fx)))
 		_text(SERIF_BOLD, item["name"], Rect2(rect.position.x + 20, 516, 456, 32), 23, INK, HORIZONTAL_ALIGNMENT_CENTER)
-		var bonus := "+%d STRENGTH" % int(item["flat"]) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % int(item["percent"])
+		var bonus := ""
+		if int(item["flat"]) > 0:
+			bonus = "+%d STRENGTH" % int(item["flat"])
+		elif int(item["percent"]) > 0:
+			bonus = "+%d%% BASE STRENGTH" % int(item["percent"])
+		else:
+			bonus = game.artifact_effect_label(item)
 		_text(SANS, bonus, Rect2(rect.position.x + 20, 556, 456, 22), 14, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		if owned:
 			_text(SANS, "IN COLLECTION", Rect2(rect.position.x + 20, 604, 456, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)

@@ -7,5 +7,7 @@
   "rarity": "epic",
   "set": "nightfall",
   "ability": "Pestilence",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/miasma_urn.png"
 }

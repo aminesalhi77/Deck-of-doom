@@ -7,5 +7,7 @@
   "rarity": "rare",
   "set": "stormcall",
   "ability": "Thunder Lash",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/volt_scepter.png"
 }

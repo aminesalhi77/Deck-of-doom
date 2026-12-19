@@ -7,5 +7,7 @@
   "rarity": "common",
   "set": "sunforged",
   "ability": "Cinder Grip",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/ember_gauntlet.png"
 }

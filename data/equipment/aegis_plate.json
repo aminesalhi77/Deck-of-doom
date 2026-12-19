@@ -1,0 +1,15 @@
+{
+  "id": "aegis_plate",
+  "name": "Aegis Plate",
+  "flat": 0,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "guardian",
+  "ability": "Guard",
+  "fx": {
+    "shield": 8
+  },
+  "effect": "+8 SHIELD",
+  "icon": "assets/production/equipment/aegis_plate.png"
+}

@@ -7,5 +7,7 @@
   "rarity": "uncommon",
   "set": "ashen_circle",
   "ability": "Cinder Heart",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/ember_idol.png"
 }

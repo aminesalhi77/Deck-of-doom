@@ -7,5 +7,7 @@
   "rarity": "epic",
   "set": "ashen_circle",
   "ability": "Toll of the Grave",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/grave_bell.png"
 }

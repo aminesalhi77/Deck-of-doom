@@ -1,0 +1,15 @@
+{
+  "id": "dawn_talisman",
+  "name": "Dawn Talisman",
+  "flat": 0,
+  "percent": 0,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "divine",
+  "ability": "Solace",
+  "fx": {
+    "regen": 5
+  },
+  "effect": "+5 REGEN",
+  "icon": "assets/production/equipment/dawn_talisman.png"
+}

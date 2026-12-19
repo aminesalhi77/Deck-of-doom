@@ -1,0 +1,15 @@
+{
+  "id": "soulchain",
+  "name": "Soulchain",
+  "flat": 0,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "revenant",
+  "ability": "Phase",
+  "fx": {
+    "evade": 15
+  },
+  "effect": "+15% EVADE",
+  "icon": "assets/production/equipment/soulchain.png"
+}

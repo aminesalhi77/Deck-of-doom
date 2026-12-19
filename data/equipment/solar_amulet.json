@@ -7,5 +7,7 @@
   "rarity": "uncommon",
   "set": "sunforged",
   "ability": "Sun Ward",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/solar_amulet.png"
 }

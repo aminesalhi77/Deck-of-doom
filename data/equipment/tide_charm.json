@@ -7,5 +7,7 @@
   "rarity": "rare",
   "set": "ashen_circle",
   "ability": "Undertow",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/tide_charm.png"
 }

@@ -7,5 +7,7 @@
   "rarity": "common",
   "set": "standard",
   "ability": "Bulwark",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/ward_plate.png"
 }

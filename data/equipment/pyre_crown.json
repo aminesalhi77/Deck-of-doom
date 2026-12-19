@@ -7,5 +7,7 @@
   "rarity": "epic",
   "set": "sunforged",
   "ability": "Crown of Pyres",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/pyre_crown.png"
 }

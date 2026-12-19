@@ -1,0 +1,15 @@
+{
+  "id": "bone_idol",
+  "name": "Bone Idol",
+  "flat": 0,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "revenant",
+  "ability": "Grudge",
+  "fx": {
+    "thorns": 4
+  },
+  "effect": "+4 THORNS",
+  "icon": "assets/production/equipment/bone_idol.png"
+}

@@ -35,12 +35,14 @@ const MAX_HISTORY = 100
 var fx_events: Array = []
 var fx_seq := 0
 var rng := RandomNumberGenerator.new()
+var game_state = null          # set by start(): equipment fx source
 
 
 func start(state, stage_index: int) -> bool:
 	if not state.deck_ready() or stage_index < 0 or stage_index >= DATA.STAGES.size():
 		return false
 	rng = state.rng
+	game_state = state
 	# Player roster: hero leads the field, the last three units wait behind.
 	player_hero = _make_card(state.modified_card(DATA.HERO))
 	player_roster = [player_hero]
@@ -80,6 +82,7 @@ func start_arena(state, tier: int) -> bool:
 	if not state.deck_ready() or tier < 0 or tier >= DATA.ARENA_BOUTS.size():
 		return false
 	rng = state.rng
+	game_state = state
 	player_hero = _make_card(state.modified_card(DATA.HERO))
 	player_roster = [player_hero]
 	for id in state.selected:
@@ -125,7 +128,36 @@ func _make_card(source: Dictionary) -> Dictionary:
 	var card := source.duplicate(true)
 	card["max_strength"] = int(card["strength"])
 	card["effects"] = {}
+	card["fx"] = {}
+	card["shield"] = 0
+	if game_state != null and source.has("id"):
+		var fx: Dictionary = game_state.equipment_fx(str(source["id"]))
+		if not fx.is_empty():
+			card["fx"] = fx
+			card["shield"] = int(fx.get("shield", 0))
 	return card
+
+
+func _hurt(target: Dictionary, amount: int) -> int:
+	# Applies equipment PROTECTION and the SHIELD pool, then HP damage.
+	# Returns the total damage consumed (shield absorbed + HP lost).
+	if amount <= 0:
+		return 0
+	var protect := int(target.get("fx", {}).get("protect", 0))
+	if protect > 0:
+		amount = int(floor(float(amount) * (100.0 - float(mini(protect, 100))) / 100.0))
+		if amount <= 0:
+			return 0
+	var absorbed := 0
+	var shield := int(target.get("shield", 0))
+	if shield > 0:
+		absorbed = mini(shield, amount)
+		target["shield"] = shield - absorbed
+		amount -= absorbed
+	var hp := int(target.get("strength", 0))
+	var lost := mini(hp, amount)
+	target["strength"] = maxi(0, hp - amount)
+	return absorbed + lost
 
 
 # --- introspection -----------------------------------------------------------
@@ -293,6 +325,17 @@ func _tick_effects(card: Dictionary, side: String, slot: int) -> bool:
 		_emit_fx(side, "decay", spark_left, "lightning", {"slot": slot})
 		if spark_left <= 0:
 			_emit_fx(side, "break", 0, "lightning", {"slot": slot})
+	# Equipment: REGEN restores Strength at the start of the card's turn.
+	var fx: Dictionary = card.get("fx", {})
+	var regen := int(fx.get("regen", 0))
+	if regen > 0 and int(card["strength"]) > 0:
+		var before := int(card["strength"])
+		var cap := int(card.get("max_strength", card["strength"]))
+		card["strength"] = mini(cap, before + regen)
+		if int(card["strength"]) > before:
+			var gained := int(card["strength"]) - before
+			log_lines.append("%s regenerates %d Strength." % [str(card["name"]), gained])
+			_emit_fx(side, "heal", gained, "", {"slot": slot})
 	return frozen
 
 
@@ -322,16 +365,30 @@ func _decrement_effect(effects: Dictionary, element: String) -> int:
 func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 		attacker_slot: int, defender_slot: int) -> void:
 	var defender_side := "enemy" if attacker_side == "player" else "player"
+	var a_fx: Dictionary = attacker.get("fx", {})
+	var d_fx: Dictionary = defender.get("fx", {})
 	var attack := int(attacker["strength"])
+	# Equipment (BDe-style): CRIT chance doubles the blow.
+	var crit := int(a_fx.get("crit", 0))
+	if crit > 0 and rng.randf() * 100.0 < float(crit):
+		attack *= 2
+		log_lines.append("%s lands a CRITICAL blow." % str(attacker["name"]))
 	var contact := str(attacker.get("type", "")) == "melee"
+	# Equipment: EVADE sidesteps the strike entirely — no damage, no counter.
+	var evade := int(d_fx.get("evade", 0))
+	if evade > 0 and rng.randf() * 100.0 < float(evade):
+		log_lines.append("%s evades the strike." % str(defender["name"]))
+		_emit_fx(defender_side, "evade", 0, "",
+				{"slot": defender_slot, "attacker_slot": attacker_slot})
+		return
 	var pre_defender := int(defender["strength"])
-	defender["strength"] = maxi(0, pre_defender - attack)
+	var hit := _hurt(defender, attack)
 	# Melee contact: the defender strikes back with its PRE-hit HP even as it
 	# falls — only a FROZEN card cannot counter.
 	var counter := 0
 	if contact and not is_frozen(defender):
 		counter = pre_defender
-		attacker["strength"] = maxi(0, int(attacker["strength"]) - counter)
+		_hurt(attacker, counter)
 	var side_word := "Your" if attacker_side == "player" else "Enemy"
 	var suffix := " · %d counter" % counter if counter > 0 else ""
 	log_lines.append("%s %s hits %s for %d%s" %
@@ -342,6 +399,24 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 	if counter > 0:
 		_emit_fx(attacker_side, "damage", counter, "",
 				{"slot": attacker_slot, "ranged": false, "element": ""})
+	# Equipment: THORNS bite back when the defender is struck.
+	var thorns := int(d_fx.get("thorns", 0))
+	if thorns > 0 and attack > 0:
+		_hurt(attacker, thorns)
+		log_lines.append("%s's thorns wound %s for %d." %
+				[str(defender["name"]), str(attacker["name"]), thorns])
+	# Equipment: LIFESTEAL returns part of the blow as Strength.
+	var lifesteal := int(a_fx.get("lifesteal", 0))
+	if lifesteal > 0 and hit > 0:
+		var heal := int(floor(float(hit) * float(lifesteal) / 100.0))
+		if heal > 0:
+			var before := int(attacker["strength"])
+			var cap := int(attacker.get("max_strength", attacker["strength"]))
+			attacker["strength"] = mini(cap, before + heal)
+			if int(attacker["strength"]) > before:
+				var gained := int(attacker["strength"]) - before
+				log_lines.append("%s siphons %d Strength." % [str(attacker["name"]), gained])
+				_emit_fx(attacker_side, "heal", gained, "", {"slot": attacker_slot})
 	# An attack carries its element even if its attacker died to the counter.
 	if int(defender["strength"]) > 0:
 		_apply_element(defender, str(attacker.get("element", "")),

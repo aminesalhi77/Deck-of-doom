@@ -7,5 +7,7 @@
   "rarity": "common",
   "set": "standard",
   "ability": "Ward Rune",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/rune_seal.png"
 }

@@ -7,5 +7,7 @@
   "rarity": "rare",
   "set": "nightfall",
   "ability": "Toxin Bite",
+  "fx": {},
+  "effect": "",
   "icon": "assets/production/equipment/venom_fang.png"
 }

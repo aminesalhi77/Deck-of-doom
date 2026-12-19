@@ -1,0 +1,15 @@
+{
+  "id": "bastion_charm",
+  "name": "Bastion Charm",
+  "flat": 0,
+  "percent": 0,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "guardian",
+  "ability": "Sanctum",
+  "fx": {
+    "protect": 8
+  },
+  "effect": "+8% PROTECTION",
+  "icon": "assets/production/equipment/bastion_charm.png"
+}
