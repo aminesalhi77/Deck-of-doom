@@ -156,6 +156,11 @@ Nothing from `game-ref` ships; only style rules travel across.
   ability (`SET_ABILITIES`): elements (fire/frost/poison/lightning
   strikes), shield, protect, lifesteal, savage, piercing, stealth,
   thorns, chain.
+- **UI icons (ability badges, set emblems, pips) are drawn on a FLAT
+  MAGENTA background** (#FF00FF chroma-key, like equipment/magenta/) —
+  the bg is deleted later so the icon can be placed small anywhere in
+  the UI, the way BDe ships transparent sprites. No dark badge bg, no
+  scene bg for these.
 - **Equipment icons show the EQUIPMENT ONLY** (user rule, after the
   Duelist Bracelet came back worn on a human wrist): no hands, no
   arms, no fingers, no skin, no body parts, no wearers, no straps
