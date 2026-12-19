@@ -299,9 +299,19 @@ const UNIT_PORTRAITS := {
 	"ah_puch": preload("res://assets/production/units/ah_puch.png"),
 	"yama": preload("res://assets/production/units/yama.png"),
 	"persephone": preload("res://assets/production/units/persephone.png"),
-	"william_tell": preload("res://assets/production/units/william_tell.png"),
 	"sango": preload("res://assets/production/units/sango.png"),
 	"mansa_musa": preload("res://assets/production/units/mansa_musa.png"),
+	# Category heroes wave: DEEP and FEN.
+	"scylla": preload("res://assets/production/units/scylla.png"),
+	"dagon": preload("res://assets/production/units/dagon.png"),
+	"abzu": preload("res://assets/production/units/abzu.png"),
+	"jormungandr": preload("res://assets/production/units/jormungandr.png"),
+	"abyss_phantom": preload("res://assets/production/units/abyss_phantom.png"),
+	"kelpie": preload("res://assets/production/units/kelpie.png"),
+	"jorogumo": preload("res://assets/production/units/jorogumo.png"),
+	"bog_queen": preload("res://assets/production/units/bog_queen.png"),
+	"wisp_sovereign": preload("res://assets/production/units/wisp_sovereign.png"),
+	"sluagh": preload("res://assets/production/units/sluagh.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

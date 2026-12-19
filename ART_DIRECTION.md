@@ -63,6 +63,14 @@ labels:
   (later pass — data is in place now).
 - **Target ~30 cards per category** (units + heroes both count toward
   their category), including **~6 heroes per category**.
+- **Check Black Deck RE's heroes before naming any hero** (user rule).
+  BDe's heroes are its 14 "Gods": Aqua, Eslin, EternalDawn, Gaia,
+  IskJem, Kalam, Khaas, Marok, Nameless, Omuxumo, Ptoraos, Rhiza, Thaa,
+  Torgin (game-ref/data/GodShard_GodAnimationCard_*.json) — all
+  blacklisted. Heroes may be human, devil, or mythical creature, must
+  look strongly cool, and must wear their CATEGORY's environment
+  (abyss look for DEEP, marsh for FEN, …) — user rule, 6 heroes per
+  category counted inside the ~30.
 - **Cultural legends program** (user rule): every nation's
   legendary/mythical figures become hero cards so a player who finds
   their country's legend loves the game — e.g. Hannibal and Dido

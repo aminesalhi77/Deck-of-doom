@@ -24,12 +24,21 @@ const AL_KAHINA = {"id": "al_kahina", "category": "BADLANDS", "name": "Al-Kahina
 const AH_PUCH = {"id": "ah_puch", "category": "BARROW", "name": "Ah Puch", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
 const YAMA = {"id": "yama", "category": "BARROW", "name": "Yama", "strength": 17, "type": "melee", "rarity": "legendary"}
 const PERSEPHONE = {"id": "persephone", "category": "BARROW", "name": "Persephone", "strength": 15, "type": "ranged", "element": "poison", "rarity": "legendary"}
-const WILLIAM_TELL = {"id": "william_tell", "category": "SPIRE", "name": "William Tell", "strength": 15, "type": "ranged", "rarity": "legendary"}
 const SANGO = {"id": "sango", "category": "GROVE", "name": "Sango", "strength": 17, "type": "melee", "element": "lightning", "rarity": "legendary"}
 const MAUI = {"id": "maui", "category": "REEF", "name": "Maui", "strength": 17, "type": "melee", "element": "fire", "rarity": "legendary"}
 const DANGUN = {"id": "dangun", "category": "HAVEN", "name": "Dangun", "strength": 16, "type": "melee", "element": "lightning", "rarity": "legendary"}
 const MANSA_MUSA = {"id": "mansa_musa", "category": "DUNE", "name": "Mansa Musa", "strength": 16, "type": "melee", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, WILLIAM_TELL, SANGO, MAUI, DANGUN, MANSA_MUSA]
+const SCYLLA = {"id": "scylla", "category": "DEEP", "name": "Scylla", "strength": 18, "type": "melee", "element": "poison", "rarity": "legendary"}
+const DAGON = {"id": "dagon", "category": "DEEP", "name": "Dagon", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
+const ABZU = {"id": "abzu", "category": "DEEP", "name": "Abzu", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const JORMUNGANDR = {"id": "jormungandr", "category": "DEEP", "name": "Jormungandr", "strength": 19, "type": "melee", "element": "frost", "rarity": "legendary"}
+const ABYSS_PHANTOM = {"id": "abyss_phantom", "category": "DEEP", "name": "Abyss Phantom", "strength": 16, "type": "ranged", "rarity": "legendary"}
+const KELPIE = {"id": "kelpie", "category": "FEN", "name": "Kelpie", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
+const JOROGUMO = {"id": "jorogumo", "category": "FEN", "name": "Jorogumo", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const BOG_QUEEN = {"id": "bog_queen", "category": "FEN", "name": "Bog Queen", "strength": 15, "type": "ranged", "rarity": "legendary"}
+const WISP_SOVEREIGN = {"id": "wisp_sovereign", "category": "FEN", "name": "Wisp Sovereign", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const SLUAGH = {"id": "sluagh", "category": "FEN", "name": "Sluagh", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH]
 const UNITS = [
 	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
