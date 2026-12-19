@@ -252,6 +252,17 @@ const UNIT_PORTRAITS := {
 	"springheeled": preload("res://assets/production/units/springheeled.png"),
 	"drowned_prophet": preload("res://assets/production/units/drowned_prophet.png"),
 	"dune_wight": preload("res://assets/production/units/dune_wight.png"),
+	# Human portraits batch.
+	"ember_shaolin": preload("res://assets/production/units/ember_shaolin.png"),
+	"frost_shaolin": preload("res://assets/production/units/frost_shaolin.png"),
+	"venom_shaolin": preload("res://assets/production/units/venom_shaolin.png"),
+	"storm_shaolin": preload("res://assets/production/units/storm_shaolin.png"),
+	"veiled_fist": preload("res://assets/production/units/veiled_fist.png"),
+	"night_arrow": preload("res://assets/production/units/night_arrow.png"),
+	"noh_mask": preload("res://assets/production/units/noh_mask.png"),
+	"veiled_lance": preload("res://assets/production/units/veiled_lance.png"),
+	"crown_bannerman": preload("res://assets/production/units/crown_bannerman.png"),
+	"crossbow_captain": preload("res://assets/production/units/crossbow_captain.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
