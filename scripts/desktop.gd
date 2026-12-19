@@ -147,6 +147,42 @@ var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
 
 const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
+# Batch-1 starter portraits (ART_DIRECTION.md): BDe-style busts, wired with
+# an aspect-cover draw so vertical art never squashes in wide wells.
+const UNIT_PORTRAITS := {
+	"wayfarer": preload("res://assets/production/units/wayfarer.png"),
+	"warden": preload("res://assets/production/units/warden.png"),
+	"guard": preload("res://assets/production/units/guard.png"),
+	"scout": preload("res://assets/production/units/scout.png"),
+	"archer": preload("res://assets/production/units/archer.png"),
+	"lancer": preload("res://assets/production/units/lancer.png"),
+	"slinger": preload("res://assets/production/units/slinger.png"),
+	"veteran": preload("res://assets/production/units/veteran.png"),
+	"bowyer": preload("res://assets/production/units/bowyer.png"),
+}
+
+func _unit_portrait(id: String) -> Texture2D:
+	return UNIT_PORTRAITS.get(id, TEX_CARD_FACE)
+
+
+func _draw_art_cover(tex: Texture2D, rect: Rect2) -> void:
+	# Aspect-fill crop, biased toward the top so heads stay in frame.
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	if tw <= 0.0 or th <= 0.0 or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	var ra := rect.size.x / rect.size.y
+	var sa := tw / th
+	var src := Rect2(0, 0, tw, th)
+	if sa > ra:
+		var w := th * ra
+		src = Rect2((tw - w) * 0.5, 0, w, th)
+	else:
+		var h := tw / ra
+		src = Rect2(0, (th - h) * 0.3, tw, h)
+	draw_texture_rect_region(tex, rect, src)
+
+
 const SKILL_ICONS := {
 	"SCORCH": preload("res://assets/production/skills/icon-scorch.png"),
 	"DEEP CHILL": preload("res://assets/production/skills/icon-deep-chill.png"),
@@ -921,8 +957,7 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 		# Square hero art keeps its aspect: centre a 96x96 crop.
 		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 18, portrait.position.y, 96, 96), false)
 	else:
-		draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+		_draw_art_cover(_unit_portrait(id), portrait)
 	if not is_hero:
 		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
 	if fx != null and hover and not is_hero and (rarity == "epic" or rarity == "legendary"):
@@ -973,7 +1008,7 @@ func _draw_coll_card(unit: Dictionary, rect: Rect2) -> void:
 	if id == str(GAME_STATE.HERO["id"]):
 		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 11, portrait.position.y, 50, 50), false)
 	else:
-		draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
+		_draw_art_cover(_unit_portrait(id), portrait)
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 4, rect.position.y + 82, 98, 16),
 			11, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]),
@@ -1073,8 +1108,7 @@ func _draw_deck_detail(id: String) -> void:
 	_text(SANS, "CARD DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var portrait := Rect2(1580, 302, 200, 275)
 	draw_rect(portrait, Color("17282d"))
-	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	_draw_art_cover(_unit_portrait(id), portrait)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(1570, 292, 220, 300), false)
 	_text(SERIF_BOLD, unit["name"], Rect2(1510, 604, 340, 26), 19, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var line2 := rarity.to_upper() + "  ·  " + str(unit["type"]).to_upper()
@@ -1122,7 +1156,6 @@ func _draw_deck_hero_detail() -> void:
 	_text(SANS, "HERO DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var portrait := Rect2(1580, 302, 200, 200)
 	draw_texture_rect(HERO_PORTRAIT, portrait, false)
-	draw_rect(portrait, Color(GOLD, 0.55), false, 2)
 	_text(SERIF_BOLD, str(GAME_STATE.HERO["name"]), Rect2(1510, 522, 340, 28), 20, INK,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	var rarity := str(GAME_STATE.HERO.get("rarity", "rare"))
@@ -2316,12 +2349,17 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 			HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _draw_portrait(_card: Dictionary, rect: Rect2) -> void:
-	# Character artwork is intentionally withheld until the user requests it.
+func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
+	# Real character art (batch 1 wired per ART_DIRECTION.md): hero portrait,
+	# starter portraits, then card face for unported roster members.
+	var id := str(card.get("id", ""))
 	draw_rect(rect, Color("17282d"))
-	draw_rect(rect.grow(-2), Color(GOLD, 0.22), false, 1)
-	draw_line(rect.position + Vector2(8, 8), rect.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
-	draw_line(Vector2(rect.end.x - 8, rect.position.y + 8), Vector2(rect.position.x + 8, rect.end.y - 8), Color(GOLD, 0.10), 1)
+	if id == str(GAME_STATE.HERO["id"]):
+		_draw_art_cover(UNIT_PORTRAITS.get("wayfarer", HERO_PORTRAIT), rect)
+	elif UNIT_PORTRAITS.has(id):
+		_draw_art_cover(UNIT_PORTRAITS[id], rect)
+	else:
+		draw_texture_rect(_unit_portrait(id), rect, true, Color(1, 1, 1, 0.9))
 
 func _draw_desktop_unavailable() -> void:
 	var copy: Array = DESCRIPTIONS.get(modal, ["This destination awaits.", "This feature is not implemented yet."])
@@ -3275,8 +3313,7 @@ func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
 	draw_rect(rect, Color("15262c"))
 	var portrait := Rect2(rect.position + Vector2(12, 12), Vector2(144, 128))
 	draw_rect(portrait, Color("17282d"))
-	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	_draw_art_cover(_unit_portrait(str(entry.get("id", ""))), portrait)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 148, 156, 20), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 6, rect.position.y + 172, 156, 16), 10, glow, HORIZONTAL_ALIGNMENT_CENTER)

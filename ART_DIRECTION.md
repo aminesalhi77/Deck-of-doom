@@ -1,0 +1,47 @@
+# Art direction — portraits, families, rarity (pass-10 follow-up)
+
+Read-only reference: `game-ref` (Black Deck RE @ `16d344f`, `.gdignore`d,
+never committed). Portraits were opened and studied directly
+(`Arthur`, `Golem_Default`, `Rat_king_Default`, `Archer_Default`,
+`Archer_Poison`) plus `reference-research/CHARACTER_PORTRAITS_AND_COMBAT_STATS.md`.
+
+## Black Deck style rules (what we borrowed, not their art)
+
+1. **Frame-filling bust / three-quarter crop** — the character occupies ~90%
+   of the card; props (bow, sword, crown) break the frame edge.
+2. **Vivid saturated color on bright radial-glow backgrounds** — cyan, amber,
+   green, violet glows behind the character; not dark moody vignettes.
+3. **Clean stylized painterly rendering** — smooth blends, confident shapes,
+   readable at small card sizes.
+4. **Expressive faces / eyes** and one clear silhouette per character.
+5. **NO frame, NO border, NO white outline on the picture** (user rule) —
+   the illustration fills the canvas edge to edge; frames belong to the
+   game card (our navy+gold `CARD_FRAMES`), never to the portrait itself.
+   Prompt negatives: "no frame, no border, no outline, no white edge
+   stroke, no ornamental corners, no card back". Draw code adds no
+   outline around portrait wells either.
+
+## User rules (locked)
+
+- **Rarity scales the spectacle:** the stronger the rarity, the cooler the
+  look — common = clean simple silhouette; uncommon = element flair;
+  rare+ = ornate, luminous, imposing (glow, sparks, ornament).
+- **Families:** the same archetype ships as elemental themes (fire / frost /
+  lightning / poison) — same composition and prop layout, palette and element
+  effects swap; each theme carries its element's skill.
+- **Non-human majority** — humans are the minority of the roster (constructs,
+  undead, avians, reptiles, goblins, beasts, humanoids).
+- **Generation batches:** max 10 images per turn; when the user types `c`,
+  continue with the next batch. Review between batches.
+
+## Roster batches
+
+| Batch | Contents | Status |
+|---|---|---|
+| 1 | Starter roster: wayfarer, warden, guard, scout, archer, lancer, slinger, veteran, bowyer | regenerated frame-free (9/10), wired into card draw; outline draws removed |
+| 2 (next `c`) | Family variants: ember_scout, frost_archer, storm_slinger, grave_lancer — same composition as base, element palette swap | pending |
+| 3 | Summon creatures: clockwork_sentry, thorn_beast, tide_wraith, cinder_imp, grave_choir, ash_colossus (legendary = coolest) | pending |
+| 4 | Equipment art — **study Black Deck equipment first** (`game-ref` equipment icons/configs), then generate our six relics | pending |
+| 5 | Replacement of any batch-1 image the user rejects | pending |
+
+Nothing from `game-ref` ships; only style rules travel across.
