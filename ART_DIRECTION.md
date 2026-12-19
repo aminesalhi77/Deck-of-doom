@@ -38,6 +38,33 @@ never committed). Portraits were opened and studied directly
 - **Generation batches:** max 10 images per turn; when the user types `c`,
   continue with the next batch. Review between batches.
 
+## Categories & codex (user rule)
+
+Black Deck organizes every card (heroes and units) into ten biome
+categories. We use **our names for their concepts** — never their
+labels:
+
+| Their concept | Our category |
+|---|---|
+| abyss | **DEEP** |
+| forest | **GROVE** |
+| dessert | **DUNE** |
+| temple | **SANCTUM** |
+| city | **HAVEN** |
+| island | **REEF** |
+| crypt | **BARROW** |
+| mountain | **SPIRE** |
+| swap | **FEN** |
+| wasteland | **BADLANDS** |
+
+- Every unit and hero carries a `category` field (stamped in
+  `game_state.gd`); families share their archetype's category.
+- A codex screen will group owned cards under these ten headings
+  (later pass — data is in place now).
+- Mythical/legendary creatures (bigfoot, samurai, giant devils, ...) are
+  welcome as units and later heroes; check the 116-name Black Deck
+  roster (`game-ref/data/Shard_*.json`) before naming any subject.
+
 ## Elements & equipment (user rule — noted for the equipment pass)
 
 - **Not every card has an element.** No fire/frost/poison/lightning is a

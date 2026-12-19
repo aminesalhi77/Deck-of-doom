@@ -2,18 +2,18 @@ extends RefCounted
 ## Persistent collection and campaign progress. Combat has no save side effects.
 
 const SAVE_PATH = "user://deck_of_doom_save.json"
-const HERO = {"id": "wayfarer", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
+const HERO = {"id": "wayfarer", "category": "HAVEN", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
 const UNITS = [
-	{"id": "warden", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
-	{"id": "scout", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
-	{"id": "guard", "name": "Iron Guard", "strength": 14, "type": "melee", "element": "lightning", "rarity": "common"},
-	{"id": "archer", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "archer"},
-	{"id": "lancer", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common", "family": "lancer"},
-	{"id": "slinger", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon", "family": "slinger"},
-	{"id": "veteran", "name": "Gate Veteran", "strength": 13, "type": "melee", "passive": "regenerate", "rarity": "rare"},
-	{"id": "bowyer", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
-	{"id": "sentinel", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
-	{"id": "hunter", "name": "Marsh Hunter", "strength": 9, "type": "ranged", "element": "fire", "rarity": "rare"},
+	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
+	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
+	{"id": "guard", "category": "HAVEN", "name": "Iron Guard", "strength": 14, "type": "melee", "element": "lightning", "rarity": "common"},
+	{"id": "archer", "category": "GROVE", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "archer"},
+	{"id": "lancer", "category": "BARROW", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common", "family": "lancer"},
+	{"id": "slinger", "category": "DUNE", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon", "family": "slinger"},
+	{"id": "veteran", "category": "HAVEN", "name": "Gate Veteran", "strength": 13, "type": "melee", "passive": "regenerate", "rarity": "rare"},
+	{"id": "bowyer", "category": "FEN", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	{"id": "sentinel", "category": "DEEP", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
+	{"id": "hunter", "category": "FEN", "name": "Marsh Hunter", "strength": 9, "type": "ranged", "element": "fire", "rarity": "rare"},
 ]
 const STAGES = [
 	{"name": "The Broken Road", "subtitle": "The first crossing", "hero": 10, "units": [5, 6, 5, 7, 6, 6, 7, 8]},
@@ -94,59 +94,71 @@ const SPARRING_DURATION := 120.0
 const LEVEL_UP_GAIN := 2
 # Summon-only original units. Every rarity needs at least one pool member.
 const SUMMON_UNITS = [
-	{"id": "clockwork_sentry", "name": "Clockwork Sentry", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
-	{"id": "thorn_beast", "name": "Thorn Beast", "strength": 12, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "tide_wraith", "name": "Tide Wraith", "strength": 11, "type": "ranged", "element": "frost", "rarity": "rare"},
-	{"id": "grave_choir", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
-	{"id": "ash_colossus", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
+	{"id": "clockwork_sentry", "category": "SANCTUM", "name": "Clockwork Sentry", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
+	{"id": "thorn_beast", "category": "GROVE", "name": "Thorn Beast", "strength": 12, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "tide_wraith", "category": "REEF", "name": "Tide Wraith", "strength": 11, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "grave_choir", "category": "BARROW", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
+	{"id": "ash_colossus", "category": "BADLANDS", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
 	# Roster expansion toward 50 units (batch 4): unique silhouettes, none
 	# copied from Black Deck's roster — checked against game-ref subjects
 	# (mimic, siren, rat king, golem, skeletons, pegasus, werewolf...).
-	{"id": "mire_toad", "name": "Mire Toad", "strength": 9, "type": "melee", "element": "poison", "rarity": "common"},
-	{"id": "spark_sprite", "name": "Spark Sprite", "strength": 6, "type": "ranged", "element": "lightning", "rarity": "common"},
-	{"id": "ember_fox", "name": "Ember Fox", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "iron_scarecrow", "name": "Iron Scarecrow", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "frost_finback", "name": "Frost Finback", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "glacier_rhino", "name": "Glacier Rhino", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "sandwyrm", "name": "Sandwyrm", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "grimoire_wisp", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "obsidian_panther", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
-	{"id": "ember_crab", "name": "Ember Crab", "strength": 8, "type": "melee", "element": "fire", "rarity": "common"},
+	{"id": "mire_toad", "category": "FEN", "name": "Mire Toad", "strength": 9, "type": "melee", "element": "poison", "rarity": "common"},
+	{"id": "spark_sprite", "category": "SPIRE", "name": "Spark Sprite", "strength": 6, "type": "ranged", "element": "lightning", "rarity": "common"},
+	{"id": "ember_fox", "category": "GROVE", "name": "Ember Fox", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
+	{"id": "iron_scarecrow", "category": "HAVEN", "name": "Iron Scarecrow", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "frost_finback", "category": "REEF", "name": "Frost Finback", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "glacier_rhino", "category": "SPIRE", "name": "Glacier Rhino", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "sandwyrm", "category": "DUNE", "name": "Sandwyrm", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "grimoire_wisp", "category": "SANCTUM", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "obsidian_panther", "category": "BADLANDS", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "ember_crab", "category": "REEF", "name": "Ember Crab", "strength": 8, "type": "melee", "element": "fire", "rarity": "common"},
 	# Replacements for subjects that collided with Black Deck's roster
 	# (scorpion, ladybug/scarab, harpy, imp, fungus, beholder-eye).
-	{"id": "mire_hog", "name": "Mire Hog", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "iron_pangolin", "name": "Iron Pangolin", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
-	{"id": "murk_octopus", "name": "Murk Octopus", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
-	{"id": "flame_moth", "name": "Flame Moth", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "volt_jelly", "name": "Volt Jelly", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
-	{"id": "pyre_phoenix", "name": "Pyre Phoenix", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "mire_hog", "category": "FEN", "name": "Mire Hog", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "iron_pangolin", "category": "SPIRE", "name": "Iron Pangolin", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
+	{"id": "murk_octopus", "category": "FEN", "name": "Murk Octopus", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
+	{"id": "flame_moth", "category": "SANCTUM", "name": "Flame Moth", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
+	{"id": "volt_jelly", "category": "REEF", "name": "Volt Jelly", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
+	{"id": "pyre_phoenix", "category": "SANCTUM", "name": "Pyre Phoenix", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
 	# Three more unique units; gloom_mole is an element-less NORMAL card
 	# (no element key — equipment may grant themes later, art never changes).
-	{"id": "gloom_mole", "name": "Gloom Mole", "strength": 8, "type": "melee", "rarity": "common"},
-	{"id": "aurora_owl", "name": "Aurora Owl", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
-	{"id": "cactus_brute", "name": "Cactus Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "pumpkin_brute", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "storm_ram", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
-	{"id": "frost_mammoth", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "ember_stag", "name": "Ember Stag", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
-	{"id": "crystal_archon", "name": "Crystal Archon", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "gloom_mole", "category": "DEEP", "name": "Gloom Mole", "strength": 8, "type": "melee", "rarity": "common"},
+	{"id": "aurora_owl", "category": "SPIRE", "name": "Aurora Owl", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "cactus_brute", "category": "DUNE", "name": "Cactus Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	# Mythical/legendary creatures (user request): bigfoot, samurai,
+	# giant devil and other legends — our names, their concepts.
+	{"id": "mossback", "category": "GROVE", "name": "Mossback", "strength": 14, "type": "melee", "rarity": "rare"},
+	{"id": "crimson_shogun", "category": "SANCTUM", "name": "Crimson Shogun", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "cinder_tyrant", "category": "DEEP", "name": "Cinder Tyrant", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
+	{"id": "gorehorn", "category": "BARROW", "name": "Gorehorn", "strength": 13, "type": "melee", "rarity": "rare"},
+	{"id": "stonegaze", "category": "FEN", "name": "Stonegaze", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
+	{"id": "omen_hound", "category": "BARROW", "name": "Omen Hound", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "dust_sultan", "category": "DUNE", "name": "Dust Sultan", "strength": 16, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "howl_spectre", "category": "BARROW", "name": "Howl Spectre", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "antler_wraith", "category": "GROVE", "name": "Antler Wraith", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "storm_talon", "category": "SPIRE", "name": "Storm Talon", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	{"id": "pumpkin_brute", "category": "HAVEN", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "storm_ram", "category": "SPIRE", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "frost_mammoth", "category": "SPIRE", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "ember_stag", "category": "GROVE", "name": "Ember Stag", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "crystal_archon", "category": "SANCTUM", "name": "Crystal Archon", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
 	# Elemental families (user rule): the same card archetype wearing a
 	# different element theme — each variant carries its element's skill.
-	{"id": "ember_scout", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
-	{"id": "frost_archer", "name": "Frost Archer", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "archer"},
-	{"id": "storm_slinger", "name": "Storm Slinger", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "slinger"},
-	{"id": "grave_lancer", "name": "Grave Lancer", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare", "family": "lancer"},
+	{"id": "ember_scout", "category": "BADLANDS", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
+	{"id": "frost_archer", "category": "GROVE", "name": "Frost Archer", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "archer"},
+	{"id": "storm_slinger", "category": "DUNE", "name": "Storm Slinger", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "slinger"},
+	{"id": "grave_lancer", "category": "BARROW", "name": "Grave Lancer", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare", "family": "lancer"},
 	# Full element spread per family: every archetype ships in all four
 	# themes (fire / frost / lightning / poison), each carrying its
 	# element's skill. Rarity scales the spectacle.
-	{"id": "storm_archer", "name": "Storm Archer", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "archer"},
-	{"id": "venom_archer", "name": "Venom Archer", "strength": 9, "type": "ranged", "element": "poison", "rarity": "rare", "family": "archer"},
-	{"id": "storm_scout", "name": "Storm Scout", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "scout"},
-	{"id": "venom_scout", "name": "Venom Scout", "strength": 10, "type": "ranged", "element": "poison", "rarity": "rare", "family": "scout"},
-	{"id": "cinder_slinger", "name": "Cinder Slinger", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "slinger"},
-	{"id": "frost_slinger", "name": "Frost Slinger", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "slinger"},
-	{"id": "ember_lancer", "name": "Ember Lancer", "strength": 12, "type": "melee", "element": "fire", "rarity": "uncommon", "family": "lancer"},
-	{"id": "storm_lancer", "name": "Storm Lancer", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare", "family": "lancer"},
+	{"id": "storm_archer", "category": "GROVE", "name": "Storm Archer", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "archer"},
+	{"id": "venom_archer", "category": "GROVE", "name": "Venom Archer", "strength": 9, "type": "ranged", "element": "poison", "rarity": "rare", "family": "archer"},
+	{"id": "storm_scout", "category": "BADLANDS", "name": "Storm Scout", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "scout"},
+	{"id": "venom_scout", "category": "BADLANDS", "name": "Venom Scout", "strength": 10, "type": "ranged", "element": "poison", "rarity": "rare", "family": "scout"},
+	{"id": "cinder_slinger", "category": "DUNE", "name": "Cinder Slinger", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "slinger"},
+	{"id": "frost_slinger", "category": "DUNE", "name": "Frost Slinger", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "slinger"},
+	{"id": "ember_lancer", "category": "BARROW", "name": "Ember Lancer", "strength": 12, "type": "melee", "element": "fire", "rarity": "uncommon", "family": "lancer"},
+	{"id": "storm_lancer", "category": "BARROW", "name": "Storm Lancer", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare", "family": "lancer"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4

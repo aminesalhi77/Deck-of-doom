@@ -209,6 +209,17 @@ const UNIT_PORTRAITS := {
 	"aurora_owl": preload("res://assets/production/units/aurora_owl.png"),
 	"cactus_brute": preload("res://assets/production/units/cactus_brute.png"),
 	"ember_crab": preload("res://assets/production/units/ember_crab.png"),
+	# Mythical/legendary creatures (batch 6).
+	"mossback": preload("res://assets/production/units/mossback.png"),
+	"crimson_shogun": preload("res://assets/production/units/crimson_shogun.png"),
+	"cinder_tyrant": preload("res://assets/production/units/cinder_tyrant.png"),
+	"gorehorn": preload("res://assets/production/units/gorehorn.png"),
+	"stonegaze": preload("res://assets/production/units/stonegaze.png"),
+	"omen_hound": preload("res://assets/production/units/omen_hound.png"),
+	"dust_sultan": preload("res://assets/production/units/dust_sultan.png"),
+	"howl_spectre": preload("res://assets/production/units/howl_spectre.png"),
+	"antler_wraith": preload("res://assets/production/units/antler_wraith.png"),
+	"storm_talon": preload("res://assets/production/units/storm_talon.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
