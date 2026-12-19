@@ -147,6 +147,121 @@ var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
 
 const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
+# Batch-1 starter portraits (ART_DIRECTION.md): BDe-style busts, wired with
+# an aspect-cover draw so vertical art never squashes in wide wells.
+const UNIT_PORTRAITS := {
+	"wayfarer": preload("res://assets/production/units/wayfarer.png"),
+	"warden": preload("res://assets/production/units/warden.png"),
+	"guard": preload("res://assets/production/units/guard.png"),
+	"scout": preload("res://assets/production/units/scout.png"),
+	"archer": preload("res://assets/production/units/archer.png"),
+	"lancer": preload("res://assets/production/units/lancer.png"),
+	"slinger": preload("res://assets/production/units/slinger.png"),
+	"veteran": preload("res://assets/production/units/veteran.png"),
+	"bowyer": preload("res://assets/production/units/bowyer.png"),
+	# Family variants: same archetype, element palette swap (batch 2).
+	"ember_scout": preload("res://assets/production/units/ember_scout.png"),
+	"frost_archer": preload("res://assets/production/units/frost_archer.png"),
+	"storm_slinger": preload("res://assets/production/units/storm_slinger.png"),
+	"grave_lancer": preload("res://assets/production/units/grave_lancer.png"),
+	# Full element spread (batch 2b): remaining family members.
+	"storm_archer": preload("res://assets/production/units/storm_archer.png"),
+	"venom_archer": preload("res://assets/production/units/venom_archer.png"),
+	"storm_scout": preload("res://assets/production/units/storm_scout.png"),
+	"venom_scout": preload("res://assets/production/units/venom_scout.png"),
+	"cinder_slinger": preload("res://assets/production/units/cinder_slinger.png"),
+	"frost_slinger": preload("res://assets/production/units/frost_slinger.png"),
+	"ember_lancer": preload("res://assets/production/units/ember_lancer.png"),
+	"storm_lancer": preload("res://assets/production/units/storm_lancer.png"),
+	# Summon creatures (batch 3).
+	"clockwork_sentry": preload("res://assets/production/units/clockwork_sentry.png"),
+	"thorn_beast": preload("res://assets/production/units/thorn_beast.png"),
+	"tide_wraith": preload("res://assets/production/units/tide_wraith.png"),
+	"grave_choir": preload("res://assets/production/units/grave_choir.png"),
+	"ash_colossus": preload("res://assets/production/units/ash_colossus.png"),
+	# Roster expansion (batch 4).
+	"mire_toad": preload("res://assets/production/units/mire_toad.png"),
+	"spark_sprite": preload("res://assets/production/units/spark_sprite.png"),
+	"ember_fox": preload("res://assets/production/units/ember_fox.png"),
+	"iron_scarecrow": preload("res://assets/production/units/iron_scarecrow.png"),
+	"frost_finback": preload("res://assets/production/units/frost_finback.png"),
+	"glacier_rhino": preload("res://assets/production/units/glacier_rhino.png"),
+	"sandwyrm": preload("res://assets/production/units/sandwyrm.png"),
+	"grimoire_wisp": preload("res://assets/production/units/grimoire_wisp.png"),
+	"obsidian_panther": preload("res://assets/production/units/obsidian_panther.png"),
+	# Batch 4b: first units that had no art at all (sentinel, hunter)
+	# plus eight more roster members.
+	"sentinel": preload("res://assets/production/units/sentinel.png"),
+	"hunter": preload("res://assets/production/units/hunter.png"),
+	"crystal_archon": preload("res://assets/production/units/crystal_archon.png"),
+	"storm_ram": preload("res://assets/production/units/storm_ram.png"),
+	"frost_mammoth": preload("res://assets/production/units/frost_mammoth.png"),
+	"ember_stag": preload("res://assets/production/units/ember_stag.png"),
+	"pumpkin_brute": preload("res://assets/production/units/pumpkin_brute.png"),
+	# Unique replacements + new units (collisions with BDe roster removed).
+	"mire_hog": preload("res://assets/production/units/mire_hog.png"),
+	"iron_pangolin": preload("res://assets/production/units/iron_pangolin.png"),
+	"murk_octopus": preload("res://assets/production/units/murk_octopus.png"),
+	"flame_moth": preload("res://assets/production/units/flame_moth.png"),
+	"volt_jelly": preload("res://assets/production/units/volt_jelly.png"),
+	"pyre_phoenix": preload("res://assets/production/units/pyre_phoenix.png"),
+	"gloom_mole": preload("res://assets/production/units/gloom_mole.png"),
+	"aurora_owl": preload("res://assets/production/units/aurora_owl.png"),
+	"cactus_brute": preload("res://assets/production/units/cactus_brute.png"),
+	"ember_crab": preload("res://assets/production/units/ember_crab.png"),
+	# Mythical/legendary creatures (batch 6).
+	"mossback": preload("res://assets/production/units/mossback.png"),
+	"crimson_shogun": preload("res://assets/production/units/crimson_shogun.png"),
+	"cinder_tyrant": preload("res://assets/production/units/cinder_tyrant.png"),
+	"gorehorn": preload("res://assets/production/units/gorehorn.png"),
+	"stonegaze": preload("res://assets/production/units/stonegaze.png"),
+	"omen_hound": preload("res://assets/production/units/omen_hound.png"),
+	"dust_sultan": preload("res://assets/production/units/dust_sultan.png"),
+	"howl_spectre": preload("res://assets/production/units/howl_spectre.png"),
+	"antler_wraith": preload("res://assets/production/units/antler_wraith.png"),
+	"storm_talon": preload("res://assets/production/units/storm_talon.png"),
+	# Mythical batch 2.
+	"oculus_titan": preload("res://assets/production/units/oculus_titan.png"),
+	"primordial_ooze": preload("res://assets/production/units/primordial_ooze.png"),
+	"grave_jackal": preload("res://assets/production/units/grave_jackal.png"),
+	"shade_stalker": preload("res://assets/production/units/shade_stalker.png"),
+	"graveforged": preload("res://assets/production/units/graveforged.png"),
+	"glimmerfae": preload("res://assets/production/units/glimmerfae.png"),
+	"sunwing_gryphon": preload("res://assets/production/units/sunwing_gryphon.png"),
+	"dawnwing_seraph": preload("res://assets/production/units/dawnwing_seraph.png"),
+	"piper_satyr": preload("res://assets/production/units/piper_satyr.png"),
+	"thunderhead": preload("res://assets/production/units/thunderhead.png"),
+}
+
+func _unit_portrait(id: String) -> Texture2D:
+	return UNIT_PORTRAITS.get(id, TEX_CARD_FACE)
+
+
+func _draw_art_cover(tex: Texture2D, rect: Rect2) -> void:
+	# Aspect-fill crop, biased toward the top so heads stay in frame.
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	if tw <= 0.0 or th <= 0.0 or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	var ra := rect.size.x / rect.size.y
+	var sa := tw / th
+	var src := Rect2(0, 0, tw, th)
+	if sa > ra:
+		var w := th * ra
+		src = Rect2((tw - w) * 0.5, 0, w, th)
+	else:
+		var h := tw / ra
+		src = Rect2(0, (th - h) * 0.3, tw, h)
+	draw_texture_rect_region(tex, rect, src)
+
+
+const SKILL_ICONS := {
+	"SCORCH": preload("res://assets/production/skills/icon-scorch.png"),
+	"DEEP CHILL": preload("res://assets/production/skills/icon-deep-chill.png"),
+	"VENOM": preload("res://assets/production/skills/icon-venom.png"),
+	"SURGE": preload("res://assets/production/skills/icon-surge.png"),
+	"REGENERATE": preload("res://assets/production/skills/icon-regenerate.png"),
+}
 # Portal choreography: phase-driven vortex/camera/light, shockwave, card fly-ins.
 var summon_shock_t := SUMMON_SHOCK_TIME
 var summon_arrivals: Dictionary = {}
@@ -719,8 +834,11 @@ func _deck_push(rect: Rect2, k: float, key: String) -> bool:
 	if absf(s - 1.0) < 0.002 and absf(dy) < 0.01:
 		return false
 	var c := rect.get_center()
-	# Pure scale about the centre + entrance rise: p' = c + s*(p - c) + (0, dy).
-	draw_set_transform(c * (1.0 - s) + Vector2(0, dy), 0.0, Vector2(s, s))
+	# Pure scale about the centre + entrance rise, COMPOSED with the page
+	# transform the rest of the screen draws under — otherwise the card
+	# jumps ~130px right the moment hover engages (bug reported in review).
+	var page_origin := PAGE_CENTER_OFFSET + Vector2(_transition_content_offset(), 0.0)
+	draw_set_transform(page_origin + c * (1.0 - s) + Vector2(0, dy), 0.0, Vector2(s, s))
 	return true
 
 
@@ -911,8 +1029,7 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 		# Square hero art keeps its aspect: centre a 96x96 crop.
 		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 18, portrait.position.y, 96, 96), false)
 	else:
-		draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+		_draw_art_cover(_unit_portrait(id), portrait)
 	if not is_hero:
 		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
 	if fx != null and hover and not is_hero and (rarity == "epic" or rarity == "legendary"):
@@ -963,7 +1080,7 @@ func _draw_coll_card(unit: Dictionary, rect: Rect2) -> void:
 	if id == str(GAME_STATE.HERO["id"]):
 		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 11, portrait.position.y, 50, 50), false)
 	else:
-		draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
+		_draw_art_cover(_unit_portrait(id), portrait)
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 4, rect.position.y + 82, 98, 16),
 			11, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]),
@@ -1063,17 +1180,20 @@ func _draw_deck_detail(id: String) -> void:
 	_text(SANS, "CARD DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var portrait := Rect2(1580, 302, 200, 275)
 	draw_rect(portrait, Color("17282d"))
-	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	_draw_art_cover(_unit_portrait(id), portrait)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(1570, 292, 220, 300), false)
 	_text(SERIF_BOLD, unit["name"], Rect2(1510, 604, 340, 26), 19, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var line2 := rarity.to_upper() + "  ·  " + str(unit["type"]).to_upper()
 	if unit.has("element"):
 		line2 += "  ·  " + str(unit["element"]).to_upper()
+	if unit.has("family"):
+		line2 += "  ·  %s FAMILY" % str(unit["family"]).to_upper()
 	_text(SANS, line2, Rect2(1510, 634, 340, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "STRENGTH  %d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(1510, 660, 340, 18), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	# Card skill block (pass-10 H): innate element skill + passive slots.
 	var skill: Dictionary = game.skill_for(unit)
+	if SKILL_ICONS.has(str(skill["name"])):
+		draw_texture_rect(SKILL_ICONS[str(skill["name"])], Rect2(1814, 680, 30, 30), false)
 	_text(SANS, "SKILL  ·  %s" % str(skill["name"]), Rect2(1510, 682, 340, 16), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, str(skill["text"]), Rect2(1510, 700, 340, 16), 10, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	var slots: int = game.passive_slots(rarity)
@@ -1108,7 +1228,6 @@ func _draw_deck_hero_detail() -> void:
 	_text(SANS, "HERO DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var portrait := Rect2(1580, 302, 200, 200)
 	draw_texture_rect(HERO_PORTRAIT, portrait, false)
-	draw_rect(portrait, Color(GOLD, 0.55), false, 2)
 	_text(SERIF_BOLD, str(GAME_STATE.HERO["name"]), Rect2(1510, 522, 340, 28), 20, INK,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	var rarity := str(GAME_STATE.HERO.get("rarity", "rare"))
@@ -1399,7 +1518,7 @@ func _draw_desktop_town() -> void:
 		["WAR TABLE", "Plan the next stage push.", "campaign", "campaign"],
 		["FORGE", "Equip and upgrade relics.", "forge", "inventory"],
 		["QUARTERMASTER", "Trade coins for relics.", "shop", "shop"],
-		["THE ASHEN RITE", "Answer the sealed circle.", "summon", "summon"],
+		["THE SIGIL SUMMONS", "Four banners, four pities.", "summon", "summon"],
 	]
 	for i in range(services.size()):
 		var entry: Array = services[i]
@@ -2302,12 +2421,17 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 			HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _draw_portrait(_card: Dictionary, rect: Rect2) -> void:
-	# Character artwork is intentionally withheld until the user requests it.
+func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
+	# Real character art (batch 1 wired per ART_DIRECTION.md): hero portrait,
+	# starter portraits, then card face for unported roster members.
+	var id := str(card.get("id", ""))
 	draw_rect(rect, Color("17282d"))
-	draw_rect(rect.grow(-2), Color(GOLD, 0.22), false, 1)
-	draw_line(rect.position + Vector2(8, 8), rect.end - Vector2(8, 8), Color(GOLD, 0.10), 1)
-	draw_line(Vector2(rect.end.x - 8, rect.position.y + 8), Vector2(rect.position.x + 8, rect.end.y - 8), Color(GOLD, 0.10), 1)
+	if id == str(GAME_STATE.HERO["id"]):
+		_draw_art_cover(UNIT_PORTRAITS.get("wayfarer", HERO_PORTRAIT), rect)
+	elif UNIT_PORTRAITS.has(id):
+		_draw_art_cover(UNIT_PORTRAITS[id], rect)
+	else:
+		draw_texture_rect(_unit_portrait(id), rect, true, Color(1, 1, 1, 0.9))
 
 func _draw_desktop_unavailable() -> void:
 	var copy: Array = DESCRIPTIONS.get(modal, ["This destination awaits.", "This feature is not implemented yet."])
@@ -3051,45 +3175,45 @@ func _draw_page_backdrop(texture: Texture2D) -> void:
 func _draw_desktop_summon() -> void:
 	_draw_page_backdrop(SUMMON_CHAMBER)
 	_draw_chamber_motes()
-	_section_header("THE ASHEN RITE", "Summon the sealed", "Pay in summon tokens. Each sigil keeps its own pity counter. The rite commits and saves before any reveal begins.")
+	_section_header("THE SIGIL SUMMONS", "Four banners, four pities", "Each sigil keeps its own pity counter and guarantee. Pay in summon tokens; the rite commits and saves before any reveal begins.")
 	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Left column: the four sigil banners, each showing its pity counter.
+	# The rite portal runs first so the four banners sit ON TOP of it —
+	# the banners are the screen now, the circle answers underneath.
+	_draw_summon_ritual()
 	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
 		var banner: Dictionary = GAME_STATE.SUMMON_BANNERS[i]
-		_draw_summon_banner(banner, Rect2(305, 300 + i * 138, 400, 128))
-	# Right panel: odds and pity rules for the SELECTED banner.
+		_draw_summon_banner(banner, _summon_banner_rect(i))
+	# Bottom-left: disclosed odds for the SELECTED sigil.
 	var selected: Dictionary = game.banner_by_id(summon_banner)
 	var sel_tint := Color(str(selected.get("tint", "a9b9c5")))
-	_draw_box(Rect2(1360, 300, 510, 550), Color("101d23", 0.94), Color(sel_tint, 0.55))
-	_text(SERIF_BOLD, str(selected.get("name", "")), Rect2(1380, 320, 470, 28), 20, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Weights for this sigil. Every tier can still drop.", Rect2(1380, 354, 470, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_box(Rect2(170, 580, 420, 230), Color("101d23", 0.94), Color(sel_tint, 0.55))
+	_text(SERIF_BOLD, "ODDS  ·  %s" % str(selected.get("name", "")), Rect2(190, 596, 380, 24), 15, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
 	var rates: Dictionary = GAME_STATE.BANNER_RATES[summon_banner]
 	for i in range(GAME_STATE.RARITY_ORDER.size()):
 		var rarity: String = GAME_STATE.RARITY_ORDER[i]
-		var y := 386 + i * 40
+		var y := 630 + i * 32
 		var weight := int(rates.get(rarity, 0))
 		var pool := 0
 		for unit in game.all_units():
 			if str(unit.get("rarity", "common")) == rarity:
 				pool += 1
-		draw_rect(Rect2(1390, y, 450, 32), Color("16272d"))
-		_text(SANS, rarity.to_upper(), Rect2(1404, y + 6, 210, 20), 13, RARITY_COLORS.get(rarity, MUTED))
-		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(1580, y + 6, 244, 20), 13, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-	var pity_now := int(game.banner_pity.get(summon_banner, 0))
-	_text(SANS, "PITY %d / %d — featured or better resets it;" % [pity_now, int(selected.get("pity", 20))], Rect2(1390, 596, 460, 18), 11, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "reaching the cap guarantees %s." % str(selected.get("guarantee", "rare")).to_upper(), Rect2(1390, 618, 460, 18), 11, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_line(Vector2(1390, 650), Vector2(1850, 650), Color(GOLD, 0.3), 1)
-	_text(SANS, "LAST RITES", Rect2(1390, 662, 460, 16), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_rect(Rect2(190, y, 380, 26), Color("16272d"))
+		_text(SANS, rarity.to_upper(), Rect2(202, y + 4, 180, 18), 12, RARITY_COLORS.get(rarity, MUTED))
+		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(372, y + 4, 188, 18), 12, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Bottom-right: the last rites ledger.
+	_draw_box(Rect2(1440, 580, 510, 230), Color("101d23", 0.94), Color(GOLD, 0.45))
+	_text(SERIF_BOLD, "LAST RITES", Rect2(1460, 596, 470, 24), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if game.summon_history.is_empty():
-		_text(SANS, "No pulls recorded yet.", Rect2(1390, 690, 460, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(mini(4, game.summon_history.size())):
+		_text(SANS, "No pulls recorded yet.", Rect2(1460, 660, 470, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(mini(5, game.summon_history.size())):
 		var entry: Dictionary = game.summon_history[i]
 		var new_count := 0
 		for r in entry.get("results", []):
 			if not bool(r.get("dupe", false)):
 				new_count += 1
-		_text(SANS, "%s  ·  x%d  ·  %d NEW" % [str(entry.get("banner", "rite")).to_upper(), int(entry.get("count", 0)), new_count], Rect2(1390, 690 + i * 24, 460, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_summon_ritual()
+		var ry := 634 + i * 32
+		draw_rect(Rect2(1460, ry, 470, 26), Color("16272d"))
+		_text(SANS, "%s  ·  x%d  ·  %d NEW" % [str(entry.get("banner", "rite")).to_upper(), int(entry.get("count", 0)), new_count], Rect2(1474, ry + 4, 442, 18), 11, MUTED)
 	var idle: bool = summon_phase == "idle"
 	var pull_cost := int(selected.get("cost", 10))
 	_draw_button(Rect2(820, 830, 220, 60), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
@@ -3109,32 +3233,49 @@ func _draw_desktop_summon() -> void:
 			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
 
 func _draw_summon_banner(banner: Dictionary, rect: Rect2) -> void:
-	# One sigil card: colour, featured tier, visible pity bar, token price.
+	# One big sigil card: emblem, featured tier, live pity bar, token price.
 	var bid := str(banner["id"])
 	var tint := Color(str(banner.get("tint", "a9b9c5")))
 	var chosen := summon_banner == bid
 	var pity_now := int(game.banner_pity.get(bid, 0))
 	var pity_cap := int(banner.get("pity", 20))
-	draw_rect(rect, Color("101d23", 0.96))
-	draw_rect(rect, Color(tint, 0.95 if chosen else 0.45), false, 3 if chosen else 1)
+	draw_rect(rect, Color("0d1a20", 0.97))
 	if chosen and TEX_GLOW_TEAL != null:
-		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(14), false, Color(tint, 0.16))
-	_text(SERIF_BOLD, str(banner.get("name", "")), Rect2(rect.position.x + 16, rect.position.y + 10, 250, 24), 16, tint)
-	_text(SANS, "%s  ·  GUARANTEE %s" % [str(banner.get("featured", "")).to_upper(), str(banner.get("guarantee", "")).to_upper()],
-			Rect2(rect.position.x + 16, rect.position.y + 38, 380, 16), 10, MUTED)
-	_text(SANS, "PITY", Rect2(rect.position.x + 16, rect.position.y + 62, 70, 14), 10, MUTED)
-	_text(SERIF_BOLD, "%d / %d" % [pity_now, pity_cap], Rect2(rect.position.x + 16, rect.position.y + 78, 130, 28), 18, tint)
-	# Pity progress bar: the counter visibly climbs toward the guarantee.
-	var bar := Rect2(rect.position.x + 156, rect.position.y + 90, 130, 12)
+		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(16), false, Color(tint, 0.20))
+	draw_rect(rect, Color(tint, 0.95 if chosen else 0.45), false, 3 if chosen else 1)
+	# Animated sigil emblem (left side); reduced motion keeps it static.
+	var emblem := Vector2(rect.position.x + 78, rect.position.y + 84)
+	var spin := elapsed * 0.5 if (chosen and not game.reduced_motion) else 0.0
+	draw_circle(emblem, 46, Color(tint, 0.22 if chosen else 0.12))
+	draw_arc(emblem, 44, 0.0, TAU, 48, Color(tint, 0.9), 3.0, true)
+	draw_arc(emblem, 34, 0.0, TAU, 48, Color(GOLD, 0.55), 1.5, true)
+	for spoke in range(6):
+		var a := TAU * float(spoke) / 6.0 + spin
+		draw_line(emblem + Vector2(cos(a), sin(a)) * 17.0,
+				emblem + Vector2(cos(a), sin(a)) * 32.0, Color(tint, 0.85), 2.0)
+	draw_circle(emblem, 12, Color(tint, 0.9))
+	_text(SERIF_BOLD, str(banner.get("name", "")), Rect2(rect.position.x + 148, rect.position.y + 20, 262, 26), 17, tint)
+	_text(SANS, "FEATURED %s  ·  GUAR %s" % [str(banner.get("featured", "")).to_upper(), str(banner.get("guarantee", "")).to_upper()],
+			Rect2(rect.position.x + 148, rect.position.y + 50, 262, 16), 10, MUTED)
+	if chosen:
+		_text(SANS, "SELECTED", Rect2(rect.position.x + 300, rect.position.y + 14, 114, 16), 10, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(rect.position.x + 24, rect.position.y + 110),
+			Vector2(rect.position.x + 406, rect.position.y + 110), Color(tint, 0.35), 1)
+	_text(SANS, "PITY", Rect2(rect.position.x + 24, rect.position.y + 122, 100, 14), 10, MUTED)
+	_text(SERIF_BOLD, "%d / %d" % [pity_now, pity_cap], Rect2(rect.position.x + 24, rect.position.y + 140, 200, 30), 22, tint)
+	var bar := Rect2(rect.position.x + 24, rect.position.y + 178, 382, 14)
 	draw_rect(bar, Color(0.02, 0.03, 0.035, 0.9))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(pity_now) / float(maxi(1, pity_cap)), 0.0, 1.0), bar.size.y)), tint)
 	draw_rect(bar, Color(tint, 0.5), false, 1)
-	_text(SERIF_BOLD, "%d" % int(banner.get("cost", 10)), Rect2(rect.position.x + 300, rect.position.y + 74, 84, 30), 20, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "TOKENS", Rect2(rect.position.x + 300, rect.position.y + 104, 84, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(SANS, "featured or better resets  ·  cap guarantees",
+			Rect2(rect.position.x + 24, rect.position.y + 198, 382, 14), 9, MUTED)
+	_text(SERIF_BOLD, "%d TOK / PULL  ·  %d TOK / TEN" % [int(banner.get("cost", 10)), int(banner.get("cost", 10)) * 10],
+			Rect2(rect.position.x + 24, rect.position.y + 220, 382, 18), 13, GOLD)
 
 
 func _summon_banner_rect(i: int) -> Rect2:
-	return Rect2(305, 300 + i * 138, 400, 128)
+	# Four sigil cards in one row across the top of the rite.
+	return Rect2(170 + i * 450, 300, 430, 250)
 
 
 func _draw_summon_ritual() -> void:
@@ -3244,8 +3385,7 @@ func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
 	draw_rect(rect, Color("15262c"))
 	var portrait := Rect2(rect.position + Vector2(12, 12), Vector2(144, 128))
 	draw_rect(portrait, Color("17282d"))
-	draw_texture_rect(TEX_CARD_FACE, portrait, true, Color(1, 1, 1, 0.9))
-	draw_rect(portrait.grow(-2), Color(glow, 0.3), false, 1)
+	_draw_art_cover(_unit_portrait(str(entry.get("id", ""))), portrait)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 148, 156, 20), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 6, rect.position.y + 172, 156, 16), 10, glow, HORIZONTAL_ALIGNMENT_CENTER)

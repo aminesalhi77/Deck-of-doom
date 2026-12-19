@@ -174,3 +174,23 @@ study vocabulary only (see `reference-research/BATTLE_ATTACK_AND_STATUS_VFX_STUD
 | `assets/production/store/store-front-source.png` | The Shop backdrop (supply shelves, brass scale) | `generate_image` (1536×1024 navy-and-gold oil-paint prompt, no text); wired as `STORE_FRONT`. |
 
 Banner sigils, pity bars and faction pips are drawn in code (no bitmap art).
+
+### Pass 10 follow-up — skill icons and elemental-family portrait samples
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/skills/icon-scorch.png` | SCORCH skill icon (deck detail) | `generate_image` emblem medallion, navy/gold. |
+| `assets/production/skills/icon-deep-chill.png` | DEEP CHILL skill icon | Same procedure. |
+| `assets/production/skills/icon-venom.png` | VENOM skill icon | Same procedure. |
+| `assets/production/skills/icon-surge.png` | SURGE skill icon | Same procedure. |
+| `assets/production/skills/icon-regenerate.png` | REGENERATE skill icon | Same procedure. |
+| `assets/production/units/wayfarer.png` | Hero portrait sample (horned wayfarer) | Black Deck-style direction: vivid painted fantasy, vertical, non-human majority. **Pending user style approval before the roster batch.** |
+| `assets/production/units/warden.png` | Ash Warden sample — stone construct, ember core | Same batch; not yet wired into card draw. |
+| `assets/production/units/guard.png` | Iron Guard sample — lightning golem knight | Same batch; not yet wired. |
+| `assets/production/units/scout.png` | Ruin Scout sample — crow avian hunter | Same batch; not yet wired. |
+
+The first all-human square-bust portrait batch was generated and then
+deleted after art review; the roster re-spec follows
+`reference-research/CHARACTER_PORTRAITS_AND_COMBAT_STATS.md` lessons
+(creatures/constructs/humanoids, distinct silhouettes, vivid color,
+vertical portrait ratio ~0.6–0.85).

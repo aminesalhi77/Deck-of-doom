@@ -26,6 +26,7 @@ const ICONS = {
 	"forge": preload("res://assets/ui/icons/forge.png"),
 	"alchemist": preload("res://assets/ui/icons/alchemist.png"),
 	"summon": preload("res://assets/ui/icons/summon.png"),
+	"sparring": preload("res://assets/ui/icons/forge.png"),
 	"market": preload("res://assets/ui/icons/market.png"),
 	"shop": preload("res://assets/ui/icons/shop.png"),
 	"deck": preload("res://assets/ui/icons/deck.png"),

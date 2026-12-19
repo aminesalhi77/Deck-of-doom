@@ -1,0 +1,90 @@
+# Art direction — portraits, families, rarity (pass-10 follow-up)
+
+Read-only reference: `game-ref` (Black Deck RE @ `16d344f`, `.gdignore`d,
+never committed). Portraits were opened and studied directly
+(`Arthur`, `Golem_Default`, `Rat_king_Default`, `Archer_Default`,
+`Archer_Poison`) plus `reference-research/CHARACTER_PORTRAITS_AND_COMBAT_STATS.md`.
+
+## Black Deck style rules (what we borrowed, not their art)
+
+1. **Frame-filling bust / three-quarter crop** — the character occupies ~90%
+   of the card; props (bow, sword, crown) break the frame edge.
+2. **Vivid saturated color on bright radial-glow backgrounds** — cyan, amber,
+   green, violet glows behind the character; not dark moody vignettes.
+3. **Clean stylized painterly rendering** — smooth blends, confident shapes,
+   readable at small card sizes.
+4. **Expressive faces / eyes** and one clear silhouette per character.
+5. **Portrait orientation only** (user rule): every portrait is a tall
+   vertical frame (target ~3:4, e.g. 896x1200; never landscape or
+   square). Prompts open with "Vertical portrait orientation — tall 3:4
+   portrait canvas"; verify PNG header width < height before committing.
+6. **NO frame, NO border, NO white outline on the picture** (user rule) —
+   the illustration fills the canvas edge to edge; frames belong to the
+   game card (our navy+gold `CARD_FRAMES`), never to the portrait itself.
+   Prompt negatives: "no frame, no border, no outline, no white edge
+   stroke, no ornamental corners, no card back". Draw code adds no
+   outline around portrait wells either.
+
+## User rules (locked)
+
+- **Rarity scales the spectacle:** the stronger the rarity, the cooler the
+  look — common = clean simple silhouette; uncommon = element flair;
+  rare+ = ornate, luminous, imposing (glow, sparks, ornament).
+- **Families:** the same archetype ships as elemental themes (fire / frost /
+  lightning / poison) — same composition and prop layout, palette and element
+  effects swap; each theme carries its element's skill.
+- **Non-human majority** — humans are the minority of the roster (constructs,
+  undead, avians, reptiles, goblins, beasts, humanoids).
+- **Generation batches:** max 10 images per turn; when the user types `c`,
+  continue with the next batch. Review between batches.
+
+## Categories & codex (user rule)
+
+Black Deck organizes every card (heroes and units) into ten biome
+categories. We use **our names for their concepts** — never their
+labels:
+
+| Their concept | Our category |
+|---|---|
+| abyss | **DEEP** |
+| forest | **GROVE** |
+| dessert | **DUNE** |
+| temple | **SANCTUM** |
+| city | **HAVEN** |
+| island | **REEF** |
+| crypt | **BARROW** |
+| mountain | **SPIRE** |
+| swap | **FEN** |
+| wasteland | **BADLANDS** |
+
+- Every unit and hero carries a `category` field (stamped in
+  `game_state.gd`); families share their archetype's category.
+- A codex screen will group owned cards under these ten headings
+  (later pass — data is in place now).
+- Mythical/legendary creatures (bigfoot, samurai, giant devils, ...) are
+  welcome as units and later heroes; check the 116-name Black Deck
+  roster (`game-ref/data/Shard_*.json`) before naming any subject.
+
+## Elements & equipment (user rule — noted for the equipment pass)
+
+- **Not every card has an element.** No fire/frost/poison/lightning is a
+  perfectly normal card, not a placeholder.
+- **Equipment can grant an element/ability** to a card — certain gear
+  guarantees the grant.
+- **A card can carry TWO element themes at once.**
+- **The portrait never changes** for element grants or dual themes: art
+  belongs to the printed card, elements are game state (badges/pips on
+  the card, never new art). Family variant art exists only for the
+  printed elemental families themselves.
+
+## Roster batches
+
+| Batch | Contents | Status |
+|---|---|---|
+| 1 | Starter roster: wayfarer, warden, guard, scout, archer, lancer, slinger, veteran, bowyer | regenerated frame-free (9/10), wired into card draw; outline draws removed |
+| 2 (next `c`) | Family variants: ember_scout, frost_archer, storm_slinger, grave_lancer — same composition as base, element palette swap | pending |
+| 3 | Summon creatures: clockwork_sentry, thorn_beast, tide_wraith, cinder_imp, grave_choir, ash_colossus (legendary = coolest) | pending |
+| 4 | Equipment art — **study Black Deck equipment first** (`game-ref` equipment icons/configs), then generate our six relics | pending |
+| 5 | Replacement of any batch-1 image the user rejects | pending |
+
+Nothing from `game-ref` ships; only style rules travel across.
