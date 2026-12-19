@@ -404,6 +404,7 @@ var arena_viewport: SubViewport = null
 var arena_totem_spin: Node3D = null
 # Market showcase pedestals and the purchase celebration.
 var shop_showcases: Array = []
+var shop_page := 0
 var shop_fx_index := -1
 var shop_fx_t := 0.0
 # Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
@@ -3554,11 +3555,11 @@ func _draw_desktop_shop() -> void:
 	_draw_page_backdrop(SHOP_FRONT)
 	_section_header("THE MARKET", "Tokens and equipment", "Summon tokens by the crate, plus permanent equipment sorted by rarity. Each relic can be owned once.")
 	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	var sale: Array = []
-	for artifact in GAME_STATE.ARTIFACTS:
-		if int(artifact.get("price", 0)) > 0:
-			sale.append(artifact)
+	var sale := _shop_page_items()
+	var all_sale := _shop_sale_items()
 	var all_owned := true
+	for owned_check in all_sale:
+		all_owned = all_owned and game.artifacts_owned.has(str(owned_check["id"]))
 	for i in range(sale.size()):
 		var item: Dictionary = sale[i]
 		var id: String = item["id"]
@@ -3604,6 +3605,11 @@ func _draw_desktop_shop() -> void:
 			draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 168, 598, 30, 30), false)
 			_text(SANS, "%d COINS" % int(item["price"]), Rect2(rect.position.x + 208, 603, 140, 24), 15, GOLD)
 			_draw_button(Rect2(rect.position.x + 73, 660, 350, 56), "BUY RELIC", true)
+	var page_total := ceili(float(all_sale.size()) / 3.0)
+	if page_total > 1:
+		_text(SANS, "RELICS  ·  PAGE %d / %d" % [shop_page + 1, page_total], Rect2(305, 274, 420, 26), 14, GOLD)
+		_text(SANS, "\u2039", Rect2(175, 470, 70, 100), 46, GOLD if shop_page > 0 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "\u203a", Rect2(1850, 470, 70, 100), 46, GOLD if shop_page < page_total - 1 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if all_owned:
 		_text(SANS, "Every relic has been claimed. Win battles to fund the next expedition.", Rect2(305, 800, 1565, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
@@ -3857,10 +3863,19 @@ func _desktop_shop_click(pos: Vector2) -> void:
 		notice = ""
 		modal = "store"
 		return
-	var sale: Array = []
-	for artifact in GAME_STATE.ARTIFACTS:
-		if int(artifact.get("price", 0)) > 0:
-			sale.append(artifact)
+	var all_sale := _shop_sale_items()
+	var page_total := ceili(float(all_sale.size()) / 3.0)
+	if page_total > 1 and Rect2(175, 470, 70, 100).has_point(pos) and shop_page > 0:
+		shop_page -= 1
+		_build_shop_showcases()
+		notice = ""
+		return
+	if page_total > 1 and Rect2(1850, 470, 70, 100).has_point(pos) and shop_page < page_total - 1:
+		shop_page += 1
+		_build_shop_showcases()
+		notice = ""
+		return
+	var sale := _shop_page_items()
 	for i in range(sale.size()):
 		var rect := Rect2(305 + i * 526, 330, 496, 430)
 		if Rect2(rect.position.x + 73, 660, 350, 56).has_point(pos):
@@ -3891,10 +3906,27 @@ func _shop_sale_ids() -> Array:
 			ids.append(str(artifact["id"]))
 	return ids
 
+func _shop_sale_items() -> Array:
+	var sale: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0:
+			sale.append(artifact)
+	return sale
+
+
+func _shop_page_items() -> Array:
+	var sale := _shop_sale_items()
+	var start := shop_page * 3
+	return sale.slice(start, mini(start + 3, sale.size()))
+
+
 func _build_shop_showcases() -> void:
-	# Three pedestal vignettes: shared GLB plinth, billboarded relic icon, warm/cool light.
-	var sale_ids := _shop_sale_ids()
-	for tier in range(sale_ids.size()):
+	# Three pedestal vignettes per market page: shared GLB plinth, billboarded relic icon.
+	for old_view in shop_showcases:
+		(old_view["view"] as Node).queue_free()
+	shop_showcases.clear()
+	var page_items := _shop_page_items()
+	for tier in range(page_items.size()):
 		var view := SubViewport.new()
 		view.size = Vector2i(240, 240)
 		view.transparent_bg = true
@@ -3924,7 +3956,7 @@ func _build_shop_showcases() -> void:
 		quad.size = Vector2(1.15, 1.15)
 		icon_quad.mesh = quad
 		var icon_mat := StandardMaterial3D.new()
-		icon_mat.albedo_texture = RELIC_ICONS.get(str(sale_ids[tier]), ICONS["shop"])
+		icon_mat.albedo_texture = RELIC_ICONS.get(str(page_items[tier]["id"]), ICONS["shop"])
 		icon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		icon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		icon_quad.material_override = icon_mat
