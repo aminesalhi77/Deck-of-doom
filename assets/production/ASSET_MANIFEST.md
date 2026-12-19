@@ -146,3 +146,16 @@ The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_I
 | File | Use | Provenance / limits |
 |---|---|---|
 | `fx/fx-mist-strip.png` | Two-layer drifting fog on page backdrops and the battle causeway | Procedural ImageMagick: soft mid-band + isotropic blur + light noise; corner alpha 0.002, center 0.46; unverified in-engine. |
+
+### Pass 8 — battle attack & status presentation
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/fx/proj-default.png` | Untyped ranged shot (96², pale steel orb) | `tools/gen_pass8_projectiles.py`; corner α = 0 / body α ≥ 0.55 probes. |
+| `assets/fx/proj-fire.png` | Fire Ball flight sprite (spiked molten orb) | Same tool; arc + spin applied at runtime. |
+| `assets/fx/proj-lightning.png` | Lightning Ball flight sprite (violet crackle orb) | Same tool; fastest flight, extra spark on arrival. |
+| `assets/fx/proj-frost.png` | Frost Wave flight sprite (cyan crystal crescent) | Same tool; flat wave, no spin. |
+| `assets/fx/proj-poison.png` | Poison Wave flight sprite (green bubble arc) | Same tool; slowest flight. |
+
+Nothing from `game-ref` is shipped; the reference's `Arrows.glb`/`CardFX.glb` names were
+study vocabulary only (see `reference-research/BATTLE_ATTACK_AND_STATUS_VFX_STUDY.md`).

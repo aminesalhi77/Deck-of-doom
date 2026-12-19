@@ -31,6 +31,30 @@ const GLOWS := {
 	"steel": preload("res://assets/production/fx/fx-glow-steel.png"),
 	"ember": preload("res://assets/production/fx/fx-glow-ember.png"),
 }
+# Pass-8 projectiles: dedicated original sprites (reference ships a Ball and
+# a Wave flight form per element; ours are drawn fresh in navy+gold language).
+const PROJ_SPRITES := {
+	"default": preload("res://assets/fx/proj-default.png"),
+	"fire": preload("res://assets/fx/proj-fire.png"),
+	"lightning": preload("res://assets/fx/proj-lightning.png"),
+	"frost": preload("res://assets/fx/proj-frost.png"),
+	"poison": preload("res://assets/fx/proj-poison.png"),
+}
+# Flight profiles: Ball arcs (fire/lightning) vs flat Waves (frost/poison).
+const FLIGHT := {
+	"default": {"peak": 70.0, "turns": 0.8, "dur": 0.42, "scale": 0.95},
+	"fire": {"peak": 130.0, "turns": 1.5, "dur": 0.46, "scale": 0.95},
+	"lightning": {"peak": 45.0, "turns": 0.5, "dur": 0.24, "scale": 0.9},
+	"frost": {"peak": 24.0, "turns": 0.0, "dur": 0.40, "scale": 1.15},
+	"poison": {"peak": 60.0, "turns": 0.0, "dur": 0.52, "scale": 1.15},
+}
+
+
+static func flight_duration(element: String) -> float:
+	var key := element if FLIGHT.has(element) else "default"
+	return float(FLIGHT[key]["dur"])
+
+
 const SHEEN_SHADER := preload("res://shaders/button_sheen.gdshader")
 const SHIMMER_SHADER := preload("res://shaders/frame_shimmer.gdshader")
 const GLOW_PULSE_SHADER := preload("res://shaders/glow_pulse.gdshader")
@@ -72,6 +96,7 @@ class FloatText:
 	var age := 0.0
 	var duration := 1.2
 	var rise := 54.0
+	var pop := true
 
 	func _process(delta: float) -> void:
 		if not visible:
@@ -87,8 +112,14 @@ class FloatText:
 		var t := clampf(age / duration, 0.0, 1.0)
 		var alpha := 1.0 - t * t
 		var y := -rise * t
-		draw_string(font, Vector2(-160.0, y), text, HORIZONTAL_ALIGNMENT_CENTER, 320.0,
+		# Impact pop: scale 1.5 -> 1.0 over the first 0.16 s (motion-gated).
+		var s := 1.0
+		if pop:
+			s = 1.0 + 0.5 * (1.0 - ease(minf(age / 0.16, 1.0), -1.6))
+		draw_set_transform(Vector2(0.0, y), 0.0, Vector2(s, s))
+		draw_string(font, Vector2(-160.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 320.0,
 				font_size, Color(color, alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func setup(state) -> void:
@@ -209,6 +240,7 @@ func burst(kind: String, pos: Vector2, scale := 1.0) -> void:
 	sprite.texture = atlas
 	sprite.hframes = frames
 	sprite.frame = 0
+	sprite.rotation = 0.0
 	sprite.position = pos
 	sprite.scale = Vector2.ONE * scale
 	sprite.modulate = Color(1, 1, 1, 1)
@@ -232,6 +264,7 @@ func float_text(pos: Vector2, text: String, color: Color, size := 22) -> void:
 	label.age = 0.0
 	label.duration = 1.25
 	label.rise = 0.0 if _reduced() else 54.0
+	label.pop = not _reduced()
 	label.visible = true
 	label.queue_redraw()
 
@@ -275,14 +308,14 @@ func coins(from: Vector2, to: Vector2, count: int, done: Callable = Callable()) 
 
 
 func projectile(from: Vector2, to: Vector2, kind: String, done: Callable = Callable()) -> void:
+	var key := kind if FLIGHT.has(kind) else "default"
 	if _reduced():
-		# Skip-to-impact: land the burst immediately, no travel.
-		burst(kind, to, 1.15)
+		# Skip-to-impact: land the impact immediately, no travel.
+		burst(kind if BURSTS.has(kind) else "spark", to, 1.15)
 		if done.is_valid():
 			done.call()
 		return
-	if not BURSTS.has(kind):
-		kind = "fire"
+	var profile: Dictionary = FLIGHT[key]
 	var sprite: Sprite2D = null
 	for s in _bursts:
 		if not s.visible:
@@ -290,21 +323,26 @@ func projectile(from: Vector2, to: Vector2, kind: String, done: Callable = Calla
 			break
 	if sprite == null:
 		return
-	sprite.texture = BURSTS[kind]
-	sprite.hframes = 4
+	sprite.texture = PROJ_SPRITES[key]
+	sprite.hframes = 1
+	sprite.vframes = 1
 	sprite.frame = 0
 	sprite.position = from
-	sprite.scale = Vector2.ONE * 0.85
+	sprite.scale = Vector2.ONE * float(profile["scale"])
 	sprite.modulate = Color(1, 1, 1, 1)
 	sprite.visible = true
+	var turns := float(profile["turns"])
+	if turns > 0.0 and randf() > 0.5:
+		turns = -turns
 	var cfg := {
 		"x0": from.x, "y0": from.y, "x1": to.x, "y1": to.y,
-		"peak": 60.0, "dur": 0.42, "turns": 0.0, "reduced": false,
+		"peak": float(profile["peak"]), "dur": float(profile["dur"]),
+		"turns": turns, "reduced": false,
 	}
 	_flights.append({
 		"sprite": sprite, "cfg": cfg, "native": _make_arc(cfg),
-		"t": 0.0, "kind": "projectile", "element": kind,
-		"done": done,
+		"t": 0.0, "kind": "projectile", "element": key,
+		"done": done, "scale": float(profile["scale"]),
 	})
 	_burst_life.erase(sprite)
 
@@ -486,13 +524,16 @@ func _update_flights(delta: float) -> void:
 			sprite.frame = int(absf(spin) / TAU * 8.0) % 8
 			sprite.scale = Vector2.ONE * float(sample["scale"])
 		else:
-			# Projectile: animate the elemental strip while travelling.
-			var f := clampi(int(t / dur * 4.0), 0, 3)
-			sprite.frame = f
-			sprite.scale = Vector2.ONE * 0.85
+			# Projectile: single-frame sprite; spin rotates it along the arc.
+			sprite.frame = 0
+			sprite.rotation = float(sample["spin"])
+			sprite.scale = Vector2.ONE * float(item.get("scale", 0.95))
 		if t >= dur:
 			if item["kind"] == "projectile":
-				burst(str(item["element"]), Vector2(item["cfg"]["x1"], item["cfg"]["y1"]), 1.15)
+				var el := str(item["element"])
+				burst(el if BURSTS.has(el) else "spark",
+					Vector2(item["cfg"]["x1"], item["cfg"]["y1"]), 1.15)
+			sprite.rotation = 0.0
 			sprite.visible = false
 			_burst_life.erase(sprite)
 			var done: Callable = item["done"]

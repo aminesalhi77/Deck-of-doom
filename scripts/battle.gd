@@ -222,13 +222,22 @@ func _tick_effects(card: Dictionary, side: String) -> bool:
 			card["strength"] = maxi(0, int(card["strength"]) - DOT_DAMAGE)
 			log_lines.append("%s takes %d %s damage." % [card["name"], DOT_DAMAGE, element])
 			_emit_fx(side, "damage", DOT_DAMAGE, element)
-			_decrement_effect(effects, element)
+			var remaining := _decrement_effect(effects, element)
+			_emit_fx(side, "decay", remaining, element)
+			if remaining <= 0:
+				_emit_fx(side, "break", 0, element)
 	var frozen := int(effects.get("frost", 0)) > 0
 	if frozen:
-		_decrement_effect(effects, "frost")
+		var frost_left := _decrement_effect(effects, "frost")
+		_emit_fx(side, "decay", frost_left, "frost")
+		if frost_left <= 0:
+			_emit_fx(side, "break", 0, "frost")
 	# Capture silence before ticking, so its last turn still suppresses passives.
 	if int(effects.get("lightning", 0)) > 0:
-		_decrement_effect(effects, "lightning")
+		var spark_left := _decrement_effect(effects, "lightning")
+		_emit_fx(side, "decay", spark_left, "lightning")
+		if spark_left <= 0:
+			_emit_fx(side, "break", 0, "lightning")
 	return frozen
 
 func _apply_passive(card: Dictionary, silenced: bool) -> void:
@@ -242,12 +251,13 @@ func _apply_passive(card: Dictionary, silenced: bool) -> void:
 		if int(card["strength"]) > old_strength:
 			log_lines.append("%s restores 1 Strength." % card["name"])
 
-func _decrement_effect(effects: Dictionary, element: String) -> void:
+func _decrement_effect(effects: Dictionary, element: String) -> int:
 	var remaining := int(effects.get(element, 0)) - 1
 	if remaining <= 0:
 		effects.erase(element)
-	else:
-		effects[element] = remaining
+		return 0
+	effects[element] = remaining
+	return remaining
 
 func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> void:
 	var attack := int(attacker["strength"])
@@ -261,7 +271,8 @@ func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> voi
 	var suffix := " · %d retaliation" % retaliation if retaliation > 0 else " · no retaliation"
 	log_lines.append("%s %s deals %d%s" % [side, attacker["name"], attack, suffix])
 	var strike_meta := {"ranged": str(attacker.get("type", "")) == "ranged",
-			"element": str(attacker.get("element", ""))}
+			"element": str(attacker.get("element", "")),
+			"reduced": bool(not is_player and guarding)}
 	_emit_fx("enemy" if is_player else "player", "damage", attack, "", strike_meta)
 	if retaliation > 0:
 		_emit_fx("player" if is_player else "enemy", "damage", retaliation, "",
