@@ -220,6 +220,17 @@ const UNIT_PORTRAITS := {
 	"howl_spectre": preload("res://assets/production/units/howl_spectre.png"),
 	"antler_wraith": preload("res://assets/production/units/antler_wraith.png"),
 	"storm_talon": preload("res://assets/production/units/storm_talon.png"),
+	# Mythical batch 2.
+	"oculus_titan": preload("res://assets/production/units/oculus_titan.png"),
+	"primordial_ooze": preload("res://assets/production/units/primordial_ooze.png"),
+	"grave_jackal": preload("res://assets/production/units/grave_jackal.png"),
+	"shade_stalker": preload("res://assets/production/units/shade_stalker.png"),
+	"graveforged": preload("res://assets/production/units/graveforged.png"),
+	"glimmerfae": preload("res://assets/production/units/glimmerfae.png"),
+	"sunwing_gryphon": preload("res://assets/production/units/sunwing_gryphon.png"),
+	"dawnwing_seraph": preload("res://assets/production/units/dawnwing_seraph.png"),
+	"piper_satyr": preload("res://assets/production/units/piper_satyr.png"),
+	"thunderhead": preload("res://assets/production/units/thunderhead.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
