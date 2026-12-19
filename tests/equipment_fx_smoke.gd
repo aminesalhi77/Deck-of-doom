@@ -1,0 +1,124 @@
+extends SceneTree
+
+var failures := 0
+
+const GAME = preload("res://scripts/game_state.gd")
+const BATTLE = preload("res://scripts/battle.gd")
+
+# Run: godot --headless --path . --script res://tests/equipment_fx_smoke.gd
+# Equipment abilities: piece fx (BDe Chest_artifacts_*), set abilities at
+# 2+ pieces (BDe Set_*), battle hooks (crit/evade/protect/shield/thorns/
+# lifesteal/regen/strike elements).
+func _initialize() -> void:
+	var game = GAME.new()
+	var battle = BATTLE.new()
+
+	# --- piece-level fx --------------------------------------------------
+	game.equipment["aegis_plate"] = "iron_golem"
+	var fx: Dictionary = game.equipment_fx("iron_golem")
+	_check(int(fx.get("shield", 0)) == 8, "an equipped piece grants its shield")
+	game.upgrades["aegis_plate"] = 2
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("shield", 0)) == 12, "upgrades scale pool fx (+2/level)")
+	game.upgrades.clear()
+
+	# --- fx pieces add no phantom STR ------------------------------------
+	var card := {"id": "iron_golem", "strength": 10, "element": "fire", "type": "melee"}
+	var modified: Dictionary = game.modified_card(card)
+	_check(int(modified["strength"]) == 10, "fx pieces add no phantom strength")
+
+	# --- set ability at two pieces ---------------------------------------
+	game.equipment.clear()
+	game.equipment["venom_fang"] = "iron_golem"
+	game.equipment["mire_cloak"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	var elements: Array = fx.get("strike_elements", [])
+	_check(elements == ["poison"], "two nightfall pieces grant the poison strikes")
+	game.equipment.clear()
+	game.equipment["aegis_plate"] = "iron_golem"
+	game.equipment["bastion_charm"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("shield", 0)) == 8 + 6,
+			"guardian set adds its shield tier at 2 pieces (8 piece + 6 set)")
+	_check(int(fx.get("protect", 0)) == 8,
+			"bastion piece keeps its own protect while the set adds shield")
+	modified = game.modified_card({"id": "iron_golem", "strength": 100, "element": "fire", "type": "melee"})
+	_check(int(modified["strength"]) == 105,
+			"two guardian pieces still grant the +5% STR combine bonus")
+
+	# --- battle hooks on raw strike dicts --------------------------------
+	battle.log_lines.clear()
+	var attacker := {"name": "Attacker", "type": "ranged", "strength": 8, "fx": {"crit": 100}}
+	var defender := {"name": "Defender", "type": "melee", "strength": 20, "fx": {}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender["strength"]) == 4, "100% crit doubles the blow (8 -> 16)")
+
+	attacker = {"name": "Attacker", "type": "ranged", "strength": 8, "fx": {}}
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {"evade": 100}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender["strength"]) == 20 and int(attacker["strength"]) == 8,
+			"100% evade sidesteps the strike entirely")
+
+	attacker = {"name": "Attacker", "type": "ranged", "strength": 8, "fx": {}}
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {"protect": 50}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender["strength"]) == 16, "50% protection halves incoming damage")
+
+	attacker = {"name": "Attacker", "type": "ranged", "strength": 8, "fx": {}}
+	defender = {"name": "Defender", "type": "melee", "strength": 20,
+			"fx": {"shield": 3}, "shield": 3, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender.get("shield", 0)) == 0 and int(defender["strength"]) == 15,
+			"shield pool absorbs first, then HP (8 = 3 shield + 5 HP)")
+
+	attacker = {"name": "Attacker", "type": "ranged", "strength": 8, "fx": {}}
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {"thorns": 4}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(attacker["strength"]) == 4, "thorns wounds the attacker for 4")
+
+	# lifesteal heals back, capped at max_strength
+	var stealer := battle._make_card({"name": "Stealer", "type": "ranged", "strength": 10,
+			"fx": {"lifesteal": 100}})
+	stealer["strength"] = 5
+	battle.log_lines.clear()
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {}, "effects": {}}
+	battle._strike(stealer, defender, "player", 0, 0)
+	_check(int(stealer["strength"]) == 10, "100% lifesteal heals the strike back, capped at max")
+
+	# set elements ride the strike through battle fx
+	battle.log_lines.clear()
+	attacker = {"name": "Attacker", "type": "ranged", "strength": 4,
+			"fx": {"strike_elements": ["fire"]}, "effects": {}}
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender.get("effects", {}).get("fire", 0)) > 0,
+			"set ability applies its element on strike")
+
+	# --- _make_card picks equipment fx up --------------------------------
+	game.equipment.clear()
+	game.equipment["warden_oath"] = "iron_golem"
+	battle.game_state = game
+	var made := battle._make_card({"id": "iron_golem", "name": "Golem", "type": "melee", "strength": 12})
+	_check(int(made.get("shield", 0)) == 14, "_make_card attaches the equipped shield pool")
+	_check(int(made.get("fx", {}).get("shield", 0)) == 14, "_make_card keeps the fx dict")
+
+	# --- regen ticks at the card's turn ----------------------------------
+	made["strength"] = 5
+	made["fx"] = {"regen": 3}
+	battle.log_lines.clear()
+	battle._tick_effects(made, "player", 0)
+	_check(int(made["strength"]) == 8, "regen restores Strength on the card's turn")
+
+	if failures == 0:
+		print("equipment fx smoke: all checks passed")
+	else:
+		print("equipment fx smoke: %d FAILED" % failures)
+	quit(failures)
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("  ok  ", message)
+	else:
+		failures += 1
+		print("FAIL  ", message)

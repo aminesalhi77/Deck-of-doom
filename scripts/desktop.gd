@@ -1428,11 +1428,19 @@ func _draw_desktop_inventory() -> void:
 			var progress: Dictionary = game.set_progress(card_id).get(set_name, {"pieces": 0, "bonus": 0})
 			var pieces := int(progress.get("pieces", 0))
 			var bonus_pct := int(progress.get("bonus", 0))
-			var set_label := "%s  %d / 3" % [str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces]
+			var set_size := 0
+			for artifact in GAME_STATE.ARTIFACTS:
+				if str(artifact.get("set", "")) == set_name:
+					set_size += 1
+			var set_label := "%s  %d / %d" % [str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces, set_size]
 			if bonus_pct > 0:
 				set_label += "  \u2192  +%d%%" % bonus_pct
 			_text(SANS, set_label, Rect2(rect.position.x + 6, 608, 238, 16),
 					10, GOLD if bonus_pct > 0 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			var ability_label := str(game.set_ability_label(set_name, pieces))
+			if ability_label != "":
+				_text(SANS, ability_label, Rect2(rect.position.x + 6, 624, 238, 14),
+						9, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(Rect2(rect.position.x + 20, 640, 210, 48), "UNEQUIP" if equipped else "EQUIP", false)
 		var cost: int = game.upgrade_cost(id)
 		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  \u00b7  %d" % cost, false)

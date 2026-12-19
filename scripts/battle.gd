@@ -128,13 +128,26 @@ func _make_card(source: Dictionary) -> Dictionary:
 	var card := source.duplicate(true)
 	card["max_strength"] = int(card["strength"])
 	card["effects"] = {}
-	card["fx"] = {}
-	card["shield"] = 0
+	# Merge source-carried fx with the equipment fx granted to this card.
+	var fx := {}
+	if source.get("fx") is Dictionary:
+		for key in source["fx"]:
+			fx[key] = source["fx"][key]
 	if game_state != null and source.has("id"):
-		var fx: Dictionary = game_state.equipment_fx(str(source["id"]))
-		if not fx.is_empty():
-			card["fx"] = fx
-			card["shield"] = int(fx.get("shield", 0))
+		var granted: Dictionary = game_state.equipment_fx(str(source["id"]))
+		for key in granted:
+			if granted[key] is Array:
+				var merged: Array = []
+				if fx.get(key) is Array:
+					merged = (fx[key] as Array).duplicate()
+				for entry in granted[key]:
+					if not merged.has(entry):
+						merged.append(entry)
+				fx[key] = merged
+			else:
+				fx[key] = int(fx.get(key, 0)) + int(granted[key])
+	card["fx"] = fx
+	card["shield"] = int(fx.get("shield", 0))
 	return card
 
 
@@ -421,6 +434,12 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 	if int(defender["strength"]) > 0:
 		_apply_element(defender, str(attacker.get("element", "")),
 				defender_side, defender_slot)
+		# Set abilities: equipped sets may also carry their own element
+		# (BDe Set_Fire / Set_Toxic / Set_Shock badges) on every strike.
+		for set_element in a_fx.get("strike_elements", []):
+			if str(set_element) != str(attacker.get("element", "")):
+				_apply_element(defender, str(set_element),
+						defender_side, defender_slot)
 
 
 func _apply_element(defender: Dictionary, element: String, side: String, slot: int) -> void:

@@ -166,6 +166,18 @@ const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE"
 	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
 	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
+# Set ABILITY (BDe Set_* model): at 2 pieces the set also grants its
+# ability alongside the STR% - elements ride the card's strikes, pools
+# merge with piece fx. Tiers index [2 pieces, 3 pieces, 4 pieces].
+const SET_ABILITIES := {
+	"ashen_circle": {"element": "fire"},
+	"stormcall": {"element": "lightning"},
+	"nightfall": {"element": "poison"},
+	"sunforged": {"element": "fire"},
+	"guardian": {"shield": [6, 10, 14]},
+	"divine": {"protect": [5, 8, 12]},
+	"revenant": {"lifesteal": [6, 10, 14]},
+}
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
 const FACTIONS := ["fire", "frost", "lightning", "poison"]
@@ -923,7 +935,57 @@ func equipment_fx(card_id: String) -> Dictionary:
 			else:
 				value += level
 			fx[key] = int(fx.get(key, 0)) + value
+	# Set abilities (BDe Set_* badges): 2+ pieces of one set on this card
+	# grant the set's ability on top of the STR% combine bonus.
+	var sets_worn := {}
+	for artifact in ARTIFACTS:
+		var aid: String = artifact["id"]
+		if equipment.get(aid, "") != card_id:
+			continue
+		var set_name := str(artifact.get("set", ""))
+		if set_name == "":
+			continue
+		sets_worn[set_name] = int(sets_worn.get(set_name, 0)) + 1
+	for set_name in sets_worn:
+		var pieces: int = int(sets_worn[set_name])
+		if pieces < 2:
+			continue
+		var ability: Dictionary = SET_ABILITIES.get(set_name, {})
+		if ability.is_empty():
+			continue
+		if ability.has("element"):
+			var elements: Array = fx.get("strike_elements", [])
+			var element := str(ability["element"])
+			if not elements.has(element):
+				elements.append(element)
+			fx["strike_elements"] = elements
+		for key in ["shield", "protect", "lifesteal"]:
+			if ability.has(key):
+				var tiers: Array = ability[key]
+				fx[key] = int(fx.get(key, 0)) + int(tiers[mini(pieces, 4) - 2])
 	return fx
+
+
+func set_ability_label(set_name: String, pieces: int) -> String:
+	if pieces < 2:
+		return ""
+	var ability: Dictionary = SET_ABILITIES.get(set_name, {})
+	if ability.is_empty():
+		return ""
+	if ability.has("element"):
+		return "STRIKES CARRY " + str(ability["element"]).to_upper()
+	for key in ["shield", "protect", "lifesteal"]:
+		if ability.has(key):
+			var tiers: Array = ability[key]
+			var value := int(tiers[mini(pieces, 4) - 2])
+			match key:
+				"shield":
+					return "+%d SHIELD AT START" % value
+				"protect":
+					return "-%d%% DAMAGE TAKEN" % value
+				"lifesteal":
+					return "+%d%% LIFESTEAL" % value
+	return ""
 
 
 func artifact_effect_label(artifact: Dictionary, level: int = 0) -> String:
