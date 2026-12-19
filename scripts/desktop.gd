@@ -159,6 +159,11 @@ const UNIT_PORTRAITS := {
 	"slinger": preload("res://assets/production/units/slinger.png"),
 	"veteran": preload("res://assets/production/units/veteran.png"),
 	"bowyer": preload("res://assets/production/units/bowyer.png"),
+	# Family variants: same archetype, element palette swap (batch 2).
+	"ember_scout": preload("res://assets/production/units/ember_scout.png"),
+	"frost_archer": preload("res://assets/production/units/frost_archer.png"),
+	"storm_slinger": preload("res://assets/production/units/storm_slinger.png"),
+	"grave_lancer": preload("res://assets/production/units/grave_lancer.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
