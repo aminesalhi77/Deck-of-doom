@@ -61,6 +61,10 @@ labels:
   `game_state.gd`); families share their archetype's category.
 - A codex screen will group owned cards under these ten headings
   (later pass — data is in place now).
+- **Target ~30 cards per category** (units + heroes both count toward
+  their category). Balance batches weight the lightest categories.
+- **Tone: serious, grim, imposing — never cute or kid-oriented** (user
+  rejected the kappa as too childish; no sly/cheeky mascot designs).
 - Mythical/legendary creatures (bigfoot, samurai, giant devils, ...) are
   welcome as units and later heroes; check the 116-name Black Deck
   roster (`game-ref/data/Shard_*.json`) before naming any subject.

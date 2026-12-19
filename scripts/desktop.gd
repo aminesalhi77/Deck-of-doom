@@ -236,12 +236,22 @@ const UNIT_PORTRAITS := {
 	"pazuzu": preload("res://assets/production/units/pazuzu.png"),
 	"rakshasa": preload("res://assets/production/units/rakshasa.png"),
 	"ammit": preload("res://assets/production/units/ammit.png"),
-	"kappa": preload("res://assets/production/units/kappa.png"),
 	"bunyip": preload("res://assets/production/units/bunyip.png"),
 	"taotie": preload("res://assets/production/units/taotie.png"),
 	"kikimora": preload("res://assets/production/units/kikimora.png"),
 	"lamassu": preload("res://assets/production/units/lamassu.png"),
 	"popobawa": preload("res://assets/production/units/popobawa.png"),
+	# Balance batch.
+	"crimson_dragon": preload("res://assets/production/units/crimson_dragon.png"),
+	"celestial_loong": preload("res://assets/production/units/celestial_loong.png"),
+	"monkey_king": preload("res://assets/production/units/monkey_king.png"),
+	"yurei": preload("res://assets/production/units/yurei.png"),
+	"leviathan": preload("res://assets/production/units/leviathan.png"),
+	"trench_stalker": preload("res://assets/production/units/trench_stalker.png"),
+	"gargoyle": preload("res://assets/production/units/gargoyle.png"),
+	"springheeled": preload("res://assets/production/units/springheeled.png"),
+	"drowned_prophet": preload("res://assets/production/units/drowned_prophet.png"),
+	"dune_wight": preload("res://assets/production/units/dune_wight.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
