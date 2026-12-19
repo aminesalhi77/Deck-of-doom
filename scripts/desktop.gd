@@ -100,6 +100,15 @@ const RELIC_ICONS = {
 	"bone_idol": preload("res://assets/production/equipment/bone_idol.png"),
 	"reaver_claw": preload("res://assets/production/equipment/reaver_claw.png"),
 	"soulchain": preload("res://assets/production/equipment/soulchain.png"),
+	"ice_wrap": preload("res://assets/production/equipment/ice_wrap.png"),
+	"frostbite_edge": preload("res://assets/production/equipment/frostbite_edge.png"),
+	"glacier_crown": preload("res://assets/production/equipment/glacier_crown.png"),
+	"splinter_dagger": preload("res://assets/production/equipment/splinter_dagger.png"),
+	"crystal_lance": preload("res://assets/production/equipment/crystal_lance.png"),
+	"shatter_axe": preload("res://assets/production/equipment/shatter_axe.png"),
+	"rally_horn": preload("res://assets/production/equipment/rally_horn.png"),
+	"frenzy_axe": preload("res://assets/production/equipment/frenzy_axe.png"),
+	"blood_oath_ring": preload("res://assets/production/equipment/blood_oath_ring.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")

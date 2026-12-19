@@ -151,12 +151,13 @@ func _make_card(source: Dictionary) -> Dictionary:
 	return card
 
 
-func _hurt(target: Dictionary, amount: int) -> int:
+func _hurt(target: Dictionary, amount: int, ignore_protect: bool = false) -> int:
 	# Applies equipment PROTECTION and the SHIELD pool, then HP damage.
 	# Returns the total damage consumed (shield absorbed + HP lost).
+	# PIERCING strikes (SHATTER set) skip protection entirely.
 	if amount <= 0:
 		return 0
-	var protect := int(target.get("fx", {}).get("protect", 0))
+	var protect := 0 if ignore_protect else int(target.get("fx", {}).get("protect", 0))
 	if protect > 0:
 		amount = int(floor(float(amount) * (100.0 - float(mini(protect, 100))) / 100.0))
 		if amount <= 0:
@@ -386,6 +387,13 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 	if crit > 0 and rng.randf() * 100.0 < float(crit):
 		attack *= 2
 		log_lines.append("%s lands a CRITICAL blow." % str(attacker["name"]))
+	# Equipment (WARHUNT set): SAVAGE frenzy adds damage below half Strength.
+	var savage := int(a_fx.get("savage", 0))
+	if savage > 0:
+		var savage_cap := int(attacker.get("max_strength", attacker["strength"]))
+		if savage_cap > 0 and int(attacker["strength"]) * 2 < savage_cap:
+			attack += int(floor(float(attack) * float(savage) / 100.0))
+			log_lines.append("%s flies into a FRENZY." % str(attacker["name"]))
 	var contact := str(attacker.get("type", "")) == "melee"
 	# Equipment: EVADE sidesteps the strike entirely — no damage, no counter.
 	var evade := int(d_fx.get("evade", 0))
@@ -395,7 +403,7 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 				{"slot": defender_slot, "attacker_slot": attacker_slot})
 		return
 	var pre_defender := int(defender["strength"])
-	var hit := _hurt(defender, attack)
+	var hit := _hurt(defender, attack, bool(a_fx.get("piercing", false)))
 	# Melee contact: the defender strikes back with its PRE-hit HP even as it
 	# falls — only a FROZEN card cannot counter.
 	var counter := 0

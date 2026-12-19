@@ -161,10 +161,32 @@ const ARTIFACTS = [
 		"set": "revenant", "ability": "Reap", "fx": {"lifesteal": 10}},
 	{"id": "soulchain", "name": "Soulchain", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "revenant", "ability": "Phase", "fx": {"evade": 15}},
+	# GLACIAL (frost set)
+	{"id": "ice_wrap", "name": "Ice Wrap", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "glacial", "ability": "Permafrost"},
+	{"id": "frostbite_edge", "name": "Frostbite Edge", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "glacial", "ability": "Bite of Winter"},
+	{"id": "glacier_crown", "name": "Glacier Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "glacial", "ability": "Heart of Ice"},
+	# SHATTER (piercing set - strikes slip past protection)
+	{"id": "splinter_dagger", "name": "Splinter Dagger", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "shatter", "ability": "Sunder"},
+	{"id": "crystal_lance", "name": "Crystal Lance", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "shatter", "ability": "Shatterpoint"},
+	{"id": "shatter_axe", "name": "Shatter Axe", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "shatter", "ability": "Rending Blow"},
+	# WARHUNT (savage set - frenzy below half strength)
+	{"id": "rally_horn", "name": "Rally Horn", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "warhunt", "ability": "War Cry"},
+	{"id": "frenzy_axe", "name": "Frenzy Axe", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "warhunt", "ability": "Frenzy"},
+	{"id": "blood_oath_ring", "name": "Blood Oath Ring", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "warhunt", "ability": "Blood Oath"},
 ]
 const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
 	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
-	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT"}
+	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT",
+	"glacial": "GLACIAL", "shatter": "SHATTER", "warhunt": "WARHUNT"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
 # Set ABILITY (BDe Set_* model): at 2 pieces the set also grants its
 # ability alongside the STR% - elements ride the card's strikes, pools
@@ -177,6 +199,9 @@ const SET_ABILITIES := {
 	"guardian": {"shield": [6, 10, 14]},
 	"divine": {"protect": [5, 8, 12]},
 	"revenant": {"lifesteal": [6, 10, 14]},
+	"glacial": {"element": "frost"},
+	"shatter": {"piercing": true},
+	"warhunt": {"savage": [40, 60, 80]},
 }
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
@@ -959,10 +984,12 @@ func equipment_fx(card_id: String) -> Dictionary:
 			if not elements.has(element):
 				elements.append(element)
 			fx["strike_elements"] = elements
-		for key in ["shield", "protect", "lifesteal"]:
+		for key in ["shield", "protect", "lifesteal", "savage"]:
 			if ability.has(key):
 				var tiers: Array = ability[key]
 				fx[key] = int(fx.get(key, 0)) + int(tiers[mini(pieces, 4) - 2])
+		if ability.get("piercing", false):
+			fx["piercing"] = true
 	return fx
 
 
@@ -974,7 +1001,9 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 		return ""
 	if ability.has("element"):
 		return "STRIKES CARRY " + str(ability["element"]).to_upper()
-	for key in ["shield", "protect", "lifesteal"]:
+	if ability.get("piercing", false):
+		return "STRIKES IGNORE PROTECTION"
+	for key in ["shield", "protect", "lifesteal", "savage"]:
 		if ability.has(key):
 			var tiers: Array = ability[key]
 			var value := int(tiers[mini(pieces, 4) - 2])
@@ -985,6 +1014,8 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 					return "-%d%% DAMAGE TAKEN" % value
 				"lifesteal":
 					return "+%d%% LIFESTEAL" % value
+				"savage":
+					return "+%d%% DAMAGE BELOW HALF" % value
 	return ""
 
 

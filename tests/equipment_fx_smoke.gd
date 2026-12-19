@@ -102,6 +102,39 @@ func _initialize() -> void:
 	_check(int(made.get("shield", 0)) == 14, "_make_card attaches the equipped shield pool")
 	_check(int(made.get("fx", {}).get("shield", 0)) == 14, "_make_card keeps the fx dict")
 
+	# --- new set mechanics: glacial / shatter / warhunt ------------------
+	game.equipment.clear()
+	game.equipment["ice_wrap"] = "iron_golem"
+	game.equipment["frostbite_edge"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(fx.get("strike_elements", []) == ["frost"], "two glacial pieces grant frost strikes")
+	game.equipment.clear()
+	game.equipment["splinter_dagger"] = "iron_golem"
+	game.equipment["shatter_axe"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(fx.get("piercing", false) == true, "two shatter pieces grant piercing")
+	# piercing strikes ignore protection
+	attacker = {"name": "Attacker", "type": "ranged", "strength": 8, "fx": {"piercing": true}}
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {"protect": 50}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender["strength"]) == 12, "piercing bypasses protection (8 full damage)")
+	game.equipment.clear()
+	game.equipment["rally_horn"] = "iron_golem"
+	game.equipment["frenzy_axe"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("savage", 0)) == 40, "two warhunt pieces grant the savage tier")
+	# savage adds damage only below half strength
+	attacker = battle._make_card({"name": "Frenzied", "type": "ranged", "strength": 10, "fx": {"savage": 40}})
+	attacker["strength"] = 4
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {}, "effects": {}}
+	battle.log_lines.clear()
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender["strength"]) == 15, "savage adds 40% below half strength (4 -> 5)")
+	attacker = {"name": "Fresh", "type": "ranged", "strength": 10, "fx": {"savage": 40}, "max_strength": 10}
+	defender = {"name": "Defender", "type": "melee", "strength": 20, "fx": {}, "effects": {}}
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(defender["strength"]) == 10, "savage stays quiet at full strength")
+
 	# --- regen ticks at the card's turn ----------------------------------
 	made["strength"] = 5
 	made["fx"] = {"regen": 3}
