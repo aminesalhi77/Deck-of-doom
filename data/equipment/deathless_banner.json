@@ -1,0 +1,13 @@
+{
+  "id": "deathless_banner",
+  "name": "Deathless Banner",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "challenge",
+  "ability": "No Retreat",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/deathless_banner.png"
+}

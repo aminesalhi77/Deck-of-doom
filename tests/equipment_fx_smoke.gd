@@ -295,6 +295,17 @@ func _initialize() -> void:
 	battle.player_field = []
 	battle.enemy_field = []
 
+	# --- four pieces of one set reach the top tier -----------------------
+	game.equipment.clear()
+	game.equipment["everflame_heart"] = "iron_golem"
+	game.equipment["ankh_relic"] = "iron_golem"
+	game.equipment["rebirth_bracelet"] = "iron_golem"
+	game.equipment["pilgrim_staff"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("resurrect", 0)) == 60,
+			"four secondwind pieces reach the top resurrect tier")
+	game.equipment.clear()
+
 	# --- regen ticks at the card's turn ----------------------------------
 	made["strength"] = 5
 	made["fx"] = {"regen": 3}

@@ -137,6 +137,16 @@ const RELIC_ICONS = {
 	"war_drum": preload("res://assets/production/equipment/war_drum.png"),
 	"sealing_knife": preload("res://assets/production/equipment/sealing_knife.png"),
 	"dispel_glyph": preload("res://assets/production/equipment/dispel_glyph.png"),
+	"rebirth_bracelet": preload("res://assets/production/equipment/rebirth_bracelet.png"),
+	"pilgrim_staff": preload("res://assets/production/equipment/pilgrim_staff.png"),
+	"charge_boots": preload("res://assets/production/equipment/charge_boots.png"),
+	"siege_pauldron": preload("res://assets/production/equipment/siege_pauldron.png"),
+	"duelist_bracelet": preload("res://assets/production/equipment/duelist_bracelet.png"),
+	"deathless_banner": preload("res://assets/production/equipment/deathless_banner.png"),
+	"death_mask": preload("res://assets/production/equipment/death_mask.png"),
+	"legion_tome": preload("res://assets/production/equipment/legion_tome.png"),
+	"severing_belt": preload("res://assets/production/equipment/severing_belt.png"),
+	"dispel_scroll": preload("res://assets/production/equipment/dispel_scroll.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")

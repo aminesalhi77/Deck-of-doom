@@ -1,0 +1,13 @@
+{
+  "id": "pilgrim_staff",
+  "name": "Pilgrim Staff",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "secondwind",
+  "ability": "Kindled Path",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/pilgrim_staff.png"
+}

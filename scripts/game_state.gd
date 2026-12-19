@@ -249,6 +249,31 @@ const ARTIFACTS = [
 		"set": "nullify", "ability": "Sever"},
 	{"id": "dispel_glyph", "name": "Dispelling Glyph", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
 		"set": "nullify", "ability": "Unmake"},
+	# SECONDWIND grows to4: bracelet + staff shapes
+	{"id": "rebirth_bracelet", "name": "Rebirth Bracelet", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "secondwind", "ability": "Circlet of Return"},
+	{"id": "pilgrim_staff", "name": "Pilgrim Staff", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "secondwind", "ability": "Kindled Path"},
+	# ONSLAUGHT grows to4: boots + pauldron shapes
+	{"id": "charge_boots", "name": "Charge Boots", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "onslaught", "ability": "Stampede"},
+	{"id": "siege_pauldron", "name": "Siege Pauldron", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "onslaught", "ability": "Battering Shoulder"},
+	# CHALLENGE grows to4: bracelet + second banner
+	{"id": "duelist_bracelet", "name": "Duelist Bracelet", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "challenge", "ability": "Dare"},
+	{"id": "deathless_banner", "name": "Deathless Banner", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "challenge", "ability": "No Retreat"},
+	# WARHOST grows to4: mask + tome shapes
+	{"id": "death_mask", "name": "Death Mask", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "warhost", "ability": "March Mask"},
+	{"id": "legion_tome", "name": "Legion Tome", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "warhost", "ability": "Legion Codex"},
+	# NULLIFY grows to4: belt + scroll shapes
+	{"id": "severing_belt", "name": "Severing Belt", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "nullify", "ability": "Sever"},
+	{"id": "dispel_scroll", "name": "Dispel Scroll", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "nullify", "ability": "Banishing Script"},
 ]
 const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
 	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
