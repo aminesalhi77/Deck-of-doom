@@ -48,6 +48,39 @@ def main():
             f.write("\n")
     n_hero = sum(1 for c in cards.values() if c["hero"])
     print(f"exported {len(cards)} cards ({n_hero} heroes) to data/cards/")
+    export_equipment(src)
+
+def export_equipment(src):
+    """One JSON per equipment piece: data/equipment/<id>.json."""
+    import re as _re
+    m = _re.search(r"const ARTIFACTS = \[\n(.*?)\n\]", src, _re.S)
+    if not m:
+        sys.exit("ARTIFACTS const not found")
+    out = os.path.join(ROOT, "data", "equipment")
+    os.makedirs(out, exist_ok=True)
+    n = 0
+    for dm in _re.finditer(r'\{"id": "([a-z_]+)", ([^}]*)\}', m.group(1)):
+        body = dm.group(0)
+        def field(key, cast=str):
+            f = _re.search(r'"%s": "?([^",}]+)"?' % key, body)
+            return cast(f.group(1)) if f else None
+        piece = {
+            "id": dm.group(1),
+            "name": field("name"),
+            "flat": field("flat", int),
+            "percent": field("percent", int),
+            "price": field("price", int),
+            "rarity": field("rarity"),
+            "set": field("set"),
+            "ability": field("ability"),
+            "icon": f"assets/production/equipment/{dm.group(1)}.png",
+        }
+        with open(os.path.join(out, piece["id"] + ".json"), "w") as f:
+            json.dump(piece, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        n += 1
+    print(f"exported {n} equipment pieces to data/equipment/")
+
 
 if __name__ == "__main__":
     main()

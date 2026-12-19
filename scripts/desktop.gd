@@ -74,9 +74,12 @@ const BUTTON_PRIMARY_HOVER = preload("res://assets/ui/buttons/primary-hover.png"
 const BUTTON_SECONDARY = preload("res://assets/ui/buttons/secondary.png")
 const BUTTON_SECONDARY_HOVER = preload("res://assets/ui/buttons/secondary-hover.png")
 const RELIC_ICONS = {
-	"ember_idol": preload("res://assets/production/shop/icon-ember-idol.png"),
-	"tide_charm": preload("res://assets/production/shop/icon-tide-charm.png"),
-	"grave_bell": preload("res://assets/production/shop/icon-grave-bell.png"),
+	"ash_blade": preload("res://assets/production/equipment/ash_blade.png"),
+	"ward_plate": preload("res://assets/production/equipment/ward_plate.png"),
+	"rune_seal": preload("res://assets/production/equipment/rune_seal.png"),
+	"ember_idol": preload("res://assets/production/equipment/ember_idol.png"),
+	"tide_charm": preload("res://assets/production/equipment/tide_charm.png"),
+	"grave_bell": preload("res://assets/production/equipment/grave_bell.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")

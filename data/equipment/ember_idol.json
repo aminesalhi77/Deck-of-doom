@@ -1,0 +1,11 @@
+{
+  "id": "ember_idol",
+  "name": "Ember Idol",
+  "flat": 2,
+  "percent": 0,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "ashen_circle",
+  "ability": "Cinder Heart",
+  "icon": "assets/production/equipment/ember_idol.png"
+}

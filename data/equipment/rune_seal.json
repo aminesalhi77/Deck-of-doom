@@ -1,0 +1,11 @@
+{
+  "id": "rune_seal",
+  "name": "Rune Seal",
+  "flat": 0,
+  "percent": 10,
+  "price": 0,
+  "rarity": "common",
+  "set": "standard",
+  "ability": "Ward Rune",
+  "icon": "assets/production/equipment/rune_seal.png"
+}

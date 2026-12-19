@@ -1,0 +1,11 @@
+{
+  "id": "grave_bell",
+  "name": "Grave Bell",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "ashen_circle",
+  "ability": "Toll of the Grave",
+  "icon": "assets/production/equipment/grave_bell.png"
+}
