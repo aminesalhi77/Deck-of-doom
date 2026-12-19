@@ -1,0 +1,13 @@
+{
+  "id": "sentinel",
+  "name": "Mist Sentinel",
+  "category": "ABYSS",
+  "type": "melee",
+  "element": null,
+  "strength": 10,
+  "rarity": "common",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/sentinel.png"
+}

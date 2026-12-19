@@ -1,0 +1,13 @@
+{
+  "id": "enkidu",
+  "name": "Enkidu",
+  "category": "WASTELAND",
+  "type": "melee",
+  "element": null,
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/enkidu.png"
+}

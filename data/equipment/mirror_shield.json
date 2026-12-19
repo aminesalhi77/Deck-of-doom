@@ -1,0 +1,15 @@
+{
+  "id": "mirror_shield",
+  "name": "Mirror Shield",
+  "flat": 0,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "guardian",
+  "ability": "Riposte",
+  "fx": {
+    "thorns": 6
+  },
+  "effect": "+6 THORNS",
+  "icon": "assets/production/equipment/mirror_shield.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cuchulainn",
+  "name": "Cuchulainn",
+  "category": "FOREST",
+  "type": "melee",
+  "element": "fire",
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/cuchulainn.png"
+}

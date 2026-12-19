@@ -1,0 +1,13 @@
+{
+  "id": "thorn_gauntlets",
+  "name": "Thorn Gauntlets",
+  "flat": 2,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "bramble",
+  "ability": "Bramble Grip",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/thorn_gauntlets.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "carrion_baron",
+  "name": "Carrion Baron",
+  "category": "DESERT",
+  "type": "melee",
+  "element": null,
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/carrion_baron.png"
+}

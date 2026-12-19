@@ -1,0 +1,13 @@
+{
+  "id": "joan_of_arc",
+  "name": "Joan of Arc",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "fire",
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/joan_of_arc.png"
+}

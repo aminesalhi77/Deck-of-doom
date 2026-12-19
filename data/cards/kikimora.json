@@ -1,0 +1,13 @@
+{
+  "id": "kikimora",
+  "name": "Kikimora",
+  "category": "SWAMP",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/kikimora.png"
+}

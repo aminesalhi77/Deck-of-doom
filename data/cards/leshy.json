@@ -1,0 +1,13 @@
+{
+  "id": "leshy",
+  "name": "Leshy",
+  "category": "FOREST",
+  "type": "melee",
+  "element": "poison",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/leshy.png"
+}

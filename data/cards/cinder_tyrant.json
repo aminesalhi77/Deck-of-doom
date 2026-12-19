@@ -1,0 +1,13 @@
+{
+  "id": "cinder_tyrant",
+  "name": "Cinder Tyrant",
+  "category": "ABYSS",
+  "type": "melee",
+  "element": "fire",
+  "strength": 19,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/cinder_tyrant.png"
+}

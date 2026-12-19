@@ -1,0 +1,13 @@
+{
+  "id": "mansa_musa",
+  "name": "Mansa Musa",
+  "category": "DESERT",
+  "type": "melee",
+  "element": null,
+  "strength": 16,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/mansa_musa.png"
+}

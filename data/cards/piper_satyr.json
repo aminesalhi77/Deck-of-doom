@@ -1,0 +1,13 @@
+{
+  "id": "piper_satyr",
+  "name": "Piper Satyr",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/piper_satyr.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "prince_marko",
+  "name": "Prince Marko",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": null,
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/prince_marko.png"
+}

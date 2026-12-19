@@ -1,0 +1,13 @@
+{
+  "id": "drowned_colossus",
+  "name": "Drowned Colossus",
+  "category": "ABYSS",
+  "type": "melee",
+  "element": "poison",
+  "strength": 16,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/drowned_colossus.png"
+}

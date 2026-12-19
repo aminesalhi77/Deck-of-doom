@@ -1,0 +1,13 @@
+{
+  "id": "davy_jones",
+  "name": "Davy Jones",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "frost",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/davy_jones.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "warden",
+  "name": "Ash Warden",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "fire",
+  "strength": 12,
+  "rarity": "common",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/warden.png"
+}

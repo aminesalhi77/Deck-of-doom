@@ -1,0 +1,13 @@
+{
+  "id": "venom_scout",
+  "name": "Venom Scout",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 10,
+  "rarity": "rare",
+  "passive": null,
+  "family": "scout",
+  "hero": false,
+  "portrait": "assets/production/units/venom_scout.png"
+}

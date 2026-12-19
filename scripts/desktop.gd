@@ -74,9 +74,59 @@ const BUTTON_PRIMARY_HOVER = preload("res://assets/ui/buttons/primary-hover.png"
 const BUTTON_SECONDARY = preload("res://assets/ui/buttons/secondary.png")
 const BUTTON_SECONDARY_HOVER = preload("res://assets/ui/buttons/secondary-hover.png")
 const RELIC_ICONS = {
-	"ember_idol": preload("res://assets/production/shop/icon-ember-idol.png"),
-	"tide_charm": preload("res://assets/production/shop/icon-tide-charm.png"),
-	"grave_bell": preload("res://assets/production/shop/icon-grave-bell.png"),
+	"ash_blade": preload("res://assets/production/equipment/ash_blade.png"),
+	"ward_plate": preload("res://assets/production/equipment/ward_plate.png"),
+	"rune_seal": preload("res://assets/production/equipment/rune_seal.png"),
+	"ember_idol": preload("res://assets/production/equipment/ember_idol.png"),
+	"tide_charm": preload("res://assets/production/equipment/tide_charm.png"),
+	"grave_bell": preload("res://assets/production/equipment/grave_bell.png"),
+	"volt_scepter": preload("res://assets/production/equipment/volt_scepter.png"),
+	"thunder_wrap": preload("res://assets/production/equipment/thunder_wrap.png"),
+	"tempest_crown": preload("res://assets/production/equipment/tempest_crown.png"),
+	"venom_fang": preload("res://assets/production/equipment/venom_fang.png"),
+	"mire_cloak": preload("res://assets/production/equipment/mire_cloak.png"),
+	"miasma_urn": preload("res://assets/production/equipment/miasma_urn.png"),
+	"dawn_edge": preload("res://assets/production/equipment/dawn_edge.png"),
+	"solar_amulet": preload("res://assets/production/equipment/solar_amulet.png"),
+	"pyre_crown": preload("res://assets/production/equipment/pyre_crown.png"),
+	"ember_gauntlet": preload("res://assets/production/equipment/ember_gauntlet.png"),
+	"aegis_plate": preload("res://assets/production/equipment/aegis_plate.png"),
+	"bastion_charm": preload("res://assets/production/equipment/bastion_charm.png"),
+	"mirror_shield": preload("res://assets/production/equipment/mirror_shield.png"),
+	"warden_oath": preload("res://assets/production/equipment/warden_oath.png"),
+	"dawn_talisman": preload("res://assets/production/equipment/dawn_talisman.png"),
+	"judgment_eye": preload("res://assets/production/equipment/judgment_eye.png"),
+	"martyr_sigil": preload("res://assets/production/equipment/martyr_sigil.png"),
+	"bone_idol": preload("res://assets/production/equipment/bone_idol.png"),
+	"reaver_claw": preload("res://assets/production/equipment/reaver_claw.png"),
+	"soulchain": preload("res://assets/production/equipment/soulchain.png"),
+	"ice_wrap": preload("res://assets/production/equipment/ice_wrap.png"),
+	"frostbite_edge": preload("res://assets/production/equipment/frostbite_edge.png"),
+	"glacier_crown": preload("res://assets/production/equipment/glacier_crown.png"),
+	"splinter_dagger": preload("res://assets/production/equipment/splinter_dagger.png"),
+	"crystal_lance": preload("res://assets/production/equipment/crystal_lance.png"),
+	"shatter_axe": preload("res://assets/production/equipment/shatter_axe.png"),
+	"rally_horn": preload("res://assets/production/equipment/rally_horn.png"),
+	"frenzy_axe": preload("res://assets/production/equipment/frenzy_axe.png"),
+	"blood_oath_ring": preload("res://assets/production/equipment/blood_oath_ring.png"),
+	"shadow_boots": preload("res://assets/production/equipment/shadow_boots.png"),
+	"night_veil": preload("res://assets/production/equipment/night_veil.png"),
+	"wraith_shroud": preload("res://assets/production/equipment/wraith_shroud.png"),
+	"thorn_gauntlets": preload("res://assets/production/equipment/thorn_gauntlets.png"),
+	"briar_armor": preload("res://assets/production/equipment/briar_armor.png"),
+	"bramble_helm": preload("res://assets/production/equipment/bramble_helm.png"),
+	"storm_ring": preload("res://assets/production/equipment/storm_ring.png"),
+	"voltaic_orb": preload("res://assets/production/equipment/voltaic_orb.png"),
+	"stormcaller_idol": preload("res://assets/production/equipment/stormcaller_idol.png"),
+	"soul_pendant": preload("res://assets/production/equipment/soul_pendant.png"),
+	"soul_scythe": preload("res://assets/production/equipment/soul_scythe.png"),
+	"headsman_hood": preload("res://assets/production/equipment/headsman_hood.png"),
+	"purge_censer": preload("res://assets/production/equipment/purge_censer.png"),
+	"sanctified_flask": preload("res://assets/production/equipment/sanctified_flask.png"),
+	"absolution_chalice": preload("res://assets/production/equipment/absolution_chalice.png"),
+	"prayer_beads": preload("res://assets/production/equipment/prayer_beads.png"),
+	"mending_robe": preload("res://assets/production/equipment/mending_robe.png"),
+	"serenity_stone": preload("res://assets/production/equipment/serenity_stone.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")
@@ -318,6 +368,28 @@ const UNIT_PORTRAITS := {
 	"griffin": preload("res://assets/production/units/griffin.png"),
 	"quetzalcoatl": preload("res://assets/production/units/quetzalcoatl.png"),
 	"anubis": preload("res://assets/production/units/anubis.png"),
+	"kali": preload("res://assets/production/units/kali.png"),
+	"dangun": preload("res://assets/production/units/dangun.png"),
+	"ash_hyena": preload("res://assets/production/units/ash_hyena.png"),
+	"plague_beak": preload("res://assets/production/units/plague_beak.png"),
+	"totem_warden": preload("res://assets/production/units/totem_warden.png"),
+	"sand_vulture": preload("res://assets/production/units/sand_vulture.png"),
+	"spore_hag": preload("res://assets/production/units/spore_hag.png"),
+	"thor": preload("res://assets/production/units/thor.png"),
+	"ifrit": preload("res://assets/production/units/ifrit.png"),
+	"zahhak": preload("res://assets/production/units/zahhak.png"),
+	"kupe": preload("res://assets/production/units/kupe.png"),
+	"gilgamesh": preload("res://assets/production/units/gilgamesh.png"),
+	"maui": preload("res://assets/production/units/maui.png"),
+	"prince_marko": preload("res://assets/production/units/prince_marko.png"),
+	"hela": preload("res://assets/production/units/hela.png"),
+	"rostam": preload("res://assets/production/units/rostam.png"),
+	"namaka": preload("res://assets/production/units/namaka.png"),
+	"nimrod": preload("res://assets/production/units/nimrod.png"),
+	"enkidu": preload("res://assets/production/units/enkidu.png"),
+	"grave_duelist": preload("res://assets/production/units/grave_duelist.png"),
+	"dock_brawler": preload("res://assets/production/units/dock_brawler.png"),
+	"peak_raider": preload("res://assets/production/units/peak_raider.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
@@ -369,6 +441,7 @@ var arena_viewport: SubViewport = null
 var arena_totem_spin: Node3D = null
 # Market showcase pedestals and the purchase celebration.
 var shop_showcases: Array = []
+var shop_page := 0
 var shop_fx_index := -1
 var shop_fx_t := 0.0
 # Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
@@ -1366,7 +1439,13 @@ func _draw_desktop_inventory() -> void:
 				12, RARITY_COLORS.get(rarity, GOLD), HORIZONTAL_ALIGNMENT_CENTER)
 		draw_texture_rect(RELIC_ICONS.get(id, ICONS["forge"]), Rect2(rect.position.x + 75, 411, 100, 100), false)
 		_text(SERIF_BOLD, "%s  +%d" % [item["name"], level], Rect2(rect.position.x + 10, 527, 230, 26), 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
-		var bonus := "+%d STRENGTH" % (int(item["flat"]) + level) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
+		var bonus := ""
+		if int(item["flat"]) > 0:
+			bonus = "+%d STRENGTH" % (int(item["flat"]) + level)
+		elif int(item["percent"]) > 0:
+			bonus = "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
+		else:
+			bonus = game.artifact_effect_label(item, level)
 		_text(SANS, "%s  ·  %s" % [str(item.get("ability", "")), bonus], Rect2(rect.position.x + 6, 560, 238, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		var owner_label := "Unequipped" if owner == "" else "Equipped: " + str(game.card_by_id(owner).get("name", "Unknown"))
 		_text(SANS, owner_label, Rect2(rect.position.x + 10, 586, 230, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1376,11 +1455,19 @@ func _draw_desktop_inventory() -> void:
 			var progress: Dictionary = game.set_progress(card_id).get(set_name, {"pieces": 0, "bonus": 0})
 			var pieces := int(progress.get("pieces", 0))
 			var bonus_pct := int(progress.get("bonus", 0))
-			var set_label := "%s  %d / 3" % [str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces]
+			var set_size := 0
+			for artifact in GAME_STATE.ARTIFACTS:
+				if str(artifact.get("set", "")) == set_name:
+					set_size += 1
+			var set_label := "%s  %d / %d" % [str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces, set_size]
 			if bonus_pct > 0:
 				set_label += "  \u2192  +%d%%" % bonus_pct
 			_text(SANS, set_label, Rect2(rect.position.x + 6, 608, 238, 16),
 					10, GOLD if bonus_pct > 0 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			var ability_label := str(game.set_ability_label(set_name, pieces))
+			if ability_label != "":
+				_text(SANS, ability_label, Rect2(rect.position.x + 6, 624, 238, 14),
+						9, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(Rect2(rect.position.x + 20, 640, 210, 48), "UNEQUIP" if equipped else "EQUIP", false)
 		var cost: int = game.upgrade_cost(id)
 		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  \u00b7  %d" % cost, false)
@@ -2506,6 +2593,9 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 			30, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "HP", Rect2(inner_x, rect.position.y + 274, inner_w, 16), 10, MUTED,
 			HORIZONTAL_ALIGNMENT_CENTER)
+	if int(card.get("shield", 0)) > 0:
+		_text(SANS, "SHIELD %d" % int(card["shield"]), Rect2(inner_x, rect.position.y + 290, inner_w, 14),
+				11, Color("66c9e8"), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
@@ -3519,11 +3609,11 @@ func _draw_desktop_shop() -> void:
 	_draw_page_backdrop(SHOP_FRONT)
 	_section_header("THE MARKET", "Tokens and equipment", "Summon tokens by the crate, plus permanent equipment sorted by rarity. Each relic can be owned once.")
 	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	var sale: Array = []
-	for artifact in GAME_STATE.ARTIFACTS:
-		if int(artifact.get("price", 0)) > 0:
-			sale.append(artifact)
+	var sale := _shop_page_items()
+	var all_sale := _shop_sale_items()
 	var all_owned := true
+	for owned_check in all_sale:
+		all_owned = all_owned and game.artifacts_owned.has(str(owned_check["id"]))
 	for i in range(sale.size()):
 		var item: Dictionary = sale[i]
 		var id: String = item["id"]
@@ -3560,7 +3650,13 @@ func _draw_desktop_shop() -> void:
 				draw_texture_rect(FX_COINS, Rect2(coin_x, coin_y, 74, 74), false, Color(1, 1, 1, 1.0 - rise * 0.85))
 			draw_rect(rect, Color(1, 0.95, 0.8, 0.35 * (1.0 - fx)))
 		_text(SERIF_BOLD, item["name"], Rect2(rect.position.x + 20, 516, 456, 32), 23, INK, HORIZONTAL_ALIGNMENT_CENTER)
-		var bonus := "+%d STRENGTH" % int(item["flat"]) if int(item["flat"]) > 0 else "+%d%% BASE STRENGTH" % int(item["percent"])
+		var bonus := ""
+		if int(item["flat"]) > 0:
+			bonus = "+%d STRENGTH" % int(item["flat"])
+		elif int(item["percent"]) > 0:
+			bonus = "+%d%% BASE STRENGTH" % int(item["percent"])
+		else:
+			bonus = game.artifact_effect_label(item)
 		_text(SANS, bonus, Rect2(rect.position.x + 20, 556, 456, 22), 14, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		if owned:
 			_text(SANS, "IN COLLECTION", Rect2(rect.position.x + 20, 604, 456, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -3569,6 +3665,11 @@ func _draw_desktop_shop() -> void:
 			draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 168, 598, 30, 30), false)
 			_text(SANS, "%d COINS" % int(item["price"]), Rect2(rect.position.x + 208, 603, 140, 24), 15, GOLD)
 			_draw_button(Rect2(rect.position.x + 73, 660, 350, 56), "BUY RELIC", true)
+	var page_total := ceili(float(all_sale.size()) / 3.0)
+	if page_total > 1:
+		_text(SANS, "RELICS  ·  PAGE %d / %d" % [shop_page + 1, page_total], Rect2(305, 274, 420, 26), 14, GOLD)
+		_text(SANS, "\u2039", Rect2(175, 470, 70, 100), 46, GOLD if shop_page > 0 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "\u203a", Rect2(1850, 470, 70, 100), 46, GOLD if shop_page < page_total - 1 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if all_owned:
 		_text(SANS, "Every relic has been claimed. Win battles to fund the next expedition.", Rect2(305, 800, 1565, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
@@ -3822,10 +3923,19 @@ func _desktop_shop_click(pos: Vector2) -> void:
 		notice = ""
 		modal = "store"
 		return
-	var sale: Array = []
-	for artifact in GAME_STATE.ARTIFACTS:
-		if int(artifact.get("price", 0)) > 0:
-			sale.append(artifact)
+	var all_sale := _shop_sale_items()
+	var page_total := ceili(float(all_sale.size()) / 3.0)
+	if page_total > 1 and Rect2(175, 470, 70, 100).has_point(pos) and shop_page > 0:
+		shop_page -= 1
+		_build_shop_showcases()
+		notice = ""
+		return
+	if page_total > 1 and Rect2(1850, 470, 70, 100).has_point(pos) and shop_page < page_total - 1:
+		shop_page += 1
+		_build_shop_showcases()
+		notice = ""
+		return
+	var sale := _shop_page_items()
 	for i in range(sale.size()):
 		var rect := Rect2(305 + i * 526, 330, 496, 430)
 		if Rect2(rect.position.x + 73, 660, 350, 56).has_point(pos):
@@ -3856,10 +3966,27 @@ func _shop_sale_ids() -> Array:
 			ids.append(str(artifact["id"]))
 	return ids
 
+func _shop_sale_items() -> Array:
+	var sale: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0:
+			sale.append(artifact)
+	return sale
+
+
+func _shop_page_items() -> Array:
+	var sale := _shop_sale_items()
+	var start := shop_page * 3
+	return sale.slice(start, mini(start + 3, sale.size()))
+
+
 func _build_shop_showcases() -> void:
-	# Three pedestal vignettes: shared GLB plinth, billboarded relic icon, warm/cool light.
-	var sale_ids := _shop_sale_ids()
-	for tier in range(sale_ids.size()):
+	# Three pedestal vignettes per market page: shared GLB plinth, billboarded relic icon.
+	for old_view in shop_showcases:
+		(old_view["view"] as Node).queue_free()
+	shop_showcases.clear()
+	var page_items := _shop_page_items()
+	for tier in range(page_items.size()):
 		var view := SubViewport.new()
 		view.size = Vector2i(240, 240)
 		view.transparent_bg = true
@@ -3889,7 +4016,7 @@ func _build_shop_showcases() -> void:
 		quad.size = Vector2(1.15, 1.15)
 		icon_quad.mesh = quad
 		var icon_mat := StandardMaterial3D.new()
-		icon_mat.albedo_texture = RELIC_ICONS.get(str(sale_ids[tier]), ICONS["shop"])
+		icon_mat.albedo_texture = RELIC_ICONS.get(str(page_items[tier]["id"]), ICONS["shop"])
 		icon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		icon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		icon_quad.material_override = icon_mat

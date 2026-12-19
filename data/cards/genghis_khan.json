@@ -1,0 +1,13 @@
+{
+  "id": "genghis_khan",
+  "name": "Genghis Khan",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/genghis_khan.png"
+}

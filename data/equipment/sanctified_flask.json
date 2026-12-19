@@ -1,0 +1,13 @@
+{
+  "id": "sanctified_flask",
+  "name": "Sanctified Flask",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "purge",
+  "ability": "Ashwater",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/sanctified_flask.png"
+}

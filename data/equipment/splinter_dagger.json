@@ -1,0 +1,13 @@
+{
+  "id": "splinter_dagger",
+  "name": "Splinter Dagger",
+  "flat": 2,
+  "percent": 0,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "shatter",
+  "ability": "Sunder",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/splinter_dagger.png"
+}

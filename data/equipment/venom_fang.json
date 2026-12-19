@@ -1,0 +1,13 @@
+{
+  "id": "venom_fang",
+  "name": "Venom Fang",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "nightfall",
+  "ability": "Toxin Bite",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/venom_fang.png"
+}

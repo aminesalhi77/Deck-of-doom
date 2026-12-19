@@ -1,0 +1,13 @@
+{
+  "id": "storm_slinger",
+  "name": "Storm Slinger",
+  "category": "DESERT",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 10,
+  "rarity": "rare",
+  "passive": null,
+  "family": "slinger",
+  "hero": false,
+  "portrait": "assets/production/units/storm_slinger.png"
+}

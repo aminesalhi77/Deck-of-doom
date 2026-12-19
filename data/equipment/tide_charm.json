@@ -1,0 +1,13 @@
+{
+  "id": "tide_charm",
+  "name": "Tide Charm",
+  "flat": 0,
+  "percent": 8,
+  "price": 320,
+  "rarity": "rare",
+  "set": "ashen_circle",
+  "ability": "Undertow",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/tide_charm.png"
+}

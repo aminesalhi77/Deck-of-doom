@@ -1,0 +1,13 @@
+{
+  "id": "yellow_mustache",
+  "name": "Yellow Mustache",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": null,
+  "strength": 14,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/yellow_mustache.png"
+}

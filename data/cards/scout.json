@@ -1,0 +1,13 @@
+{
+  "id": "scout",
+  "name": "Ruin Scout",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 8,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "scout",
+  "hero": false,
+  "portrait": "assets/production/units/scout.png"
+}

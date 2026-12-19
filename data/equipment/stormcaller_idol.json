@@ -1,0 +1,13 @@
+{
+  "id": "stormcaller_idol",
+  "name": "Stormcaller Idol",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "chainvolt",
+  "ability": "Tempest Call",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/stormcaller_idol.png"
+}

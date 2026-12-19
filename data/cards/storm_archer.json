@@ -1,0 +1,13 @@
+{
+  "id": "storm_archer",
+  "name": "Storm Archer",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 9,
+  "rarity": "rare",
+  "passive": null,
+  "family": "archer",
+  "hero": false,
+  "portrait": "assets/production/units/storm_archer.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "sand_vulture",
+  "name": "Sand Vulture",
+  "category": "DESERT",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/sand_vulture.png"
+}

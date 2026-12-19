@@ -1,0 +1,13 @@
+{
+  "id": "zahhak",
+  "name": "Zahhak",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/zahhak.png"
+}

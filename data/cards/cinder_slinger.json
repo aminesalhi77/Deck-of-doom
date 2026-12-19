@@ -1,0 +1,13 @@
+{
+  "id": "cinder_slinger",
+  "name": "Cinder Slinger",
+  "category": "DESERT",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "slinger",
+  "hero": false,
+  "portrait": "assets/production/units/cinder_slinger.png"
+}

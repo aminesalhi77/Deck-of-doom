@@ -1,0 +1,13 @@
+{
+  "id": "slinger",
+  "name": "Stone Slinger",
+  "category": "DESERT",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 8,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "slinger",
+  "hero": false,
+  "portrait": "assets/production/units/slinger.png"
+}

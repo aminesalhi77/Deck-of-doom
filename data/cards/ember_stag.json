@@ -1,0 +1,13 @@
+{
+  "id": "ember_stag",
+  "name": "Ember Stag",
+  "category": "FOREST",
+  "type": "melee",
+  "element": "fire",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/ember_stag.png"
+}

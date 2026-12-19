@@ -1,0 +1,13 @@
+{
+  "id": "tide_wraith",
+  "name": "Tide Wraith",
+  "category": "ISLAND",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 11,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/tide_wraith.png"
+}

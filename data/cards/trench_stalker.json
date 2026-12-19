@@ -1,0 +1,13 @@
+{
+  "id": "trench_stalker",
+  "name": "Trench Stalker",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "poison",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/trench_stalker.png"
+}

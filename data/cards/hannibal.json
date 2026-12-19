@@ -1,0 +1,13 @@
+{
+  "id": "hannibal",
+  "name": "Hannibal",
+  "category": "CITY",
+  "type": "melee",
+  "element": null,
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/hannibal.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "crimson_dragon",
+  "name": "Crimson Dragon",
+  "category": "WASTELAND",
+  "type": "melee",
+  "element": "fire",
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/crimson_dragon.png"
+}

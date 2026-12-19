@@ -1,0 +1,13 @@
+{
+  "id": "absolution_chalice",
+  "name": "Absolution Chalice",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "purge",
+  "ability": "Absolution",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/absolution_chalice.png"
+}

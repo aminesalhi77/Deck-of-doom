@@ -1,0 +1,13 @@
+{
+  "id": "frostbite_edge",
+  "name": "Frostbite Edge",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "glacial",
+  "ability": "Bite of Winter",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/frostbite_edge.png"
+}

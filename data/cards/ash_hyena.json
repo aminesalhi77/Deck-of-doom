@@ -1,0 +1,13 @@
+{
+  "id": "ash_hyena",
+  "name": "Ash Hyena",
+  "category": "WASTELAND",
+  "type": "melee",
+  "element": null,
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/ash_hyena.png"
+}

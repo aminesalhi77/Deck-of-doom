@@ -1,0 +1,13 @@
+{
+  "id": "dawn_edge",
+  "name": "Dawn Edge",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "sunforged",
+  "ability": "First Light",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/dawn_edge.png"
+}

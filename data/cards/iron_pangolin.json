@@ -1,0 +1,13 @@
+{
+  "id": "iron_pangolin",
+  "name": "Iron Pangolin",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/iron_pangolin.png"
+}

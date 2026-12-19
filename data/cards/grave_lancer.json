@@ -1,0 +1,13 @@
+{
+  "id": "grave_lancer",
+  "name": "Grave Lancer",
+  "category": "CRYPT",
+  "type": "melee",
+  "element": "poison",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": "lancer",
+  "hero": false,
+  "portrait": "assets/production/units/grave_lancer.png"
+}

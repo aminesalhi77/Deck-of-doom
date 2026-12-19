@@ -1,0 +1,13 @@
+{
+  "id": "soul_scythe",
+  "name": "Soul Scythe",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "soulreap",
+  "ability": "Harvest",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/soul_scythe.png"
+}

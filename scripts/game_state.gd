@@ -2,60 +2,84 @@ extends RefCounted
 ## Persistent collection and campaign progress. Combat has no save side effects.
 
 const SAVE_PATH = "user://deck_of_doom_save.json"
-const HERO = {"id": "wayfarer", "category": "HAVEN", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
+const HERO = {"id": "wayfarer", "category": "CITY", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
 
 # Hero roster (grows toward 20): HERO stays the active hero; HEROES is
 # the codex pool. Heroes count toward their category.
-const DARK_KNIGHT = {"id": "dark_knight", "category": "DEEP", "name": "Dark Knight", "strength": 18, "type": "melee", "element": "frost", "rarity": "legendary"}
+const DARK_KNIGHT = {"id": "dark_knight", "category": "ABYSS", "name": "Dark Knight", "strength": 18, "type": "melee", "element": "frost", "rarity": "legendary"}
 # Cultural legends (country pride program): famous heroes from real
 # nations — a player who finds their country's legend keeps playing.
 # Target ~6 heroes per category (counted inside the ~30 per category).
-const HANNIBAL = {"id": "hannibal", "category": "HAVEN", "name": "Hannibal", "strength": 18, "type": "melee", "rarity": "legendary"}
-const DIDO = {"id": "dido", "category": "HAVEN", "name": "Dido", "strength": 16, "type": "ranged", "rarity": "legendary"}
-const DAVY_JONES = {"id": "davy_jones", "category": "REEF", "name": "Davy Jones", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
-const LEONIDAS = {"id": "leonidas", "category": "SPIRE", "name": "Leonidas", "strength": 18, "type": "melee", "rarity": "legendary"}
-const JOAN_OF_ARC = {"id": "joan_of_arc", "category": "SANCTUM", "name": "Joan of Arc", "strength": 16, "type": "melee", "element": "fire", "rarity": "legendary"}
-const GENGHIS_KHAN = {"id": "genghis_khan", "category": "BADLANDS", "name": "Genghis Khan", "strength": 18, "type": "ranged", "element": "fire", "rarity": "legendary"}
-const THOR = {"id": "thor", "category": "SPIRE", "name": "Thor", "strength": 19, "type": "melee", "element": "lightning", "rarity": "legendary"}
-const SINBAD = {"id": "sinbad", "category": "DUNE", "name": "Sinbad", "strength": 16, "type": "melee", "rarity": "legendary"}
-const LA_LLORONA = {"id": "la_llorona", "category": "FEN", "name": "La Llorona", "strength": 15, "type": "ranged", "element": "frost", "rarity": "legendary"}
-const CUCHULAINN = {"id": "cuchulainn", "category": "GROVE", "name": "Cuchulainn", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
-const AL_KAHINA = {"id": "al_kahina", "category": "BADLANDS", "name": "Al-Kahina", "strength": 17, "type": "melee", "rarity": "legendary"}
-const AH_PUCH = {"id": "ah_puch", "category": "BARROW", "name": "Ah Puch", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
-const YAMA = {"id": "yama", "category": "BARROW", "name": "Yama", "strength": 17, "type": "melee", "rarity": "legendary"}
-const PERSEPHONE = {"id": "persephone", "category": "BARROW", "name": "Persephone", "strength": 15, "type": "ranged", "element": "poison", "rarity": "legendary"}
-const SANGO = {"id": "sango", "category": "GROVE", "name": "Sango", "strength": 17, "type": "melee", "element": "lightning", "rarity": "legendary"}
-const MAUI = {"id": "maui", "category": "REEF", "name": "Maui", "strength": 17, "type": "melee", "element": "fire", "rarity": "legendary"}
-const DANGUN = {"id": "dangun", "category": "HAVEN", "name": "Dangun", "strength": 16, "type": "melee", "element": "lightning", "rarity": "legendary"}
-const MANSA_MUSA = {"id": "mansa_musa", "category": "DUNE", "name": "Mansa Musa", "strength": 16, "type": "melee", "rarity": "legendary"}
-const SCYLLA = {"id": "scylla", "category": "DEEP", "name": "Scylla", "strength": 18, "type": "melee", "element": "poison", "rarity": "legendary"}
-const DAGON = {"id": "dagon", "category": "DEEP", "name": "Dagon", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
-const ABZU = {"id": "abzu", "category": "DEEP", "name": "Abzu", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"}
-const JORMUNGANDR = {"id": "jormungandr", "category": "DEEP", "name": "Jormungandr", "strength": 19, "type": "melee", "element": "frost", "rarity": "legendary"}
-const ABYSS_PHANTOM = {"id": "abyss_phantom", "category": "DEEP", "name": "Abyss Phantom", "strength": 16, "type": "ranged", "rarity": "legendary"}
-const KELPIE = {"id": "kelpie", "category": "FEN", "name": "Kelpie", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
-const JOROGUMO = {"id": "jorogumo", "category": "FEN", "name": "Jorogumo", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
-const BOG_QUEEN = {"id": "bog_queen", "category": "FEN", "name": "Bog Queen", "strength": 15, "type": "ranged", "rarity": "legendary"}
-const WISP_SOVEREIGN = {"id": "wisp_sovereign", "category": "FEN", "name": "Wisp Sovereign", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
-const SLUAGH = {"id": "sluagh", "category": "FEN", "name": "Sluagh", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
-const WENDIGO = {"id": "wendigo", "category": "GROVE", "name": "Wendigo", "strength": 18, "type": "melee", "rarity": "legendary"}
-const HYAKUME = {"id": "hyakume", "category": "SPIRE", "name": "Hyakume", "strength": 17, "type": "ranged", "element": "fire", "rarity": "legendary"}
-const GRIFFIN = {"id": "griffin", "category": "SPIRE", "name": "Griffin", "strength": 18, "type": "melee", "rarity": "legendary"}
-const QUETZALCOATL = {"id": "quetzalcoatl", "category": "SANCTUM", "name": "Quetzalcoatl", "strength": 17, "type": "melee", "rarity": "legendary"}
-const ANUBIS = {"id": "anubis", "category": "SANCTUM", "name": "Anubis", "strength": 17, "type": "melee", "element": "poison", "rarity": "legendary"}
-const KALI = {"id": "kali", "category": "SANCTUM", "name": "Kali", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI]
+const HANNIBAL = {"id": "hannibal", "category": "CITY", "name": "Hannibal", "strength": 18, "type": "melee", "rarity": "legendary"}
+const DIDO = {"id": "dido", "category": "CITY", "name": "Dido", "strength": 16, "type": "ranged", "rarity": "legendary"}
+const DAVY_JONES = {"id": "davy_jones", "category": "ISLAND", "name": "Davy Jones", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
+const LEONIDAS = {"id": "leonidas", "category": "MOUNTAIN", "name": "Leonidas", "strength": 18, "type": "melee", "rarity": "legendary"}
+const JOAN_OF_ARC = {"id": "joan_of_arc", "category": "TEMPLE", "name": "Joan of Arc", "strength": 16, "type": "melee", "element": "fire", "rarity": "legendary"}
+const GENGHIS_KHAN = {"id": "genghis_khan", "category": "WASTELAND", "name": "Genghis Khan", "strength": 18, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const THOR = {"id": "thor", "category": "MOUNTAIN", "name": "Thor", "strength": 19, "type": "melee", "element": "lightning", "rarity": "legendary"}
+const SINBAD = {"id": "sinbad", "category": "DESERT", "name": "Sinbad", "strength": 16, "type": "melee", "rarity": "legendary"}
+const LA_LLORONA = {"id": "la_llorona", "category": "SWAMP", "name": "La Llorona", "strength": 15, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const CUCHULAINN = {"id": "cuchulainn", "category": "FOREST", "name": "Cuchulainn", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const AL_KAHINA = {"id": "al_kahina", "category": "WASTELAND", "name": "Al-Kahina", "strength": 17, "type": "melee", "rarity": "legendary"}
+const AH_PUCH = {"id": "ah_puch", "category": "CRYPT", "name": "Ah Puch", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const YAMA = {"id": "yama", "category": "CRYPT", "name": "Yama", "strength": 17, "type": "melee", "rarity": "legendary"}
+const PERSEPHONE = {"id": "persephone", "category": "CRYPT", "name": "Persephone", "strength": 15, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const SANGO = {"id": "sango", "category": "FOREST", "name": "Sango", "strength": 17, "type": "melee", "element": "lightning", "rarity": "legendary"}
+const MAUI = {"id": "maui", "category": "ISLAND", "name": "Maui", "strength": 17, "type": "melee", "element": "fire", "rarity": "legendary"}
+const DANGUN = {"id": "dangun", "category": "CITY", "name": "Dangun", "strength": 16, "type": "melee", "element": "lightning", "rarity": "legendary"}
+const MANSA_MUSA = {"id": "mansa_musa", "category": "DESERT", "name": "Mansa Musa", "strength": 16, "type": "melee", "rarity": "legendary"}
+const SCYLLA = {"id": "scylla", "category": "ABYSS", "name": "Scylla", "strength": 18, "type": "melee", "element": "poison", "rarity": "legendary"}
+const DAGON = {"id": "dagon", "category": "ABYSS", "name": "Dagon", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
+const ABZU = {"id": "abzu", "category": "ABYSS", "name": "Abzu", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const JORMUNGANDR = {"id": "jormungandr", "category": "ABYSS", "name": "Jormungandr", "strength": 19, "type": "melee", "element": "frost", "rarity": "legendary"}
+const ABYSS_PHANTOM = {"id": "abyss_phantom", "category": "ABYSS", "name": "Abyss Phantom", "strength": 16, "type": "ranged", "rarity": "legendary"}
+const KELPIE = {"id": "kelpie", "category": "SWAMP", "name": "Kelpie", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
+const JOROGUMO = {"id": "jorogumo", "category": "SWAMP", "name": "Jorogumo", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const BOG_QUEEN = {"id": "bog_queen", "category": "SWAMP", "name": "Bog Queen", "strength": 15, "type": "ranged", "rarity": "legendary"}
+const WISP_SOVEREIGN = {"id": "wisp_sovereign", "category": "SWAMP", "name": "Wisp Sovereign", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const SLUAGH = {"id": "sluagh", "category": "SWAMP", "name": "Sluagh", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const WENDIGO = {"id": "wendigo", "category": "FOREST", "name": "Wendigo", "strength": 18, "type": "melee", "rarity": "legendary"}
+const HYAKUME = {"id": "hyakume", "category": "FOREST", "name": "Hyakume", "strength": 17, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const GRIFFIN = {"id": "griffin", "category": "MOUNTAIN", "name": "Griffin", "strength": 18, "type": "melee", "rarity": "legendary"}
+const QUETZALCOATL = {"id": "quetzalcoatl", "category": "TEMPLE", "name": "Quetzalcoatl", "strength": 17, "type": "melee", "rarity": "legendary"}
+const ANUBIS = {"id": "anubis", "category": "TEMPLE", "name": "Anubis", "strength": 17, "type": "melee", "element": "poison", "rarity": "legendary"}
+const KALI = {"id": "kali", "category": "TEMPLE", "name": "Kali", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const IFRIT = {"id": "ifrit", "category": "WASTELAND", "name": "Ifrit", "strength": 17, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const ZAHHAK = {"id": "zahhak", "category": "WASTELAND", "name": "Zahhak", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const KUPE = {"id": "kupe", "category": "ISLAND", "name": "Kupe", "strength": 17, "type": "ranged", "rarity": "legendary"}
+const GILGAMESH = {"id": "gilgamesh", "category": "DESERT", "name": "Gilgamesh", "strength": 18, "type": "melee", "rarity": "legendary"}
+const PRINCE_MARKO = {"id": "prince_marko", "category": "MOUNTAIN", "name": "Prince Marko", "strength": 17, "type": "melee", "rarity": "legendary"}
+const HELA = {"id": "hela", "category": "CRYPT", "name": "Hela", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const ROSTAM = {"id": "rostam", "category": "DESERT", "name": "Rostam", "strength": 18, "type": "melee", "rarity": "legendary"}
+const NAMAKA = {"id": "namaka", "category": "ISLAND", "name": "Namaka", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const NIMROD = {"id": "nimrod", "category": "WASTELAND", "name": "Nimrod", "strength": 17, "type": "ranged", "rarity": "legendary"}
+const ENKIDU = {"id": "enkidu", "category": "WASTELAND", "name": "Enkidu", "strength": 17, "type": "melee", "rarity": "legendary"}
+const KRISHNA = {"id": "krishna", "category": "TEMPLE", "name": "Krishna", "strength": 17, "type": "ranged", "element": "lightning", "rarity": "legendary"}
+const ARCHANGEL_MICHAEL = {"id": "archangel_michael", "category": "TEMPLE", "name": "Archangel Michael", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const ARTEMIS = {"id": "artemis", "category": "FOREST", "name": "Artemis", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const LESHY = {"id": "leshy", "category": "FOREST", "name": "Leshy", "strength": 17, "type": "melee", "element": "poison", "rarity": "legendary"}
+const MULAN = {"id": "mulan", "category": "CITY", "name": "Mulan", "strength": 16, "type": "melee", "rarity": "legendary"}
+const ROBIN_HOOD = {"id": "robin_hood", "category": "CITY", "name": "Robin Hood", "strength": 16, "type": "ranged", "rarity": "legendary"}
+const VALKYRIE = {"id": "valkyrie", "category": "CRYPT", "name": "Valkyrie", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const OSIRIS = {"id": "osiris", "category": "CRYPT", "name": "Osiris", "strength": 17, "type": "melee", "rarity": "legendary"}
+const SARGON = {"id": "sargon", "category": "DESERT", "name": "Sargon", "strength": 17, "type": "melee", "rarity": "legendary"}
+const SHAMASH = {"id": "shamash", "category": "DESERT", "name": "Shamash", "strength": 17, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const TAGALOA = {"id": "tagaloa", "category": "ISLAND", "name": "Tagaloa", "strength": 17, "type": "ranged", "rarity": "legendary"}
+const MANANNAN = {"id": "manannan", "category": "ISLAND", "name": "Manannan", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const LOKI = {"id": "loki", "category": "MOUNTAIN", "name": "Loki", "strength": 16, "type": "melee", "element": "poison", "rarity": "legendary"}
+const SIEGFRIED = {"id": "siegfried", "category": "MOUNTAIN", "name": "Siegfried", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, ZAHHAK, KUPE, GILGAMESH, PRINCE_MARKO, HELA, ROSTAM, NAMAKA, NIMROD, ENKIDU, KRISHNA, ARCHANGEL_MICHAEL, ARTEMIS, LESHY, MULAN, ROBIN_HOOD, VALKYRIE, OSIRIS, SARGON, SHAMASH, TAGALOA, MANANNAN, LOKI, SIEGFRIED]
 const UNITS = [
-	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
-	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
-	{"id": "guard", "category": "HAVEN", "name": "Iron Guard", "strength": 14, "type": "melee", "element": "lightning", "rarity": "common"},
-	{"id": "archer", "category": "GROVE", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "archer"},
-	{"id": "lancer", "category": "BARROW", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common", "family": "lancer"},
-	{"id": "slinger", "category": "DUNE", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon", "family": "slinger"},
-	{"id": "veteran", "category": "HAVEN", "name": "Gate Veteran", "strength": 13, "type": "melee", "passive": "regenerate", "rarity": "rare"},
-	{"id": "bowyer", "category": "FEN", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
-	{"id": "sentinel", "category": "DEEP", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
-	{"id": "hunter", "category": "FEN", "name": "Marsh Hunter", "strength": 9, "type": "ranged", "element": "fire", "rarity": "rare"},
+	{"id": "warden", "category": "MOUNTAIN", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
+	{"id": "scout", "category": "WASTELAND", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
+	{"id": "guard", "category": "CITY", "name": "Iron Guard", "strength": 14, "type": "melee", "element": "lightning", "rarity": "common"},
+	{"id": "archer", "category": "FOREST", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "archer"},
+	{"id": "lancer", "category": "CRYPT", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common", "family": "lancer"},
+	{"id": "slinger", "category": "DESERT", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon", "family": "slinger"},
+	{"id": "veteran", "category": "CITY", "name": "Gate Veteran", "strength": 13, "type": "melee", "passive": "regenerate", "rarity": "rare"},
+	{"id": "bowyer", "category": "SWAMP", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	{"id": "sentinel", "category": "ABYSS", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
+	{"id": "hunter", "category": "SWAMP", "name": "Marsh Hunter", "strength": 9, "type": "ranged", "element": "fire", "rarity": "rare"},
 ]
 const STAGES = [
 	{"name": "The Broken Road", "subtitle": "The first crossing", "hero": 10, "units": [5, 6, 5, 7, 6, 6, 7, 8]},
@@ -91,9 +115,144 @@ const ARTIFACTS = [
 		"set": "ashen_circle", "ability": "Undertow"},
 	{"id": "grave_bell", "name": "Grave Bell", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "ashen_circle", "ability": "Toll of the Grave"},
+	# STORMCALL (lightning set)
+	{"id": "volt_scepter", "name": "Volt Scepter", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "stormcall", "ability": "Thunder Lash"},
+	{"id": "thunder_wrap", "name": "Thunder Wrap", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "stormcall", "ability": "Charge Coil"},
+	{"id": "tempest_crown", "name": "Tempest Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "stormcall", "ability": "Eye of the Storm"},
+	# NIGHTFALL (poison set)
+	{"id": "venom_fang", "name": "Venom Fang", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "nightfall", "ability": "Toxin Bite"},
+	{"id": "mire_cloak", "name": "Mire Cloak", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "nightfall", "ability": "Bog Shroud"},
+	{"id": "miasma_urn", "name": "Miasma Urn", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "nightfall", "ability": "Pestilence"},
+	# SUNFORGED (fire set — four pieces, the only set that can reach +15%)
+	{"id": "ember_gauntlet", "name": "Ember Gauntlet", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "sunforged", "ability": "Cinder Grip"},
+	{"id": "solar_amulet", "name": "Solar Amulet", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "sunforged", "ability": "Sun Ward"},
+	{"id": "dawn_edge", "name": "Dawn Edge", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "sunforged", "ability": "First Light"},
+	{"id": "pyre_crown", "name": "Pyre Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "sunforged", "ability": "Crown of Pyres"},
+	# GUARDIAN (defense set - four pieces, BDe-style battle effects)
+	{"id": "aegis_plate", "name": "Aegis Plate", "flat": 0, "percent": 0, "price": 120, "rarity": "common",
+		"set": "guardian", "ability": "Guard", "fx": {"shield": 8}},
+	{"id": "bastion_charm", "name": "Bastion Charm", "flat": 0, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "guardian", "ability": "Sanctum", "fx": {"protect": 8}},
+	{"id": "mirror_shield", "name": "Mirror Shield", "flat": 0, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "guardian", "ability": "Riposte", "fx": {"thorns": 6}},
+	{"id": "warden_oath", "name": "Warden Oath", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "guardian", "ability": "Aegis Vow", "fx": {"shield": 14}},
+	# DIVINE (light set)
+	{"id": "dawn_talisman", "name": "Dawn Talisman", "flat": 0, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "divine", "ability": "Solace", "fx": {"regen": 5}},
+	{"id": "judgment_eye", "name": "Judgment Eye", "flat": 0, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "divine", "ability": "Smite", "fx": {"crit": 10}},
+	{"id": "martyr_sigil", "name": "Martyr Sigil", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "divine", "ability": "Martyr", "fx": {"lifesteal": 12}},
+	# REVENANT (death set)
+	{"id": "bone_idol", "name": "Bone Idol", "flat": 0, "percent": 0, "price": 120, "rarity": "common",
+		"set": "revenant", "ability": "Grudge", "fx": {"thorns": 4}},
+	{"id": "reaver_claw", "name": "Reaver Claw", "flat": 0, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "revenant", "ability": "Reap", "fx": {"lifesteal": 10}},
+	{"id": "soulchain", "name": "Soulchain", "flat": 0, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "revenant", "ability": "Phase", "fx": {"evade": 15}},
+	# GLACIAL (frost set)
+	{"id": "ice_wrap", "name": "Ice Wrap", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "glacial", "ability": "Permafrost"},
+	{"id": "frostbite_edge", "name": "Frostbite Edge", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "glacial", "ability": "Bite of Winter"},
+	{"id": "glacier_crown", "name": "Glacier Crown", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "glacial", "ability": "Heart of Ice"},
+	# SHATTER (piercing set - strikes slip past protection)
+	{"id": "splinter_dagger", "name": "Splinter Dagger", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "shatter", "ability": "Sunder"},
+	{"id": "crystal_lance", "name": "Crystal Lance", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "shatter", "ability": "Shatterpoint"},
+	{"id": "shatter_axe", "name": "Shatter Axe", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "shatter", "ability": "Rending Blow"},
+	# WARHUNT (savage set - frenzy below half strength)
+	{"id": "rally_horn", "name": "Rally Horn", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "warhunt", "ability": "War Cry"},
+	{"id": "frenzy_axe", "name": "Frenzy Axe", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "warhunt", "ability": "Frenzy"},
+	{"id": "blood_oath_ring", "name": "Blood Oath Ring", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "warhunt", "ability": "Blood Oath"},
+	# GHOSTWALK (stealth set)
+	{"id": "shadow_boots", "name": "Shadow Boots", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "ghostwalk", "ability": "Silent Step"},
+	{"id": "night_veil", "name": "Night Veil", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "ghostwalk", "ability": "Darkwind"},
+	{"id": "wraith_shroud", "name": "Wraith Shroud", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "ghostwalk", "ability": "Wraithform"},
+	# BRAMBLE (thorns set)
+	{"id": "thorn_gauntlets", "name": "Thorn Gauntlets", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "bramble", "ability": "Bramble Grip"},
+	{"id": "briar_armor", "name": "Briar Armor", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "bramble", "ability": "Thornmail"},
+	{"id": "bramble_helm", "name": "Bramble Helm", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "bramble", "ability": "Wild Crown"},
+	# CHAINVOLT (chain-arc set)
+	{"id": "storm_ring", "name": "Storm Ring", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "chainvolt", "ability": "Arc Link"},
+	{"id": "voltaic_orb", "name": "Voltaic Orb", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "chainvolt", "ability": "Forked Bolt"},
+	{"id": "stormcaller_idol", "name": "Stormcaller Idol", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "chainvolt", "ability": "Tempest Call"},
+	# SOULREAP (execute set - bonus damage vs weak foes)
+	{"id": "soul_pendant", "name": "Soul Pendant", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "soulreap", "ability": "Last Rites"},
+	{"id": "soul_scythe", "name": "Soul Scythe", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "soulreap", "ability": "Harvest"},
+	{"id": "headsman_hood", "name": "Headsman Hood", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "soulreap", "ability": "Final Verdict"},
+	# PURGE (cleanse set - wards burn and poison each turn)
+	{"id": "purge_censer", "name": "Purge Censer", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "purge", "ability": "Incense"},
+	{"id": "sanctified_flask", "name": "Sanctified Flask", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "purge", "ability": "Ashwater"},
+	{"id": "absolution_chalice", "name": "Absolution Chalice", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "purge", "ability": "Absolution"},
+	# SERENE (regeneration set)
+	{"id": "prayer_beads", "name": "Prayer Beads", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "serene", "ability": "Still Mind"},
+	{"id": "mending_robe", "name": "Mending Robe", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "serene", "ability": "Knit Wounds"},
+	{"id": "serenity_stone", "name": "Serenity Stone", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "serene", "ability": "Perfect Calm"},
 ]
-const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE"}
+const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
+	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
+	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT",
+	"glacial": "GLACIAL", "shatter": "SHATTER", "warhunt": "WARHUNT",
+	"ghostwalk": "GHOSTWALK", "bramble": "BRAMBLE", "chainvolt": "CHAINVOLT",
+	"soulreap": "SOULREAP", "purge": "PURGE", "serene": "SERENE"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
+# Set ABILITY (BDe Set_* model): at 2 pieces the set also grants its
+# ability alongside the STR% - elements ride the card's strikes, pools
+# merge with piece fx. Tiers index [2 pieces, 3 pieces, 4 pieces].
+const SET_ABILITIES := {
+	"ashen_circle": {"element": "fire"},
+	"stormcall": {"element": "lightning"},
+	"nightfall": {"element": "poison"},
+	"sunforged": {"element": "fire"},
+	"guardian": {"shield": [6, 10, 14]},
+	"divine": {"protect": [5, 8, 12]},
+	"revenant": {"lifesteal": [6, 10, 14]},
+	"glacial": {"element": "frost"},
+	"shatter": {"piercing": true},
+	"warhunt": {"savage": [40, 60, 80]},
+	"ghostwalk": {"stealth": true},
+	"bramble": {"thorns": [4, 8, 12]},
+	"chainvolt": {"chain": [40, 60, 80]},
+	"soulreap": {"reaper": [50, 75, 100]},
+	"purge": {"cleanse": true},
+	"serene": {"regen": [2, 3, 4]},
+}
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
 const FACTIONS := ["fire", "frost", "lightning", "poison"]
@@ -136,139 +295,147 @@ const SPARRING_DURATION := 120.0
 const LEVEL_UP_GAIN := 2
 # Summon-only original units. Every rarity needs at least one pool member.
 const SUMMON_UNITS = [
-	{"id": "clockwork_sentry", "category": "SANCTUM", "name": "Clockwork Sentry", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
-	{"id": "thorn_beast", "category": "GROVE", "name": "Thorn Beast", "strength": 12, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "tide_wraith", "category": "REEF", "name": "Tide Wraith", "strength": 11, "type": "ranged", "element": "frost", "rarity": "rare"},
-	{"id": "grave_choir", "category": "BARROW", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
-	{"id": "ash_colossus", "category": "BADLANDS", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
+	{"id": "clockwork_sentry", "category": "TEMPLE", "name": "Clockwork Sentry", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
+	{"id": "thorn_beast", "category": "FOREST", "name": "Thorn Beast", "strength": 12, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "tide_wraith", "category": "ISLAND", "name": "Tide Wraith", "strength": 11, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "grave_choir", "category": "CRYPT", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
+	{"id": "ash_colossus", "category": "WASTELAND", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
 	# Roster expansion toward 50 units (batch 4): unique silhouettes, none
 	# copied from Black Deck's roster — checked against game-ref subjects
 	# (mimic, siren, rat king, golem, skeletons, pegasus, werewolf...).
-	{"id": "mire_toad", "category": "FEN", "name": "Mire Toad", "strength": 9, "type": "melee", "element": "poison", "rarity": "common"},
-	{"id": "spark_sprite", "category": "SPIRE", "name": "Spark Sprite", "strength": 6, "type": "ranged", "element": "lightning", "rarity": "common"},
-	{"id": "ember_fox", "category": "GROVE", "name": "Ember Fox", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "iron_scarecrow", "category": "HAVEN", "name": "Iron Scarecrow", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "frost_finback", "category": "REEF", "name": "Frost Finback", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "glacier_rhino", "category": "SPIRE", "name": "Glacier Rhino", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "sandwyrm", "category": "DUNE", "name": "Sandwyrm", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "grimoire_wisp", "category": "SANCTUM", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "obsidian_panther", "category": "BADLANDS", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
-	{"id": "ember_crab", "category": "REEF", "name": "Ember Crab", "strength": 8, "type": "melee", "element": "fire", "rarity": "common"},
+	{"id": "mire_toad", "category": "SWAMP", "name": "Mire Toad", "strength": 9, "type": "melee", "element": "poison", "rarity": "common"},
+	{"id": "spark_sprite", "category": "MOUNTAIN", "name": "Spark Sprite", "strength": 6, "type": "ranged", "element": "lightning", "rarity": "common"},
+	{"id": "ember_fox", "category": "FOREST", "name": "Ember Fox", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
+	{"id": "iron_scarecrow", "category": "CITY", "name": "Iron Scarecrow", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "frost_finback", "category": "ISLAND", "name": "Frost Finback", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "glacier_rhino", "category": "MOUNTAIN", "name": "Glacier Rhino", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "sandwyrm", "category": "DESERT", "name": "Sandwyrm", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "grimoire_wisp", "category": "TEMPLE", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "obsidian_panther", "category": "WASTELAND", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "ember_crab", "category": "ISLAND", "name": "Ember Crab", "strength": 8, "type": "melee", "element": "fire", "rarity": "common"},
 	# Replacements for subjects that collided with Black Deck's roster
 	# (scorpion, ladybug/scarab, harpy, imp, fungus, beholder-eye).
-	{"id": "mire_hog", "category": "FEN", "name": "Mire Hog", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "iron_pangolin", "category": "SPIRE", "name": "Iron Pangolin", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
-	{"id": "murk_octopus", "category": "FEN", "name": "Murk Octopus", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
-	{"id": "flame_moth", "category": "SANCTUM", "name": "Flame Moth", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "volt_jelly", "category": "REEF", "name": "Volt Jelly", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
-	{"id": "pyre_phoenix", "category": "SANCTUM", "name": "Pyre Phoenix", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "mire_hog", "category": "SWAMP", "name": "Mire Hog", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "iron_pangolin", "category": "MOUNTAIN", "name": "Iron Pangolin", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
+	{"id": "murk_octopus", "category": "SWAMP", "name": "Murk Octopus", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
+	{"id": "flame_moth", "category": "TEMPLE", "name": "Flame Moth", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
+	{"id": "volt_jelly", "category": "ISLAND", "name": "Volt Jelly", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
+	{"id": "pyre_phoenix", "category": "TEMPLE", "name": "Pyre Phoenix", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
 	# Three more unique units; gloom_mole is an element-less NORMAL card
 	# (no element key — equipment may grant themes later, art never changes).
-	{"id": "gloom_mole", "category": "DEEP", "name": "Gloom Mole", "strength": 8, "type": "melee", "rarity": "common"},
-	{"id": "aurora_owl", "category": "SPIRE", "name": "Aurora Owl", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
-	{"id": "cactus_brute", "category": "DUNE", "name": "Cactus Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "gloom_mole", "category": "ABYSS", "name": "Gloom Mole", "strength": 8, "type": "melee", "rarity": "common"},
+	{"id": "aurora_owl", "category": "MOUNTAIN", "name": "Aurora Owl", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "cactus_brute", "category": "DESERT", "name": "Cactus Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	# Mythical/legendary creatures (user request): bigfoot, samurai,
 	# giant devil and other legends — our names, their concepts.
-	{"id": "mossback", "category": "GROVE", "name": "Mossback", "strength": 14, "type": "melee", "rarity": "rare"},
-	{"id": "crimson_shogun", "category": "SANCTUM", "name": "Crimson Shogun", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
-	{"id": "cinder_tyrant", "category": "DEEP", "name": "Cinder Tyrant", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
-	{"id": "gorehorn", "category": "BARROW", "name": "Gorehorn", "strength": 13, "type": "melee", "rarity": "rare"},
-	{"id": "stonegaze", "category": "FEN", "name": "Stonegaze", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
-	{"id": "omen_hound", "category": "BARROW", "name": "Omen Hound", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
-	{"id": "dust_sultan", "category": "DUNE", "name": "Dust Sultan", "strength": 16, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "howl_spectre", "category": "BARROW", "name": "Howl Spectre", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
-	{"id": "antler_wraith", "category": "GROVE", "name": "Antler Wraith", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "storm_talon", "category": "SPIRE", "name": "Storm Talon", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
-	{"id": "oculus_titan", "category": "SPIRE", "name": "Oculus Titan", "strength": 14, "type": "melee", "rarity": "rare"},
-	{"id": "primordial_ooze", "category": "FEN", "name": "Primordial Ooze", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "grave_jackal", "category": "BARROW", "name": "Grave Jackal", "strength": 11, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "shade_stalker", "category": "DEEP", "name": "Shade Stalker", "strength": 9, "type": "melee", "rarity": "uncommon"},
-	{"id": "graveforged", "category": "BARROW", "name": "Graveforged", "strength": 16, "type": "melee", "element": "lightning", "rarity": "epic"},
-	{"id": "glimmerfae", "category": "GROVE", "name": "Glimmerfae", "strength": 10, "type": "ranged", "element": "frost", "rarity": "uncommon"},
-	{"id": "sunwing_gryphon", "category": "SPIRE", "name": "Sunwing Gryphon", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
-	{"id": "dawnwing_seraph", "category": "SANCTUM", "name": "Dawnwing Seraph", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "piper_satyr", "category": "GROVE", "name": "Piper Satyr", "strength": 9, "type": "ranged", "element": "poison", "rarity": "uncommon"},
-	{"id": "thunderhead", "category": "BADLANDS", "name": "Thunderhead", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	{"id": "mossback", "category": "FOREST", "name": "Mossback", "strength": 14, "type": "melee", "rarity": "rare"},
+	{"id": "crimson_shogun", "category": "TEMPLE", "name": "Crimson Shogun", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "cinder_tyrant", "category": "ABYSS", "name": "Cinder Tyrant", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
+	{"id": "gorehorn", "category": "CRYPT", "name": "Gorehorn", "strength": 13, "type": "melee", "rarity": "rare"},
+	{"id": "stonegaze", "category": "SWAMP", "name": "Stonegaze", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
+	{"id": "omen_hound", "category": "CRYPT", "name": "Omen Hound", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "dust_sultan", "category": "DESERT", "name": "Dust Sultan", "strength": 16, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "howl_spectre", "category": "CRYPT", "name": "Howl Spectre", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "antler_wraith", "category": "FOREST", "name": "Antler Wraith", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "storm_talon", "category": "MOUNTAIN", "name": "Storm Talon", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	{"id": "oculus_titan", "category": "MOUNTAIN", "name": "Oculus Titan", "strength": 14, "type": "melee", "rarity": "rare"},
+	{"id": "primordial_ooze", "category": "SWAMP", "name": "Primordial Ooze", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "grave_jackal", "category": "CRYPT", "name": "Grave Jackal", "strength": 11, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "shade_stalker", "category": "ABYSS", "name": "Shade Stalker", "strength": 9, "type": "melee", "rarity": "uncommon"},
+	{"id": "graveforged", "category": "CRYPT", "name": "Graveforged", "strength": 16, "type": "melee", "element": "lightning", "rarity": "epic"},
+	{"id": "glimmerfae", "category": "FOREST", "name": "Glimmerfae", "strength": 10, "type": "ranged", "element": "frost", "rarity": "uncommon"},
+	{"id": "sunwing_gryphon", "category": "MOUNTAIN", "name": "Sunwing Gryphon", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "dawnwing_seraph", "category": "TEMPLE", "name": "Dawnwing Seraph", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "piper_satyr", "category": "FOREST", "name": "Piper Satyr", "strength": 9, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "thunderhead", "category": "WASTELAND", "name": "Thunderhead", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
 	# International mythology batch (checked vs BDe roster): myths from
 	# Assyria, India, Egypt, Japan, Australia, China, Slavia, Mesopotamia,
 	# Africa — plus the user's signature card: a nightmare djinn of the
 	# crypt, legendary BARROW, designed to be insanely scary.
-	{"id": "crypt_djinn", "category": "BARROW", "name": "Crypt Djinn", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"},
-	{"id": "pazuzu", "category": "DEEP", "name": "Pazuzu", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "rakshasa", "category": "SANCTUM", "name": "Rakshasa", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
-	{"id": "ammit", "category": "BARROW", "name": "Ammit", "strength": 14, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "bunyip", "category": "REEF", "name": "Bunyip", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "taotie", "category": "SANCTUM", "name": "Taotie", "strength": 12, "type": "melee", "rarity": "rare"},
-	{"id": "kikimora", "category": "FEN", "name": "Kikimora", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
-	{"id": "lamassu", "category": "HAVEN", "name": "Lamassu", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
-	{"id": "popobawa", "category": "DEEP", "name": "Popobawa", "strength": 12, "type": "ranged", "element": "poison", "rarity": "rare"},
+	{"id": "crypt_djinn", "category": "CRYPT", "name": "Crypt Djinn", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"},
+	{"id": "pazuzu", "category": "ABYSS", "name": "Pazuzu", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "rakshasa", "category": "TEMPLE", "name": "Rakshasa", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
+	{"id": "ammit", "category": "CRYPT", "name": "Ammit", "strength": 14, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "bunyip", "category": "ISLAND", "name": "Bunyip", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "taotie", "category": "TEMPLE", "name": "Taotie", "strength": 12, "type": "melee", "rarity": "rare"},
+	{"id": "kikimora", "category": "SWAMP", "name": "Kikimora", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "lamassu", "category": "CITY", "name": "Lamassu", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "popobawa", "category": "ABYSS", "name": "Popobawa", "strength": 12, "type": "ranged", "element": "poison", "rarity": "rare"},
 	# Balance batch: user-requested dragons + legendary monkey + Japanese
 	# head-with-two-arms horror, weighted to the light categories.
-	{"id": "crimson_dragon", "category": "BADLANDS", "name": "Crimson Dragon", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"},
-	{"id": "celestial_loong", "category": "REEF", "name": "Celestial Loong", "strength": 18, "type": "melee", "element": "lightning", "rarity": "legendary"},
-	{"id": "monkey_king", "category": "SPIRE", "name": "Monkey King", "strength": 18, "type": "melee", "element": "lightning", "rarity": "legendary"},
-	{"id": "yurei", "category": "DEEP", "name": "Yurei", "strength": 13, "type": "ranged", "element": "frost", "rarity": "epic"},
-	{"id": "leviathan", "category": "REEF", "name": "Leviathan", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "trench_stalker", "category": "REEF", "name": "Trench Stalker", "strength": 10, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "gargoyle", "category": "HAVEN", "name": "Gargoyle", "strength": 10, "type": "melee", "rarity": "uncommon"},
-	{"id": "springheeled", "category": "HAVEN", "name": "Springheeled", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
-	{"id": "drowned_prophet", "category": "DEEP", "name": "Drowned Prophet", "strength": 14, "type": "ranged", "element": "poison", "rarity": "rare"},
-	{"id": "dune_wight", "category": "DUNE", "name": "Dune Wight", "strength": 11, "type": "melee", "element": "fire", "rarity": "uncommon"},
+	{"id": "crimson_dragon", "category": "WASTELAND", "name": "Crimson Dragon", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"},
+	{"id": "celestial_loong", "category": "ISLAND", "name": "Celestial Loong", "strength": 18, "type": "melee", "element": "lightning", "rarity": "legendary"},
+	{"id": "monkey_king", "category": "MOUNTAIN", "name": "Monkey King", "strength": 18, "type": "melee", "element": "lightning", "rarity": "legendary"},
+	{"id": "yurei", "category": "ABYSS", "name": "Yurei", "strength": 13, "type": "ranged", "element": "frost", "rarity": "epic"},
+	{"id": "leviathan", "category": "ISLAND", "name": "Leviathan", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "trench_stalker", "category": "ISLAND", "name": "Trench Stalker", "strength": 10, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "gargoyle", "category": "CITY", "name": "Gargoyle", "strength": 10, "type": "melee", "rarity": "uncommon"},
+	{"id": "springheeled", "category": "CITY", "name": "Springheeled", "strength": 12, "type": "ranged", "element": "lightning", "rarity": "rare"},
+	{"id": "drowned_prophet", "category": "ABYSS", "name": "Drowned Prophet", "strength": 14, "type": "ranged", "element": "poison", "rarity": "rare"},
+	{"id": "dune_wight", "category": "DESERT", "name": "Dune Wight", "strength": 11, "type": "melee", "element": "fire", "rarity": "uncommon"},
 	# Human portraits batch: varied human looks (masked archers, samurai,
 	# kung fu, masked warriors) + the four Shaolin brothers — same look
 	# (bald, forehead ordination dots, no beards), one element each.
-	{"id": "ember_shaolin", "category": "SANCTUM", "family": "shaolin", "name": "Ember Shaolin", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
-	{"id": "frost_shaolin", "category": "SANCTUM", "family": "shaolin", "name": "Frost Shaolin", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "venom_shaolin", "category": "SANCTUM", "family": "shaolin", "name": "Venom Shaolin", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "storm_shaolin", "category": "SANCTUM", "family": "shaolin", "name": "Storm Shaolin", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
-	{"id": "veiled_fist", "category": "HAVEN", "name": "Veiled Fist", "strength": 11, "type": "melee", "rarity": "uncommon"},
-	{"id": "night_arrow", "category": "BADLANDS", "name": "Night Arrow", "strength": 10, "type": "ranged", "rarity": "uncommon"},
-	{"id": "noh_mask", "category": "HAVEN", "name": "Noh Mask", "strength": 12, "type": "melee", "rarity": "rare"},
-	{"id": "veiled_lance", "category": "FEN", "name": "Veiled Lance", "strength": 12, "type": "melee", "rarity": "rare"},
-	{"id": "crown_bannerman", "category": "HAVEN", "name": "Crown Bannerman", "strength": 10, "type": "melee", "rarity": "uncommon"},
-	{"id": "crossbow_captain", "category": "BADLANDS", "name": "Crossbow Captain", "strength": 11, "type": "ranged", "rarity": "rare"},
+	{"id": "ember_shaolin", "category": "TEMPLE", "family": "shaolin", "name": "Ember Shaolin", "strength": 13, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "frost_shaolin", "category": "TEMPLE", "family": "shaolin", "name": "Frost Shaolin", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "venom_shaolin", "category": "TEMPLE", "family": "shaolin", "name": "Venom Shaolin", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "storm_shaolin", "category": "TEMPLE", "family": "shaolin", "name": "Storm Shaolin", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "veiled_fist", "category": "CITY", "name": "Veiled Fist", "strength": 11, "type": "melee", "rarity": "uncommon"},
+	{"id": "night_arrow", "category": "WASTELAND", "name": "Night Arrow", "strength": 10, "type": "ranged", "rarity": "uncommon"},
+	{"id": "noh_mask", "category": "CITY", "name": "Noh Mask", "strength": 12, "type": "melee", "rarity": "rare"},
+	{"id": "veiled_lance", "category": "SWAMP", "name": "Veiled Lance", "strength": 12, "type": "melee", "rarity": "rare"},
+	{"id": "crown_bannerman", "category": "CITY", "name": "Crown Bannerman", "strength": 10, "type": "melee", "rarity": "uncommon"},
+	{"id": "crossbow_captain", "category": "WASTELAND", "name": "Crossbow Captain", "strength": 11, "type": "ranged", "rarity": "rare"},
 	# User-requested characters (phase 1).
-	{"id": "yellow_mustache", "category": "SPIRE", "name": "Yellow Mustache", "strength": 14, "type": "melee", "rarity": "rare"},
-	{"id": "sightless_sage", "category": "SANCTUM", "name": "Sightless Sage", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "salt_reaver", "category": "REEF", "name": "Salt Reaver", "strength": 11, "type": "melee", "rarity": "uncommon"},
-	{"id": "mirage_blade", "category": "DUNE", "name": "Mirage Blade", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "yellow_mustache", "category": "MOUNTAIN", "name": "Yellow Mustache", "strength": 14, "type": "melee", "rarity": "rare"},
+	{"id": "sightless_sage", "category": "TEMPLE", "name": "Sightless Sage", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "salt_reaver", "category": "ISLAND", "name": "Salt Reaver", "strength": 11, "type": "melee", "rarity": "uncommon"},
+	{"id": "mirage_blade", "category": "DESERT", "name": "Mirage Blade", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
 	# Phase 2: one unit for each least-populated category.
-	{"id": "coral_revenant", "category": "REEF", "name": "Coral Revenant", "strength": 10, "type": "melee", "element": "frost", "rarity": "uncommon"},
-	{"id": "umbral_devourer", "category": "DEEP", "name": "Umbral Devourer", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "fen_knight", "category": "FEN", "name": "Fen Knight", "strength": 10, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "dune_bandit", "category": "DUNE", "name": "Dune Bandit", "strength": 10, "type": "melee", "rarity": "uncommon"},
+	{"id": "coral_revenant", "category": "ISLAND", "name": "Coral Revenant", "strength": 10, "type": "melee", "element": "frost", "rarity": "uncommon"},
+	{"id": "umbral_devourer", "category": "ABYSS", "name": "Umbral Devourer", "strength": 13, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "fen_knight", "category": "SWAMP", "name": "Fen Knight", "strength": 10, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "dune_bandit", "category": "DESERT", "name": "Dune Bandit", "strength": 10, "type": "melee", "rarity": "uncommon"},
 	# Balance batch: two each to DEEP/DUNE/FEN/REEF, one to BADLANDS.
-	{"id": "hadal_eel", "category": "DEEP", "name": "Hadal Eel", "strength": 12, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "drowned_colossus", "category": "DEEP", "name": "Drowned Colossus", "strength": 16, "type": "melee", "element": "poison", "rarity": "epic"},
-	{"id": "carrion_baron", "category": "DUNE", "name": "Carrion Baron", "strength": 10, "type": "melee", "rarity": "uncommon"},
-	{"id": "fossil_knight", "category": "DUNE", "name": "Fossil Knight", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
-	{"id": "bog_body", "category": "FEN", "name": "Bog Body", "strength": 9, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "leech_mother", "category": "FEN", "name": "Leech Mother", "strength": 11, "type": "melee", "element": "poison", "rarity": "rare"},
-	{"id": "moray_titan", "category": "REEF", "name": "Moray Titan", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "hull_horror", "category": "REEF", "name": "Hull Horror", "strength": 15, "type": "melee", "rarity": "epic"},
-	{"id": "sulfur_fiend", "category": "BADLANDS", "name": "Sulfur Fiend", "strength": 11, "type": "melee", "element": "fire", "rarity": "uncommon"},
-	{"id": "pumpkin_brute", "category": "HAVEN", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "storm_ram", "category": "SPIRE", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
-	{"id": "frost_mammoth", "category": "SPIRE", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
-	{"id": "ember_stag", "category": "GROVE", "name": "Ember Stag", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
-	{"id": "crystal_archon", "category": "SANCTUM", "name": "Crystal Archon", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
+	{"id": "hadal_eel", "category": "ABYSS", "name": "Hadal Eel", "strength": 12, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "drowned_colossus", "category": "ABYSS", "name": "Drowned Colossus", "strength": 16, "type": "melee", "element": "poison", "rarity": "epic"},
+	{"id": "carrion_baron", "category": "DESERT", "name": "Carrion Baron", "strength": 10, "type": "melee", "rarity": "uncommon"},
+	{"id": "fossil_knight", "category": "DESERT", "name": "Fossil Knight", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "bog_body", "category": "SWAMP", "name": "Bog Body", "strength": 9, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "leech_mother", "category": "SWAMP", "name": "Leech Mother", "strength": 11, "type": "melee", "element": "poison", "rarity": "rare"},
+	{"id": "moray_titan", "category": "ISLAND", "name": "Moray Titan", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "hull_horror", "category": "ISLAND", "name": "Hull Horror", "strength": 15, "type": "melee", "rarity": "epic"},
+	{"id": "sulfur_fiend", "category": "WASTELAND", "name": "Sulfur Fiend", "strength": 11, "type": "melee", "element": "fire", "rarity": "uncommon"},
+	{"id": "pumpkin_brute", "category": "CITY", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "storm_ram", "category": "MOUNTAIN", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "frost_mammoth", "category": "MOUNTAIN", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
+	{"id": "ember_stag", "category": "FOREST", "name": "Ember Stag", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "crystal_archon", "category": "TEMPLE", "name": "Crystal Archon", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
 	# Elemental families (user rule): the same card archetype wearing a
 	# different element theme — each variant carries its element's skill.
-	{"id": "ember_scout", "category": "BADLANDS", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
-	{"id": "frost_archer", "category": "GROVE", "name": "Frost Archer", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "archer"},
-	{"id": "storm_slinger", "category": "DUNE", "name": "Storm Slinger", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "slinger"},
-	{"id": "grave_lancer", "category": "BARROW", "name": "Grave Lancer", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare", "family": "lancer"},
+	{"id": "ember_scout", "category": "WASTELAND", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
+	{"id": "frost_archer", "category": "FOREST", "name": "Frost Archer", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "archer"},
+	{"id": "storm_slinger", "category": "DESERT", "name": "Storm Slinger", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "slinger"},
+	{"id": "grave_lancer", "category": "CRYPT", "name": "Grave Lancer", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare", "family": "lancer"},
 	# Full element spread per family: every archetype ships in all four
 	# themes (fire / frost / lightning / poison), each carrying its
 	# element's skill. Rarity scales the spectacle.
-	{"id": "storm_archer", "category": "GROVE", "name": "Storm Archer", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "archer"},
-	{"id": "venom_archer", "category": "GROVE", "name": "Venom Archer", "strength": 9, "type": "ranged", "element": "poison", "rarity": "rare", "family": "archer"},
-	{"id": "storm_scout", "category": "BADLANDS", "name": "Storm Scout", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "scout"},
-	{"id": "venom_scout", "category": "BADLANDS", "name": "Venom Scout", "strength": 10, "type": "ranged", "element": "poison", "rarity": "rare", "family": "scout"},
-	{"id": "cinder_slinger", "category": "DUNE", "name": "Cinder Slinger", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "slinger"},
-	{"id": "frost_slinger", "category": "DUNE", "name": "Frost Slinger", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "slinger"},
-	{"id": "ember_lancer", "category": "BARROW", "name": "Ember Lancer", "strength": 12, "type": "melee", "element": "fire", "rarity": "uncommon", "family": "lancer"},
-	{"id": "storm_lancer", "category": "BARROW", "name": "Storm Lancer", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare", "family": "lancer"},
+	{"id": "storm_archer", "category": "FOREST", "name": "Storm Archer", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "archer"},
+	{"id": "venom_archer", "category": "FOREST", "name": "Venom Archer", "strength": 9, "type": "ranged", "element": "poison", "rarity": "rare", "family": "archer"},
+	{"id": "storm_scout", "category": "WASTELAND", "name": "Storm Scout", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "scout"},
+	{"id": "venom_scout", "category": "WASTELAND", "name": "Venom Scout", "strength": 10, "type": "ranged", "element": "poison", "rarity": "rare", "family": "scout"},
+	{"id": "cinder_slinger", "category": "DESERT", "name": "Cinder Slinger", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "slinger"},
+	{"id": "frost_slinger", "category": "DESERT", "name": "Frost Slinger", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "slinger"},
+	{"id": "ember_lancer", "category": "CRYPT", "name": "Ember Lancer", "strength": 12, "type": "melee", "element": "fire", "rarity": "uncommon", "family": "lancer"},
+	{"id": "storm_lancer", "category": "CRYPT", "name": "Storm Lancer", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare", "family": "lancer"},
+	{"id": "ash_hyena", "category": "WASTELAND", "name": "Ash Hyena", "strength": 10, "type": "melee", "rarity": "uncommon"},
+	{"id": "plague_beak", "category": "CITY", "name": "Plague Beak", "strength": 8, "type": "melee", "element": "poison", "rarity": "common"},
+	{"id": "totem_warden", "category": "ISLAND", "name": "Totem Warden", "strength": 12, "type": "melee", "element": "lightning", "rarity": "rare"},
+	{"id": "sand_vulture", "category": "DESERT", "name": "Sand Vulture", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "spore_hag", "category": "FOREST", "name": "Spore Hag", "strength": 8, "type": "ranged", "element": "poison", "rarity": "common"},
+	{"id": "grave_duelist", "category": "CRYPT", "name": "Grave Duelist", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "dock_brawler", "category": "CITY", "name": "Dock Brawler", "strength": 9, "type": "melee", "rarity": "uncommon"},
+	{"id": "peak_raider", "category": "MOUNTAIN", "name": "Peak Raider", "strength": 11, "type": "ranged", "element": "lightning", "rarity": "rare"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4
@@ -823,6 +990,129 @@ func card_by_id(id: String) -> Dictionary:
 		return HERO
 	return unit_by_id(id)
 
+func equipment_fx(card_id: String) -> Dictionary:
+	# Summed battle effects from every artifact equipped to this card.
+	# BDe-style relic abilities: shield, crit, protect, thorns, evade,
+	# lifesteal, regen. Pools grow +2 per upgrade level, percentages +1.
+	var fx := {}
+	for artifact in ARTIFACTS:
+		var id: String = artifact["id"]
+		if equipment.get(id, "") != card_id:
+			continue
+		var piece: Dictionary = artifact.get("fx", {})
+		if piece.is_empty():
+			continue
+		var level := int(upgrades.get(id, 0))
+		for key in piece:
+			var value := int(piece[key])
+			if key in ["shield", "thorns", "regen"]:
+				value += 2 * level
+			else:
+				value += level
+			fx[key] = int(fx.get(key, 0)) + value
+	# Set abilities (BDe Set_* badges): 2+ pieces of one set on this card
+	# grant the set's ability on top of the STR% combine bonus.
+	var sets_worn := {}
+	for artifact in ARTIFACTS:
+		var aid: String = artifact["id"]
+		if equipment.get(aid, "") != card_id:
+			continue
+		var set_name := str(artifact.get("set", ""))
+		if set_name == "":
+			continue
+		sets_worn[set_name] = int(sets_worn.get(set_name, 0)) + 1
+	for set_name in sets_worn:
+		var pieces: int = int(sets_worn[set_name])
+		if pieces < 2:
+			continue
+		var ability: Dictionary = SET_ABILITIES.get(set_name, {})
+		if ability.is_empty():
+			continue
+		if ability.has("element"):
+			var elements: Array = fx.get("strike_elements", [])
+			var element := str(ability["element"])
+			if not elements.has(element):
+				elements.append(element)
+			fx["strike_elements"] = elements
+		for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain", "reaper", "regen"]:
+			if ability.has(key):
+				var tiers: Array = ability[key]
+				fx[key] = int(fx.get(key, 0)) + int(tiers[mini(pieces, 4) - 2])
+		if ability.get("piercing", false):
+			fx["piercing"] = true
+		if ability.get("stealth", false):
+			fx["stealth"] = true
+		if ability.get("cleanse", false):
+			fx["cleanse"] = true
+	return fx
+
+
+func set_ability_label(set_name: String, pieces: int) -> String:
+	if pieces < 2:
+		return ""
+	var ability: Dictionary = SET_ABILITIES.get(set_name, {})
+	if ability.is_empty():
+		return ""
+	if ability.has("element"):
+		return "STRIKES CARRY " + str(ability["element"]).to_upper()
+	if ability.get("piercing", false):
+		return "STRIKES IGNORE PROTECTION"
+	if ability.get("stealth", false):
+		return "SLIPS THE FIRST STRIKE"
+	if ability.get("cleanse", false):
+		return "CLEARS BURN AND POISON"
+	for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain", "reaper", "regen"]:
+		if ability.has(key):
+			var tiers: Array = ability[key]
+			var value := int(tiers[mini(pieces, 4) - 2])
+			match key:
+				"shield":
+					return "+%d SHIELD AT START" % value
+				"protect":
+					return "-%d%% DAMAGE TAKEN" % value
+				"lifesteal":
+					return "+%d%% LIFESTEAL" % value
+				"savage":
+					return "+%d%% DAMAGE BELOW HALF" % value
+				"thorns":
+					return "+%d THORNS" % value
+				"chain":
+					return "+%d%% CHAIN ARC" % value
+				"reaper":
+					return "+%d%% VS WEAK FOES" % value
+				"regen":
+					return "+%d REGEN" % value
+	return ""
+
+
+func artifact_effect_label(artifact: Dictionary, level: int = 0) -> String:
+	var fx: Dictionary = artifact.get("fx", {})
+	if fx.is_empty():
+		return ""
+	for key in fx:
+		var value := int(fx[key])
+		if key in ["shield", "thorns", "regen"]:
+			value += 2 * level
+		else:
+			value += level
+		match key:
+			"shield":
+				return "+%d SHIELD" % value
+			"crit":
+				return "+%d%% CRIT CHANCE" % value
+			"protect":
+				return "+%d%% PROTECTION" % value
+			"thorns":
+				return "+%d THORNS" % value
+			"evade":
+				return "+%d%% EVADE" % value
+			"lifesteal":
+				return "+%d%% LIFESTEAL" % value
+			"regen":
+				return "+%d REGEN" % value
+	return ""
+
+
 func artifact_by_id(id: String) -> Dictionary:
 	for artifact in ARTIFACTS:
 		if artifact["id"] == id:
@@ -1168,7 +1458,7 @@ func modified_card(source: Dictionary) -> Dictionary:
 		var level := int(upgrades.get(id, 0))
 		if int(artifact["flat"]) > 0:
 			flat += int(artifact["flat"]) + level
-		else:
+		elif int(artifact["percent"]) > 0:
 			percent += int(artifact["percent"]) + 5 * level
 	# Set bonuses (pass-10 E): count same-set pieces worn by this card.
 	var sets_worn := {}

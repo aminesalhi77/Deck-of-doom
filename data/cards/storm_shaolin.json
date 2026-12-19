@@ -1,0 +1,13 @@
+{
+  "id": "storm_shaolin",
+  "name": "Storm Shaolin",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": "shaolin",
+  "hero": false,
+  "portrait": "assets/production/units/storm_shaolin.png"
+}

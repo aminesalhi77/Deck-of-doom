@@ -1,0 +1,13 @@
+{
+  "id": "mire_toad",
+  "name": "Mire Toad",
+  "category": "SWAMP",
+  "type": "melee",
+  "element": "poison",
+  "strength": 9,
+  "rarity": "common",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/mire_toad.png"
+}

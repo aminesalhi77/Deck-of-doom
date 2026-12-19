@@ -1,0 +1,13 @@
+{
+  "id": "hadal_eel",
+  "name": "Hadal Eel",
+  "category": "ABYSS",
+  "type": "melee",
+  "element": "frost",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/hadal_eel.png"
+}

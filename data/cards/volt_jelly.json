@@ -1,0 +1,13 @@
+{
+  "id": "volt_jelly",
+  "name": "Volt Jelly",
+  "category": "ISLAND",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 10,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/volt_jelly.png"
+}

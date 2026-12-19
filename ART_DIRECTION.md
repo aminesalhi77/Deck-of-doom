@@ -41,35 +41,53 @@ never committed). Portraits were opened and studied directly
 ## Categories & codex (user rule)
 
 Black Deck organizes every card (heroes and units) into ten biome
-categories. We use **our names for their concepts** — never their
-labels:
+categories. **REVISED (user, 2026-12-19):** use names **close to
+Black Deck's own words** — plain English like TEMPLE, FOREST, ABYSS
+(supersedes the old "our names only, never their labels" rule):
 
 | Their concept | Our category |
 |---|---|
-| abyss | **DEEP** |
-| forest | **GROVE** |
-| dessert | **DUNE** |
-| temple | **SANCTUM** |
-| city | **HAVEN** |
-| island | **REEF** |
-| crypt | **BARROW** |
-| mountain | **SPIRE** |
-| swap | **FEN** |
-| wasteland | **BADLANDS** |
+| abyss | **ABYSS** |
+| forest | **FOREST** |
+| dessert | **DESERT** |
+| temple | **TEMPLE** |
+| city | **CITY** |
+| island | **ISLAND** |
+| crypt | **CRYPT** |
+| mountain | **MOUNTAIN** |
+| swap | **SWAMP** |
+| wasteland | **WASTELAND** |
 
 - Every unit and hero carries a `category` field (stamped in
   `game_state.gd`); families share their archetype's category.
 - A codex screen will group owned cards under these ten headings
   (later pass — data is in place now).
 - **Target ~30 cards per category** (units + heroes both count toward
-  their category), including **~6 heroes per category**.
+  their category), including **~6 heroes per category**. When a
+  category reaches 30, the agent decides which cards are heroes by
+  looking at each portrait (user rule).
+- **Prompt formula (user):** every portrait prompt = FULL CHARACTER
+  SPEC — body, face, every armor/gear piece, weapon, pose, expression,
+  palette, then the scene. Richly defined fighting-game-style
+  characters like the reference, in our grim painterly look.
+- **Style reference (user):** the loading screen of Mutants: Genetic
+  Gladiators — equipped FIGHTER characters (armor, blades, guns,
+  mutant warriors, dynamic poses). Similar energy for our portraits.
+  **Never generate a cat** (user), and no lion-mask themes.
+- **Character-first portraits (user, standing):** every portrait
+  must FIT THE GAME — a character with presence (warrior, demon,
+  mythic figure, ruler, humanoid creature with gear and identity).
+  Never a plain animal portrait, never an object/prop scene.
+- **Reclassifications (user):** hyakume (three-eyed lion) is a hero of
+  FOREST; "the sulking" is a hero of TEMPLE (identity pending user
+  confirmation).
 - **Check Black Deck RE's heroes before naming any hero** (user rule).
   BDe's heroes are its 14 "Gods": Aqua, Eslin, EternalDawn, Gaia,
   IskJem, Kalam, Khaas, Marok, Nameless, Omuxumo, Ptoraos, Rhiza, Thaa,
   Torgin (game-ref/data/GodShard_GodAnimationCard_*.json) — all
   blacklisted. Heroes may be human, devil, or mythical creature, must
   look strongly cool, and must wear their CATEGORY's environment
-  (abyss look for DEEP, marsh for FEN, …) — user rule, 6 heroes per
+  (abyss look for ABYSS, marsh for SWAMP, …) — user rule, 6 heroes per
   category counted inside the ~30.
 - **Cultural legends program** (user rule): every nation's
   legendary/mythical figures become hero cards so a player who finds
@@ -108,3 +126,54 @@ labels:
 | 5 | Replacement of any batch-1 image the user rejects | pending |
 
 Nothing from `game-ref` ships; only style rules travel across.
+
+## Equipment codex & Black Deck ability study (noted — user: "note that")
+
+**BDe card abilities/skills (studied from `game-ref/source-code`):**
+- 6 ability slots per card: `Attack, Passive1, Passive2, Hero, Foil, Trait`
+  — upgraded with Rare/Epic/Legendary **Skill Tomes** (`SkillTome`,
+  `SkillUpgrade`, hero vs unit skill buttons).
+- `AbilityType` vocabulary (43): Fire, Frost, Lightning, Poison, Attack,
+  Buff, Debuff, Damage, DamageMultiplier, Destroy, Dispel, Distribute,
+  Evasion, Heal, ActiveHeal, Idle, ModifyAttackPattern/Value/Duration,
+  Piercing, Protection, Resist, Resurrection, Shield, StatBuff,
+  StatDebuff, Stealth, Summoning, SuppressAbility, SuppressEffect,
+  Transformation, Trigger, ChainDamage, StatEffect, ForceMelee,
+  ChangeControl, Focus, LimitEffectValue, PhaseOut, Trample, ChargeAltar,
+  ModifyAltarDamage, BossShield, None.
+- Named skill objects: RogueDagger, SupportParry, SupportPurify,
+  TankArmor, WarriorSecondWind, MageLuck, GodPhaseOut, Trample,
+  ChainDamage, Focus.
+- Two ability layers: per-piece `Chest_artifacts_*` AND set-level
+  `Set_<Ability>` badges (`Set_Fire`, `Set_Shield`, `Set_Thorns`, ...);
+  `DeckCard.ArtifactSetBonus` on every card. Thresholds not in the dump
+  → our 2/3/4-piece table stands.
+
+**Our equipment system (35 pieces, 11+ sets):**
+- Piece bonus = flat STR / % STR, or `fx` (shield, crit, protect,
+  thorns, evade, lifesteal, regen) — scales +1/+2 per upgrade level.
+- Set bonus at 2+ pieces on one card: +5/10/15% STR **plus** the set
+  ability (`SET_ABILITIES`): elements (fire/frost/poison/lightning
+  strikes), shield, protect, lifesteal, savage, piercing, stealth,
+  thorns, chain.
+- **Never generate the same equipment twice** (user rule): every new
+  batch gets fresh ids/names, asserted unique against the roster and
+  the BDe Shard list before generation.
+- Art rules for icons: square 1024, object-centered, **plain mood
+  background only — never depict the ability**, rarity stars baked in
+  (1–5 by rarity), spectacle scales with rarity, **no white border /
+  frame / outline** (pixel-scan checked), every piece gets
+  `data/equipment/<id>.json` via `tools/export_cards.py`.
+
+**Equipment upgrades (user: "note that equipment is upgradable like in
+Black Deck"):**
+- Every piece is UPGRADEABLE in-game: cost 25×(level+1) coins
+  (25/50/75), max level 3; flat pieces gain +1 STR/level, percent
+  pieces +5%/level, fx pools +2/level and fx percentages +1/level.
+- BDe parallel (studied): `ArtifactUpgradeWindow` + stat-preview
+  popup, upgrade bars with **success/fail** gamble (`TriggerUpgradeArtifact`
+  takes `resultIsSuccess` + `IGameRandom`); our version upgrades
+  guaranteed — adopt the success/fail gamble only if the user asks.
+- JSONs: `data/equipment/<id>.json` ×53 — every icon paired, fields
+  complete (id, name, flat, percent, price, rarity, set, ability, fx,
+  effect, icon); regenerated by `tools/export_cards.py`.

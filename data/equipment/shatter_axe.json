@@ -1,0 +1,13 @@
+{
+  "id": "shatter_axe",
+  "name": "Shatter Axe",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "shatter",
+  "ability": "Rending Blow",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/shatter_axe.png"
+}

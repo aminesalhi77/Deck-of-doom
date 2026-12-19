@@ -1,0 +1,13 @@
+{
+  "id": "wayfarer",
+  "name": "The Wayfarer",
+  "category": "CITY",
+  "type": "melee",
+  "element": null,
+  "strength": 18,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/wayfarer.png"
+}

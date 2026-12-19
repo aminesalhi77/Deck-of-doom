@@ -1,0 +1,13 @@
+{
+  "id": "venom_shaolin",
+  "name": "Venom Shaolin",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "poison",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": "shaolin",
+  "hero": false,
+  "portrait": "assets/production/units/venom_shaolin.png"
+}

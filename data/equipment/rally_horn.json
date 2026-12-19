@@ -1,0 +1,13 @@
+{
+  "id": "rally_horn",
+  "name": "Rally Horn",
+  "flat": 2,
+  "percent": 0,
+  "price": 120,
+  "rarity": "common",
+  "set": "warhunt",
+  "ability": "War Cry",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/rally_horn.png"
+}

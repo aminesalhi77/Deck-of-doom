@@ -1,0 +1,15 @@
+{
+  "id": "reaver_claw",
+  "name": "Reaver Claw",
+  "flat": 0,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "revenant",
+  "ability": "Reap",
+  "fx": {
+    "lifesteal": 10
+  },
+  "effect": "+10% LIFESTEAL",
+  "icon": "assets/production/equipment/reaver_claw.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "mire_cloak",
+  "name": "Mire Cloak",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "nightfall",
+  "ability": "Bog Shroud",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/mire_cloak.png"
+}

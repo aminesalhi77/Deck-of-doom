@@ -1,0 +1,13 @@
+{
+  "id": "frenzy_axe",
+  "name": "Frenzy Axe",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "warhunt",
+  "ability": "Frenzy",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/frenzy_axe.png"
+}

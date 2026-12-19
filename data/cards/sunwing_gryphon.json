@@ -1,0 +1,13 @@
+{
+  "id": "sunwing_gryphon",
+  "name": "Sunwing Gryphon",
+  "category": "MOUNTAIN",
+  "type": "melee",
+  "element": "fire",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/sunwing_gryphon.png"
+}

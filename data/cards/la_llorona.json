@@ -1,0 +1,13 @@
+{
+  "id": "la_llorona",
+  "name": "La Llorona",
+  "category": "SWAMP",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 15,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/la_llorona.png"
+}

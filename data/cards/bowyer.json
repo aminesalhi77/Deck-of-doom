@@ -1,0 +1,13 @@
+{
+  "id": "bowyer",
+  "name": "Dusk Bowyer",
+  "category": "SWAMP",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 7,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/bowyer.png"
+}

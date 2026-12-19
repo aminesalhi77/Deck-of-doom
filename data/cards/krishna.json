@@ -1,0 +1,13 @@
+{
+  "id": "krishna",
+  "name": "Krishna",
+  "category": "TEMPLE",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/krishna.png"
+}

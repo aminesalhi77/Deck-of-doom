@@ -1,0 +1,13 @@
+{
+  "id": "frost_slinger",
+  "name": "Frost Slinger",
+  "category": "DESERT",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "slinger",
+  "hero": false,
+  "portrait": "assets/production/units/frost_slinger.png"
+}

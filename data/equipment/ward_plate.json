@@ -1,0 +1,13 @@
+{
+  "id": "ward_plate",
+  "name": "Warden Plate",
+  "flat": 3,
+  "percent": 0,
+  "price": 0,
+  "rarity": "common",
+  "set": "standard",
+  "ability": "Bulwark",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/ward_plate.png"
+}

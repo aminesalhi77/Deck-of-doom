@@ -1,0 +1,13 @@
+{
+  "id": "noh_mask",
+  "name": "Noh Mask",
+  "category": "CITY",
+  "type": "melee",
+  "element": null,
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/noh_mask.png"
+}

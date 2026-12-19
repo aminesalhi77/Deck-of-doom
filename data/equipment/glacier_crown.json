@@ -1,0 +1,13 @@
+{
+  "id": "glacier_crown",
+  "name": "Glacier Crown",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "glacial",
+  "ability": "Heart of Ice",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/glacier_crown.png"
+}

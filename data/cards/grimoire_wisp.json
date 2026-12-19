@@ -1,0 +1,13 @@
+{
+  "id": "grimoire_wisp",
+  "name": "Grimoire Wisp",
+  "category": "TEMPLE",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 15,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/grimoire_wisp.png"
+}

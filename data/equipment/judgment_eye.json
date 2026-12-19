@@ -1,0 +1,15 @@
+{
+  "id": "judgment_eye",
+  "name": "Judgment Eye",
+  "flat": 0,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "divine",
+  "ability": "Smite",
+  "fx": {
+    "crit": 10
+  },
+  "effect": "+10% CRIT CHANCE",
+  "icon": "assets/production/equipment/judgment_eye.png"
+}

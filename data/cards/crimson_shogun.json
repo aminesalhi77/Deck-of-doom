@@ -1,0 +1,13 @@
+{
+  "id": "crimson_shogun",
+  "name": "Crimson Shogun",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "fire",
+  "strength": 16,
+  "rarity": "epic",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/crimson_shogun.png"
+}

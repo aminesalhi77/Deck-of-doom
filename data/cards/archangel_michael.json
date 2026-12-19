@@ -1,0 +1,13 @@
+{
+  "id": "archangel_michael",
+  "name": "Archangel Michael",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "fire",
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/archangel_michael.png"
+}

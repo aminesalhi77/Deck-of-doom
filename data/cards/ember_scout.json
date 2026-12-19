@@ -1,0 +1,13 @@
+{
+  "id": "ember_scout",
+  "name": "Ember Scout",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "scout",
+  "hero": false,
+  "portrait": "assets/production/units/ember_scout.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "frost_shaolin",
+  "name": "Frost Shaolin",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "frost",
+  "strength": 13,
+  "rarity": "rare",
+  "passive": null,
+  "family": "shaolin",
+  "hero": false,
+  "portrait": "assets/production/units/frost_shaolin.png"
+}

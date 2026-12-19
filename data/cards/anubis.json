@@ -1,0 +1,13 @@
+{
+  "id": "anubis",
+  "name": "Anubis",
+  "category": "TEMPLE",
+  "type": "melee",
+  "element": "poison",
+  "strength": 17,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/anubis.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "persephone",
+  "name": "Persephone",
+  "category": "CRYPT",
+  "type": "ranged",
+  "element": "poison",
+  "strength": 15,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": true,
+  "portrait": "assets/production/units/persephone.png"
+}

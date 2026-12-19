@@ -1,0 +1,13 @@
+{
+  "id": "thunderhead",
+  "name": "Thunderhead",
+  "category": "WASTELAND",
+  "type": "ranged",
+  "element": "lightning",
+  "strength": 12,
+  "rarity": "rare",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/thunderhead.png"
+}

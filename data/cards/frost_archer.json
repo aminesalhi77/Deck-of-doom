@@ -1,0 +1,13 @@
+{
+  "id": "frost_archer",
+  "name": "Frost Archer",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "frost",
+  "strength": 9,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "archer",
+  "hero": false,
+  "portrait": "assets/production/units/frost_archer.png"
+}

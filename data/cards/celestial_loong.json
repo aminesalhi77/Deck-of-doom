@@ -1,0 +1,13 @@
+{
+  "id": "celestial_loong",
+  "name": "Celestial Loong",
+  "category": "ISLAND",
+  "type": "melee",
+  "element": "lightning",
+  "strength": 18,
+  "rarity": "legendary",
+  "passive": null,
+  "family": null,
+  "hero": false,
+  "portrait": "assets/production/units/celestial_loong.png"
+}

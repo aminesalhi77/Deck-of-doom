@@ -1,0 +1,13 @@
+{
+  "id": "archer",
+  "name": "Vale Archer",
+  "category": "FOREST",
+  "type": "ranged",
+  "element": "fire",
+  "strength": 7,
+  "rarity": "uncommon",
+  "passive": null,
+  "family": "archer",
+  "hero": false,
+  "portrait": "assets/production/units/archer.png"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "headsman_hood",
+  "name": "Headsman Hood",
+  "flat": 4,
+  "percent": 0,
+  "price": 480,
+  "rarity": "epic",
+  "set": "soulreap",
+  "ability": "Final Verdict",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/headsman_hood.png"
+}
