@@ -173,6 +173,13 @@ const UNIT_PORTRAITS := {
 	"frost_slinger": preload("res://assets/production/units/frost_slinger.png"),
 	"ember_lancer": preload("res://assets/production/units/ember_lancer.png"),
 	"storm_lancer": preload("res://assets/production/units/storm_lancer.png"),
+	# Summon creatures (batch 3).
+	"clockwork_sentry": preload("res://assets/production/units/clockwork_sentry.png"),
+	"thorn_beast": preload("res://assets/production/units/thorn_beast.png"),
+	"tide_wraith": preload("res://assets/production/units/tide_wraith.png"),
+	"cinder_imp": preload("res://assets/production/units/cinder_imp.png"),
+	"grave_choir": preload("res://assets/production/units/grave_choir.png"),
+	"ash_colossus": preload("res://assets/production/units/ash_colossus.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
