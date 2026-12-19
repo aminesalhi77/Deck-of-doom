@@ -106,6 +106,17 @@ const SUMMON_UNITS = [
 	{"id": "frost_archer", "name": "Frost Archer", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "archer"},
 	{"id": "storm_slinger", "name": "Storm Slinger", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "slinger"},
 	{"id": "grave_lancer", "name": "Grave Lancer", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare", "family": "lancer"},
+	# Full element spread per family: every archetype ships in all four
+	# themes (fire / frost / lightning / poison), each carrying its
+	# element's skill. Rarity scales the spectacle.
+	{"id": "storm_archer", "name": "Storm Archer", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "archer"},
+	{"id": "venom_archer", "name": "Venom Archer", "strength": 9, "type": "ranged", "element": "poison", "rarity": "rare", "family": "archer"},
+	{"id": "storm_scout", "name": "Storm Scout", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "scout"},
+	{"id": "venom_scout", "name": "Venom Scout", "strength": 10, "type": "ranged", "element": "poison", "rarity": "rare", "family": "scout"},
+	{"id": "cinder_slinger", "name": "Cinder Slinger", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "slinger"},
+	{"id": "frost_slinger", "name": "Frost Slinger", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "slinger"},
+	{"id": "ember_lancer", "name": "Ember Lancer", "strength": 12, "type": "melee", "element": "fire", "rarity": "uncommon", "family": "lancer"},
+	{"id": "storm_lancer", "name": "Storm Lancer", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare", "family": "lancer"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4

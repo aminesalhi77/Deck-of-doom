@@ -55,9 +55,13 @@ func _initialize() -> void:
 	_check(state.passive_slots("legendary") > state.passive_slots("common"), "slot count grows with rarity")
 
 	# --- elemental families: same archetype, themed variants, themed skill ---
-	_check(state.family_units("archer").size() == 2, "the archer family pairs base and theme")
-	_check(state.family_units("scout").size() == 2 and state.family_units("slinger").size() == 2
-			and state.family_units("lancer").size() == 2, "scout, slinger and lancer families pair up")
+	_check(state.family_units("archer").size() == 4 and state.family_units("scout").size() == 4
+			and state.family_units("slinger").size() == 4 and state.family_units("lancer").size() == 4,
+			"each family covers all four elements (base + three themes)")
+	var family_elements: Dictionary = {}
+	for member in state.family_units("archer"):
+		family_elements[str(member["element"])] = true
+	_check(family_elements.size() == 4, "the archer family spans fire, frost, lightning and poison")
 	var frost_archer: Dictionary = state.unit_by_id("frost_archer")
 	_check(str(frost_archer.get("family", "")) == "archer" and str(frost_archer.get("element", "")) == "frost",
 			"frost archer is a themed archer card")

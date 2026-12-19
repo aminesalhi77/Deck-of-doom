@@ -164,6 +164,15 @@ const UNIT_PORTRAITS := {
 	"frost_archer": preload("res://assets/production/units/frost_archer.png"),
 	"storm_slinger": preload("res://assets/production/units/storm_slinger.png"),
 	"grave_lancer": preload("res://assets/production/units/grave_lancer.png"),
+	# Full element spread (batch 2b): remaining family members.
+	"storm_archer": preload("res://assets/production/units/storm_archer.png"),
+	"venom_archer": preload("res://assets/production/units/venom_archer.png"),
+	"storm_scout": preload("res://assets/production/units/storm_scout.png"),
+	"venom_scout": preload("res://assets/production/units/venom_scout.png"),
+	"cinder_slinger": preload("res://assets/production/units/cinder_slinger.png"),
+	"frost_slinger": preload("res://assets/production/units/frost_slinger.png"),
+	"ember_lancer": preload("res://assets/production/units/ember_lancer.png"),
+	"storm_lancer": preload("res://assets/production/units/storm_lancer.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
