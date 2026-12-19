@@ -48,7 +48,9 @@ const IFRIT = {"id": "ifrit", "category": "WASTELAND", "name": "Ifrit", "strengt
 const QUEEN_AMINA = {"id": "queen_amina", "category": "WASTELAND", "name": "Queen Amina", "strength": 16, "type": "melee", "rarity": "legendary"}
 const SUNDIATA = {"id": "sundiata", "category": "WASTELAND", "name": "Sundiata", "strength": 17, "type": "melee", "rarity": "legendary"}
 const ZAHHAK = {"id": "zahhak", "category": "WASTELAND", "name": "Zahhak", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, QUEEN_AMINA, SUNDIATA, ZAHHAK]
+const KUPE = {"id": "kupe", "category": "ISLAND", "name": "Kupe", "strength": 17, "type": "ranged", "rarity": "legendary"}
+const GILGAMESH = {"id": "gilgamesh", "category": "DESERT", "name": "Gilgamesh", "strength": 18, "type": "melee", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, QUEEN_AMINA, SUNDIATA, ZAHHAK, KUPE, GILGAMESH]
 const UNITS = [
 	{"id": "warden", "category": "MOUNTAIN", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "WASTELAND", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
@@ -278,6 +280,8 @@ const SUMMON_UNITS = [
 	{"id": "totem_warden", "category": "ISLAND", "name": "Totem Warden", "strength": 12, "type": "melee", "element": "lightning", "rarity": "rare"},
 	{"id": "sand_vulture", "category": "DESERT", "name": "Sand Vulture", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
 	{"id": "spore_hag", "category": "FOREST", "name": "Spore Hag", "strength": 8, "type": "ranged", "element": "poison", "rarity": "common"},
+	{"id": "bell_ringer", "category": "CITY", "name": "Bell Ringer", "strength": 9, "type": "melee", "rarity": "uncommon"},
+	{"id": "ram_wraith", "category": "MOUNTAIN", "name": "Ram Wraith", "strength": 11, "type": "ranged", "element": "frost", "rarity": "rare"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4
