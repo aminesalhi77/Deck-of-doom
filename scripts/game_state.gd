@@ -48,7 +48,13 @@ const IFRIT = {"id": "ifrit", "category": "WASTELAND", "name": "Ifrit", "strengt
 const ZAHHAK = {"id": "zahhak", "category": "WASTELAND", "name": "Zahhak", "strength": 17, "type": "ranged", "element": "poison", "rarity": "legendary"}
 const KUPE = {"id": "kupe", "category": "ISLAND", "name": "Kupe", "strength": 17, "type": "ranged", "rarity": "legendary"}
 const GILGAMESH = {"id": "gilgamesh", "category": "DESERT", "name": "Gilgamesh", "strength": 18, "type": "melee", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, ZAHHAK, KUPE, GILGAMESH]
+const PRINCE_MARKO = {"id": "prince_marko", "category": "MOUNTAIN", "name": "Prince Marko", "strength": 17, "type": "melee", "rarity": "legendary"}
+const HELA = {"id": "hela", "category": "CRYPT", "name": "Hela", "strength": 17, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const ROSTAM = {"id": "rostam", "category": "DESERT", "name": "Rostam", "strength": 18, "type": "melee", "rarity": "legendary"}
+const NAMAKA = {"id": "namaka", "category": "ISLAND", "name": "Namaka", "strength": 16, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const NIMROD = {"id": "nimrod", "category": "WASTELAND", "name": "Nimrod", "strength": 17, "type": "ranged", "rarity": "legendary"}
+const ENKIDU = {"id": "enkidu", "category": "WASTELAND", "name": "Enkidu", "strength": 17, "type": "melee", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, SANGO, MAUI, DANGUN, MANSA_MUSA, SCYLLA, DAGON, ABZU, JORMUNGANDR, ABYSS_PHANTOM, KELPIE, JOROGUMO, BOG_QUEEN, WISP_SOVEREIGN, SLUAGH, WENDIGO, HYAKUME, GRIFFIN, QUETZALCOATL, ANUBIS, KALI, IFRIT, ZAHHAK, KUPE, GILGAMESH, PRINCE_MARKO, HELA, ROSTAM, NAMAKA, NIMROD, ENKIDU]
 const UNITS = [
 	{"id": "warden", "category": "MOUNTAIN", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "WASTELAND", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
@@ -278,6 +284,9 @@ const SUMMON_UNITS = [
 	{"id": "totem_warden", "category": "ISLAND", "name": "Totem Warden", "strength": 12, "type": "melee", "element": "lightning", "rarity": "rare"},
 	{"id": "sand_vulture", "category": "DESERT", "name": "Sand Vulture", "strength": 10, "type": "ranged", "element": "poison", "rarity": "uncommon"},
 	{"id": "spore_hag", "category": "FOREST", "name": "Spore Hag", "strength": 8, "type": "ranged", "element": "poison", "rarity": "common"},
+	{"id": "grave_duelist", "category": "CRYPT", "name": "Grave Duelist", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
+	{"id": "dock_brawler", "category": "CITY", "name": "Dock Brawler", "strength": 9, "type": "melee", "rarity": "uncommon"},
+	{"id": "peak_raider", "category": "MOUNTAIN", "name": "Peak Raider", "strength": 11, "type": "ranged", "element": "lightning", "rarity": "rare"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4

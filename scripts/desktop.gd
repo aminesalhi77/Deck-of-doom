@@ -330,6 +330,16 @@ const UNIT_PORTRAITS := {
 	"zahhak": preload("res://assets/production/units/zahhak.png"),
 	"kupe": preload("res://assets/production/units/kupe.png"),
 	"gilgamesh": preload("res://assets/production/units/gilgamesh.png"),
+	"maui": preload("res://assets/production/units/maui.png"),
+	"prince_marko": preload("res://assets/production/units/prince_marko.png"),
+	"hela": preload("res://assets/production/units/hela.png"),
+	"rostam": preload("res://assets/production/units/rostam.png"),
+	"namaka": preload("res://assets/production/units/namaka.png"),
+	"nimrod": preload("res://assets/production/units/nimrod.png"),
+	"enkidu": preload("res://assets/production/units/enkidu.png"),
+	"grave_duelist": preload("res://assets/production/units/grave_duelist.png"),
+	"dock_brawler": preload("res://assets/production/units/dock_brawler.png"),
+	"peak_raider": preload("res://assets/production/units/peak_raider.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

@@ -66,6 +66,14 @@ Black Deck's own words** — plain English like TEMPLE, FOREST, ABYSS
   their category), including **~6 heroes per category**. When a
   category reaches 30, the agent decides which cards are heroes by
   looking at each portrait (user rule).
+- **Prompt formula (user):** every portrait prompt = FULL CHARACTER
+  SPEC — body, face, every armor/gear piece, weapon, pose, expression,
+  palette, then the scene. Richly defined fighting-game-style
+  characters like the reference, in our grim painterly look.
+- **Style reference (user):** the loading screen of Mutants: Genetic
+  Gladiators — equipped FIGHTER characters (armor, blades, guns,
+  mutant warriors, dynamic poses). Similar energy for our portraits.
+  **Never generate a cat** (user), and no lion-mask themes.
 - **Character-first portraits (user, standing):** every portrait
   must FIT THE GAME — a character with presence (warrior, demon,
   mythic figure, ruler, humanoid creature with gear and identity).
