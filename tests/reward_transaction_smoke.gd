@@ -37,9 +37,9 @@ func _run() -> void:
 	desktop._desktop_click(Vector2(750, 580))
 	_check(not desktop.confirm_retreat and desktop.battle_reward_pending, "cancel preserves pending reward")
 	state.fail_replace = false
-	desktop._desktop_battle_click(Vector2(1000, 680))
+	desktop._desktop_battle_click(Vector2(980, 732))
 	_check(not desktop.battle_reward_pending and desktop.battle_reward_claimed, "retry settles reward")
-	var survivors: int = desktop.battle.player_units.size() - desktop.battle.player_index
+	var survivors: int = desktop.battle.player_alive_total()
 	var expected: int = 60 + 10 * (state.stars_for(survivors) - 1)
 	_check(state.coins == expected and state.completed == 1, "retry pays first-clear reward with star bonus")
 	_check(desktop._claim_battle_reward() and state.coins == expected, "duplicate settlement is ignored")

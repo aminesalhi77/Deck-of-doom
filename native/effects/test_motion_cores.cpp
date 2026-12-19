@@ -6,11 +6,13 @@
 //   && /tmp/deck-motion-test
 
 #include "arc_motion.hpp"
+#include "frame_beam.hpp"
 #include "shake_field.hpp"
 #include "spring_motion.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 namespace {
 int failures = 0;
@@ -146,6 +148,65 @@ int main() {
     spring.configure(0.0f, 100.0f, 350.0f, 12.0f, false);
     spring.step(5.0f); // huge frame gap (tab switch)
     Check(std::isfinite(spring.value()), "huge delta clamps instead of exploding");
+
+    // Frame beams (pass-10 A3): rarity tiers, dual legendary heads, parking.
+    using deck_of_doom::effects::FrameBeam;
+    FrameBeam beam;
+    double h[6] = {0};
+    beam.configure(0, false);
+    beam.heads(1.0, h);
+    Check(h[5] == 0.0 && h[2] == 0.0, "tier 0 draws no beam");
+
+    beam.configure(1, false);
+    beam.heads(0.0, h);
+    const double common_start = h[0];
+    const double common_alpha = h[2];
+    beam.heads(1.0, h);
+    Check(Near(static_cast<float>(h[0] - common_start), 0.07f, 0.002f),
+          "common beam advances at its tier speed");
+
+    beam.configure(5, false);
+    beam.heads(0.0, h);
+    const double legendary_start = h[0];
+    const double legendary_alpha = h[2];
+    beam.heads(1.0, h);
+    Check(Near(static_cast<float>(h[0] - legendary_start), 0.26f, 0.002f),
+          "legendary beam is the fastest");
+    Check(legendary_alpha > common_alpha, "stronger card = stronger beam");
+    Check(h[1] >= 0.0, "legendary runs two opposite heads");
+    Check(h[3] > 1.6 && h[5] == FrameBeam::kSegments, "beam width and segment count");
+    Check(h[4] > 0.0 && h[4] < 0.05, "trail step is a small perimeter share");
+
+    std::vector<double> trail;
+    beam.trail(0.5, 0, trail);
+    Check(trail.size() == static_cast<size_t>(FrameBeam::kSegments) * 2,
+          "trail returns one (t, alpha) pair per segment");
+    bool falloff = true;
+    bool inside = true;
+    for (size_t i = 2; i < trail.size(); i += 2) {
+        if (trail[i + 1] < 0.0 || trail[i + 1] > 1.0) {
+            inside = false;
+        }
+        if (i >= 4 && trail[i + 1] > trail[i - 1] + 1e-9) {
+            falloff = false;  // alpha must fade away from the head
+        }
+    }
+    Check(inside, "trail alphas stay within [0, 1]");
+    Check(falloff, "trail fades with distance from the head");
+    beam.trail(0.5, 1, trail);
+    Check(trail.size() == static_cast<size_t>(FrameBeam::kSegments) * 2,
+          "second head has its own trail");
+
+    beam.configure(3, true);
+    double parked_a[6], parked_b[6];
+    beam.heads(0.0, parked_a);
+    beam.heads(10.0, parked_b);
+    Check(Near(static_cast<float>(parked_a[0]), static_cast<float>(parked_b[0])) &&
+                  Near(static_cast<float>(parked_a[2]), static_cast<float>(parked_b[2])),
+          "reduced motion parks the beam as a static glow");
+    beam.trail(10.0, 0, trail);
+    Check(trail.size() == static_cast<size_t>(FrameBeam::kSegments) * 2,
+          "parked beam still shows its static trail");
 
     if (failures == 0) {
         std::printf("MOTION_CORES_OK\n");

@@ -40,13 +40,13 @@ func _run() -> void:
 	desktop.game = state
 	desktop.transitions_enabled = false
 	_check(desktop.battle.start_arena(state, 0), "tier-0 bout starts")
-	_check(desktop.battle.player_units.size() == 8 and desktop.battle.enemy_units.size() == 8, "eight units a side")
-	_check(int(desktop.battle.enemy_units[0]["strength"]) == 6 and int(desktop.battle.enemy_units[7]["strength"]) == 5, "tier-0 uses the base strength line")
+	_check(desktop.battle.player_roster.size() == 9 and desktop.battle.enemy_roster.size() == 9, "nine cards a side: six field plus three reserve")
+	_check(int(desktop.battle.enemy_roster[1]["strength"]) == 6 and int(desktop.battle.enemy_roster[8]["strength"]) == 5, "tier-0 uses the base strength line")
 	_check(desktop.battle.enemy_hero["name"] == "Scrapyard Lead" and int(desktop.battle.enemy_hero["strength"]) == 12, "tier-0 circuit hero")
 	_check(desktop.battle.start_arena(state, 2), "tier-2 bout starts")
-	_check(int(desktop.battle.enemy_units[0]["strength"]) == 10 and int(desktop.battle.enemy_units[7]["strength"]) == 9, "tier-2 adds +2 strength")
-	_check(str(desktop.battle.enemy_units[2].get("element", "")) == "fire", "tier-2 brings fire at slot 3")
-	_check(str(desktop.battle.enemy_units[5].get("element", "")) == "frost", "tier-2 brings frost at slot 6")
+	_check(int(desktop.battle.enemy_roster[1]["strength"]) == 10 and int(desktop.battle.enemy_roster[8]["strength"]) == 9, "tier-2 adds +2 strength")
+	_check(str(desktop.battle.enemy_roster[3].get("element", "")) == "fire", "tier-2 brings fire on the third fighter")
+	_check(str(desktop.battle.enemy_roster[6].get("element", "")) == "frost", "tier-2 brings frost on the sixth fighter")
 	_check(desktop.battle.enemy_hero["name"] == "The Uncrowned" and int(desktop.battle.enemy_hero["strength"]) == 20, "tier-2 circuit hero")
 	_check(not desktop.battle.start_arena(state, 3), "an unknown tier is refused")
 
@@ -61,7 +61,7 @@ func _run() -> void:
 	# The pending-retry click path is how a resolved victory reaches the results.
 	desktop.battle.result = "victory"
 	desktop.battle_reward_pending = true
-	desktop._desktop_battle_click(Vector2(1000, 680))
+	desktop._desktop_battle_click(Vector2(980, 732))
 	_check(desktop.results_open and desktop.results_victory, "an arena victory opens the results procession")
 	_check(state.coins == coins0 + 30, "the purse is paid on victory")
 	_check(state.completed == 0, "an arena bout never advances stages")

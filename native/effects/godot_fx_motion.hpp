@@ -1,8 +1,10 @@
 #pragma once
 #include "arc_motion.hpp"
+#include "frame_beam.hpp"
 #include "shake_field.hpp"
 #include "spring_motion.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/variant.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
 // Presentation-only motion adapters (GAME_RULES section 37). These classes
@@ -53,5 +55,19 @@ public:
     double velocity() const;
     double target() const;
     bool is_settled(double epsilon) const;
+    bool is_reduced() const;
+};
+
+// Pass-10 A3: rarity-scaled beams travelling around card frames.
+class DeckFrameBeam : public godot::RefCounted {
+    GDCLASS(DeckFrameBeam, godot::RefCounted)
+    deck_of_doom::effects::FrameBeam beam_;
+protected:
+    static void _bind_methods();
+public:
+    void configure(int tier, bool reduced_motion);
+    godot::PackedFloat32Array heads(double time_seconds);
+    godot::PackedFloat32Array trail(double time_seconds, int which);
+    int tier() const;
     bool is_reduced() const;
 };

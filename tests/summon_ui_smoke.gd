@@ -31,11 +31,13 @@ func _run() -> void:
 	_check(desktop.NAV_ITEMS.size() == 6, "six navigation destinations")
 	desktop._desktop_click(Vector2(970, 1010))
 	_check(desktop.modal == "summon", "nav opens the summon rite")
-	# Insufficient funds: notice only, no commit.
+	# Insufficient tokens: notice only, no commit.
+	desktop.game.tokens = 0
 	desktop._desktop_click(Vector2(800, 860))
 	_check(desktop.notice != "" and desktop.summon_phase == "idle" and desktop.game.summon_count == 0, "insufficient funds refuses the rite")
 	# Exact funds: commit happens before the reveal phase begins.
 	desktop.game.coins = 100
+	desktop.game.tokens = 100
 	desktop._desktop_click(Vector2(800, 860))
 	_check(desktop.game.summon_count == 1, "receipt commits during the channel phase")
 	_check(desktop.summon_phase == "channel", "channel phase plays after commit")

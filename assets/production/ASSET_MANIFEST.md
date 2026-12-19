@@ -165,3 +165,12 @@ study vocabulary only (see `reference-research/BATTLE_ATTACK_AND_STATUS_VFX_STUD
 | File | Use | Provenance / limits |
 |---|---|---|
 | `assets/production/deck/hero-portrait.png` | Big hero portrait on the deck screen (panel, grid hero card, strip thumb, hero detail) | `generate_image` (1536² navy-and-gold warden bust, no text); `.import` not staged — PNG only. |
+
+### Pass 10 — banners, two trade screens, sparring pit
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/sparring/sparring-yard-source.png` | Sparring Pit backdrop (training ring at dusk) | `generate_image` (1536×1024 navy-and-gold oil-paint prompt, no text); wired as `SPARRING_YARD`. |
+| `assets/production/store/store-front-source.png` | The Shop backdrop (supply shelves, brass scale) | `generate_image` (1536×1024 navy-and-gold oil-paint prompt, no text); wired as `STORE_FRONT`. |
+
+Banner sigils, pity bars and faction pips are drawn in code (no bitmap art).

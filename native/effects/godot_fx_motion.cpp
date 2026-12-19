@@ -104,3 +104,42 @@ bool DeckSpringMotion::is_settled(double epsilon) const {
     return spring_.settled(static_cast<float>(epsilon));
 }
 bool DeckSpringMotion::is_reduced() const { return spring_.reduced(); }
+
+void DeckFrameBeam::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("configure", "tier", "reduced_motion"),
+                         &DeckFrameBeam::configure);
+    ClassDB::bind_method(D_METHOD("heads", "time_seconds"), &DeckFrameBeam::heads);
+    ClassDB::bind_method(D_METHOD("trail", "time_seconds", "which"),
+                         &DeckFrameBeam::trail);
+    ClassDB::bind_method(D_METHOD("tier"), &DeckFrameBeam::tier);
+    ClassDB::bind_method(D_METHOD("is_reduced"), &DeckFrameBeam::is_reduced);
+}
+
+void DeckFrameBeam::configure(int tier, bool reduced_motion) {
+    beam_.configure(tier, reduced_motion);
+}
+
+godot::PackedFloat32Array DeckFrameBeam::heads(double time_seconds) {
+    double raw[6];
+    beam_.heads(time_seconds, raw);
+    godot::PackedFloat32Array out;
+    out.resize(6);
+    for (int i = 0; i < 6; ++i) {
+        out.set(i, static_cast<float>(raw[i]));
+    }
+    return out;
+}
+
+godot::PackedFloat32Array DeckFrameBeam::trail(double time_seconds, int which) {
+    std::vector<double> raw;
+    beam_.trail(time_seconds, which, raw);
+    godot::PackedFloat32Array out;
+    out.resize(static_cast<int>(raw.size()));
+    for (int i = 0; i < static_cast<int>(raw.size()); ++i) {
+        out.set(i, static_cast<float>(raw[i]));
+    }
+    return out;
+}
+
+int DeckFrameBeam::tier() const { return beam_.tier(); }
+bool DeckFrameBeam::is_reduced() const { return beam_.is_reduced(); }
