@@ -274,6 +274,16 @@ const UNIT_PORTRAITS := {
 	"umbral_devourer": preload("res://assets/production/units/umbral_devourer.png"),
 	"fen_knight": preload("res://assets/production/units/fen_knight.png"),
 	"dune_bandit": preload("res://assets/production/units/dune_bandit.png"),
+	# Balance batch.
+	"hadal_eel": preload("res://assets/production/units/hadal_eel.png"),
+	"drowned_colossus": preload("res://assets/production/units/drowned_colossus.png"),
+	"carrion_baron": preload("res://assets/production/units/carrion_baron.png"),
+	"fossil_knight": preload("res://assets/production/units/fossil_knight.png"),
+	"bog_body": preload("res://assets/production/units/bog_body.png"),
+	"leech_mother": preload("res://assets/production/units/leech_mother.png"),
+	"moray_titan": preload("res://assets/production/units/moray_titan.png"),
+	"hull_horror": preload("res://assets/production/units/hull_horror.png"),
+	"sulfur_fiend": preload("res://assets/production/units/sulfur_fiend.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:
