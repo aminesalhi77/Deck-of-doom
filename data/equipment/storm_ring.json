@@ -1,0 +1,13 @@
+{
+  "id": "storm_ring",
+  "name": "Storm Ring",
+  "flat": 0,
+  "percent": 6,
+  "price": 180,
+  "rarity": "uncommon",
+  "set": "chainvolt",
+  "ability": "Arc Link",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/storm_ring.png"
+}

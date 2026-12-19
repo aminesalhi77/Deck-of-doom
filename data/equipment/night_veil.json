@@ -1,0 +1,13 @@
+{
+  "id": "night_veil",
+  "name": "Night Veil",
+  "flat": 0,
+  "percent": 8,
+  "price": 320,
+  "rarity": "rare",
+  "set": "ghostwalk",
+  "ability": "Darkwind",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/night_veil.png"
+}

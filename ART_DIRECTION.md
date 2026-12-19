@@ -126,3 +126,38 @@ Black Deck's own words** — plain English like TEMPLE, FOREST, ABYSS
 | 5 | Replacement of any batch-1 image the user rejects | pending |
 
 Nothing from `game-ref` ships; only style rules travel across.
+
+## Equipment codex & Black Deck ability study (noted — user: "note that")
+
+**BDe card abilities/skills (studied from `game-ref/source-code`):**
+- 6 ability slots per card: `Attack, Passive1, Passive2, Hero, Foil, Trait`
+  — upgraded with Rare/Epic/Legendary **Skill Tomes** (`SkillTome`,
+  `SkillUpgrade`, hero vs unit skill buttons).
+- `AbilityType` vocabulary (43): Fire, Frost, Lightning, Poison, Attack,
+  Buff, Debuff, Damage, DamageMultiplier, Destroy, Dispel, Distribute,
+  Evasion, Heal, ActiveHeal, Idle, ModifyAttackPattern/Value/Duration,
+  Piercing, Protection, Resist, Resurrection, Shield, StatBuff,
+  StatDebuff, Stealth, Summoning, SuppressAbility, SuppressEffect,
+  Transformation, Trigger, ChainDamage, StatEffect, ForceMelee,
+  ChangeControl, Focus, LimitEffectValue, PhaseOut, Trample, ChargeAltar,
+  ModifyAltarDamage, BossShield, None.
+- Named skill objects: RogueDagger, SupportParry, SupportPurify,
+  TankArmor, WarriorSecondWind, MageLuck, GodPhaseOut, Trample,
+  ChainDamage, Focus.
+- Two ability layers: per-piece `Chest_artifacts_*` AND set-level
+  `Set_<Ability>` badges (`Set_Fire`, `Set_Shield`, `Set_Thorns`, ...);
+  `DeckCard.ArtifactSetBonus` on every card. Thresholds not in the dump
+  → our 2/3/4-piece table stands.
+
+**Our equipment system (35 pieces, 11+ sets):**
+- Piece bonus = flat STR / % STR, or `fx` (shield, crit, protect,
+  thorns, evade, lifesteal, regen) — scales +1/+2 per upgrade level.
+- Set bonus at 2+ pieces on one card: +5/10/15% STR **plus** the set
+  ability (`SET_ABILITIES`): elements (fire/frost/poison/lightning
+  strikes), shield, protect, lifesteal, savage, piercing, stealth,
+  thorns, chain.
+- Art rules for icons: square 1024, object-centered, **plain mood
+  background only — never depict the ability**, rarity stars baked in
+  (1–5 by rarity), spectacle scales with rarity, **no white border /
+  frame / outline** (pixel-scan checked), every piece gets
+  `data/equipment/<id>.json` via `tools/export_cards.py`.

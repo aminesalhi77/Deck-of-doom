@@ -381,6 +381,13 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 	var defender_side := "enemy" if attacker_side == "player" else "player"
 	var a_fx: Dictionary = attacker.get("fx", {})
 	var d_fx: Dictionary = defender.get("fx", {})
+	# Equipment (GHOSTWALK set): STEALTH slips the card's first strike once.
+	if not bool(defender.get("stealth_spent", false)) and int(d_fx.get("stealth", 0)) > 0:
+		defender["stealth_spent"] = true
+		log_lines.append("%s slips into shadow — the strike passes through." % str(defender["name"]))
+		_emit_fx(defender_side, "evade", 0, "",
+				{"slot": defender_slot, "attacker_slot": attacker_slot})
+		return
 	var attack := int(attacker["strength"])
 	# Equipment (BDe-style): CRIT chance doubles the blow.
 	var crit := int(a_fx.get("crit", 0))
@@ -438,6 +445,27 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 				var gained := int(attacker["strength"]) - before
 				log_lines.append("%s siphons %d Strength." % [str(attacker["name"]), gained])
 				_emit_fx(attacker_side, "heal", gained, "", {"slot": attacker_slot})
+	# Equipment (CHAINVOLT set): CHAIN arcs a portion of the blow to
+	# another living foe on the defender's side.
+	var chain := int(a_fx.get("chain", 0))
+	if chain > 0 and attack > 0:
+		var victims: Array = []
+		var side_field: Array = enemy_field if defender_side == "enemy" else player_field
+		for other_slot in range(FIELD_SIZE):
+			if other_slot == defender_slot or other_slot >= side_field.size():
+				continue
+			var other = side_field[other_slot]
+			if other is Dictionary and int(other.get("strength", 0)) > 0:
+				victims.append(other_slot)
+		if victims.size() > 0:
+			var victim_slot: int = victims[rng.randi() % victims.size()]
+			var victim: Dictionary = side_field[victim_slot]
+			var arc := int(floor(float(attack) * float(chain) / 100.0))
+			if arc > 0:
+				_hurt(victim, arc, bool(a_fx.get("piercing", false)))
+				log_lines.append("Lightning arcs to %s for %d." % [str(victim["name"]), arc])
+				_emit_fx(defender_side, "damage", arc, "lightning",
+						{"slot": victim_slot, "ranged": true, "element": "lightning"})
 	# An attack carries its element even if its attacker died to the counter.
 	if int(defender["strength"]) > 0:
 		_apply_element(defender, str(attacker.get("element", "")),

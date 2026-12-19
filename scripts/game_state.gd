@@ -182,11 +182,33 @@ const ARTIFACTS = [
 		"set": "warhunt", "ability": "Frenzy"},
 	{"id": "blood_oath_ring", "name": "Blood Oath Ring", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
 		"set": "warhunt", "ability": "Blood Oath"},
+	# GHOSTWALK (stealth set)
+	{"id": "shadow_boots", "name": "Shadow Boots", "flat": 2, "percent": 0, "price": 180, "rarity": "uncommon",
+		"set": "ghostwalk", "ability": "Silent Step"},
+	{"id": "night_veil", "name": "Night Veil", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "ghostwalk", "ability": "Darkwind"},
+	{"id": "wraith_shroud", "name": "Wraith Shroud", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "ghostwalk", "ability": "Wraithform"},
+	# BRAMBLE (thorns set)
+	{"id": "thorn_gauntlets", "name": "Thorn Gauntlets", "flat": 2, "percent": 0, "price": 120, "rarity": "common",
+		"set": "bramble", "ability": "Bramble Grip"},
+	{"id": "briar_armor", "name": "Briar Armor", "flat": 3, "percent": 0, "price": 320, "rarity": "rare",
+		"set": "bramble", "ability": "Thornmail"},
+	{"id": "bramble_helm", "name": "Bramble Helm", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "bramble", "ability": "Wild Crown"},
+	# CHAINVOLT (chain-arc set)
+	{"id": "storm_ring", "name": "Storm Ring", "flat": 0, "percent": 6, "price": 180, "rarity": "uncommon",
+		"set": "chainvolt", "ability": "Arc Link"},
+	{"id": "voltaic_orb", "name": "Voltaic Orb", "flat": 0, "percent": 8, "price": 320, "rarity": "rare",
+		"set": "chainvolt", "ability": "Forked Bolt"},
+	{"id": "stormcaller_idol", "name": "Stormcaller Idol", "flat": 4, "percent": 0, "price": 480, "rarity": "epic",
+		"set": "chainvolt", "ability": "Tempest Call"},
 ]
 const SET_NAMES := {"standard": "STANDARD ISSUE", "ashen_circle": "ASHEN CIRCLE",
 	"stormcall": "STORMCALL", "nightfall": "NIGHTFALL", "sunforged": "SUNFORGED",
 	"guardian": "GUARDIAN", "divine": "DIVINE", "revenant": "REVENANT",
-	"glacial": "GLACIAL", "shatter": "SHATTER", "warhunt": "WARHUNT"}
+	"glacial": "GLACIAL", "shatter": "SHATTER", "warhunt": "WARHUNT",
+	"ghostwalk": "GHOSTWALK", "bramble": "BRAMBLE", "chainvolt": "CHAINVOLT"}
 const SET_BONUS_BY_PIECES := {2: 5, 3: 10, 4: 15}   # percent Strength
 # Set ABILITY (BDe Set_* model): at 2 pieces the set also grants its
 # ability alongside the STR% - elements ride the card's strikes, pools
@@ -202,6 +224,9 @@ const SET_ABILITIES := {
 	"glacial": {"element": "frost"},
 	"shatter": {"piercing": true},
 	"warhunt": {"savage": [40, 60, 80]},
+	"ghostwalk": {"stealth": true},
+	"bramble": {"thorns": [4, 8, 12]},
+	"chainvolt": {"chain": [40, 60, 80]},
 }
 # Pass-10 (G): the Town Hall binds factions. Each level gives every unit of
 # that element +2% Strength (capped at level 10 = +20%).
@@ -984,12 +1009,14 @@ func equipment_fx(card_id: String) -> Dictionary:
 			if not elements.has(element):
 				elements.append(element)
 			fx["strike_elements"] = elements
-		for key in ["shield", "protect", "lifesteal", "savage"]:
+		for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain"]:
 			if ability.has(key):
 				var tiers: Array = ability[key]
 				fx[key] = int(fx.get(key, 0)) + int(tiers[mini(pieces, 4) - 2])
 		if ability.get("piercing", false):
 			fx["piercing"] = true
+		if ability.get("stealth", false):
+			fx["stealth"] = true
 	return fx
 
 
@@ -1003,7 +1030,9 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 		return "STRIKES CARRY " + str(ability["element"]).to_upper()
 	if ability.get("piercing", false):
 		return "STRIKES IGNORE PROTECTION"
-	for key in ["shield", "protect", "lifesteal", "savage"]:
+	if ability.get("stealth", false):
+		return "SLIPS THE FIRST STRIKE"
+	for key in ["shield", "protect", "lifesteal", "savage", "thorns", "chain"]:
 		if ability.has(key):
 			var tiers: Array = ability[key]
 			var value := int(tiers[mini(pieces, 4) - 2])
@@ -1016,6 +1045,10 @@ func set_ability_label(set_name: String, pieces: int) -> String:
 					return "+%d%% LIFESTEAL" % value
 				"savage":
 					return "+%d%% DAMAGE BELOW HALF" % value
+				"thorns":
+					return "+%d THORNS" % value
+				"chain":
+					return "+%d%% CHAIN ARC" % value
 	return ""
 
 

@@ -1,0 +1,13 @@
+{
+  "id": "voltaic_orb",
+  "name": "Voltaic Orb",
+  "flat": 0,
+  "percent": 8,
+  "price": 320,
+  "rarity": "rare",
+  "set": "chainvolt",
+  "ability": "Forked Bolt",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/voltaic_orb.png"
+}

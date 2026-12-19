@@ -135,6 +135,41 @@ func _initialize() -> void:
 	battle._strike(attacker, defender, "player", 0, 0)
 	_check(int(defender["strength"]) == 10, "savage stays quiet at full strength")
 
+	# --- new set mechanics: ghostwalk / bramble / chainvolt --------------
+	game.equipment.clear()
+	game.equipment["shadow_boots"] = "iron_golem"
+	game.equipment["night_veil"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(fx.get("stealth", false) == true, "two ghostwalk pieces grant stealth")
+	# stealth slips exactly the first strike (stealth is the DEFENDER's)
+	var sneaky := {"name": "Sneaky", "type": "ranged", "strength": 20, "fx": {"stealth": true}, "effects": {}}
+	attacker = {"name": "Target", "type": "ranged", "strength": 9, "fx": {}, "effects": {}}
+	battle.log_lines.clear()
+	battle._strike(attacker, sneaky, "player", 0, 0)
+	_check(int(sneaky["strength"]) == 20, "stealth slips the first strike")
+	battle._strike(attacker, sneaky, "player", 0, 0)
+	_check(int(sneaky["strength"]) == 11, "the second strike lands normally")
+	game.equipment.clear()
+	game.equipment["thorn_gauntlets"] = "iron_golem"
+	game.equipment["briar_armor"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("thorns", 0)) == 4, "two bramble pieces grant the thorns tier")
+	game.equipment.clear()
+	game.equipment["storm_ring"] = "iron_golem"
+	game.equipment["voltaic_orb"] = "iron_golem"
+	fx = game.equipment_fx("iron_golem")
+	_check(int(fx.get("chain", 0)) == 40, "two chainvolt pieces grant the chain tier")
+	# chain arcs to another living foe (100% chain = full attack)
+	battle.enemy_field = [defender, {"name": "Second", "type": "melee", "strength": 10, "fx": {}, "effects": {}},
+			null, null, null, null]
+	attacker = {"name": "Chainer", "type": "ranged", "strength": 6, "fx": {"chain": 100}, "effects": {}}
+	defender = {"name": "First", "type": "melee", "strength": 30, "fx": {}, "effects": {}}
+	battle.enemy_field[0] = defender
+	battle.log_lines.clear()
+	battle._strike(attacker, defender, "player", 0, 0)
+	_check(int(battle.enemy_field[1]["strength"]) == 4, "chain arcs the blow to a second foe")
+	battle.enemy_field = []
+
 	# --- regen ticks at the card's turn ----------------------------------
 	made["strength"] = 5
 	made["fx"] = {"regen": 3}

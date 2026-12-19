@@ -109,6 +109,15 @@ const RELIC_ICONS = {
 	"rally_horn": preload("res://assets/production/equipment/rally_horn.png"),
 	"frenzy_axe": preload("res://assets/production/equipment/frenzy_axe.png"),
 	"blood_oath_ring": preload("res://assets/production/equipment/blood_oath_ring.png"),
+	"shadow_boots": preload("res://assets/production/equipment/shadow_boots.png"),
+	"night_veil": preload("res://assets/production/equipment/night_veil.png"),
+	"wraith_shroud": preload("res://assets/production/equipment/wraith_shroud.png"),
+	"thorn_gauntlets": preload("res://assets/production/equipment/thorn_gauntlets.png"),
+	"briar_armor": preload("res://assets/production/equipment/briar_armor.png"),
+	"bramble_helm": preload("res://assets/production/equipment/bramble_helm.png"),
+	"storm_ring": preload("res://assets/production/equipment/storm_ring.png"),
+	"voltaic_orb": preload("res://assets/production/equipment/voltaic_orb.png"),
+	"stormcaller_idol": preload("res://assets/production/equipment/stormcaller_idol.png"),
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")

@@ -1,0 +1,13 @@
+{
+  "id": "briar_armor",
+  "name": "Briar Armor",
+  "flat": 3,
+  "percent": 0,
+  "price": 320,
+  "rarity": "rare",
+  "set": "bramble",
+  "ability": "Thornmail",
+  "fx": {},
+  "effect": "",
+  "icon": "assets/production/equipment/briar_armor.png"
+}
