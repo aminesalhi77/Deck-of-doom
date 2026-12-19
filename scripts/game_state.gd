@@ -97,7 +97,6 @@ const SUMMON_UNITS = [
 	{"id": "clockwork_sentry", "name": "Clockwork Sentry", "strength": 9, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
 	{"id": "thorn_beast", "name": "Thorn Beast", "strength": 12, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	{"id": "tide_wraith", "name": "Tide Wraith", "strength": 11, "type": "ranged", "element": "frost", "rarity": "rare"},
-	{"id": "cinder_imp", "name": "Cinder Imp", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
 	{"id": "grave_choir", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
 	{"id": "ash_colossus", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
 	# Roster expansion toward 50 units (batch 4): unique silhouettes, none
@@ -106,7 +105,6 @@ const SUMMON_UNITS = [
 	{"id": "mire_toad", "name": "Mire Toad", "strength": 9, "type": "melee", "element": "poison", "rarity": "common"},
 	{"id": "spark_sprite", "name": "Spark Sprite", "strength": 6, "type": "ranged", "element": "lightning", "rarity": "common"},
 	{"id": "ember_fox", "name": "Ember Fox", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "gale_harpy", "name": "Gale Harpy", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
 	{"id": "iron_scarecrow", "name": "Iron Scarecrow", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	{"id": "frost_finback", "name": "Frost Finback", "strength": 13, "type": "melee", "element": "frost", "rarity": "rare"},
 	{"id": "glacier_rhino", "name": "Glacier Rhino", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
@@ -114,15 +112,24 @@ const SUMMON_UNITS = [
 	{"id": "grimoire_wisp", "name": "Grimoire Wisp", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
 	{"id": "obsidian_panther", "name": "Obsidian Panther", "strength": 16, "type": "melee", "element": "fire", "rarity": "epic"},
 	{"id": "ember_crab", "name": "Ember Crab", "strength": 8, "type": "melee", "element": "fire", "rarity": "common"},
-	{"id": "dune_scorpion", "name": "Dune Scorpion", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
-	{"id": "fungus_shaman", "name": "Fungus Shaman", "strength": 9, "type": "ranged", "element": "poison", "rarity": "uncommon"},
-	{"id": "gilded_scarab", "name": "Gilded Scarab", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
+	# Replacements for subjects that collided with Black Deck's roster
+	# (scorpion, ladybug/scarab, harpy, imp, fungus, beholder-eye).
+	{"id": "mire_hog", "name": "Mire Hog", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
+	{"id": "iron_pangolin", "name": "Iron Pangolin", "strength": 10, "type": "melee", "element": "lightning", "rarity": "uncommon"},
+	{"id": "murk_octopus", "name": "Murk Octopus", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
+	{"id": "flame_moth", "name": "Flame Moth", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon"},
+	{"id": "volt_jelly", "name": "Volt Jelly", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "uncommon"},
+	{"id": "pyre_phoenix", "name": "Pyre Phoenix", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
+	# Three more unique units; gloom_mole is an element-less NORMAL card
+	# (no element key — equipment may grant themes later, art never changes).
+	{"id": "gloom_mole", "name": "Gloom Mole", "strength": 8, "type": "melee", "rarity": "common"},
+	{"id": "aurora_owl", "name": "Aurora Owl", "strength": 12, "type": "ranged", "element": "frost", "rarity": "rare"},
+	{"id": "cactus_brute", "name": "Cactus Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	{"id": "pumpkin_brute", "name": "Pumpkin Brute", "strength": 11, "type": "melee", "element": "poison", "rarity": "uncommon"},
 	{"id": "storm_ram", "name": "Storm Ram", "strength": 13, "type": "melee", "element": "lightning", "rarity": "rare"},
 	{"id": "frost_mammoth", "name": "Frost Mammoth", "strength": 14, "type": "melee", "element": "frost", "rarity": "rare"},
 	{"id": "ember_stag", "name": "Ember Stag", "strength": 12, "type": "melee", "element": "fire", "rarity": "rare"},
 	{"id": "crystal_archon", "name": "Crystal Archon", "strength": 15, "type": "ranged", "element": "lightning", "rarity": "epic"},
-	{"id": "void_gazer", "name": "Void Gazer", "strength": 15, "type": "ranged", "element": "poison", "rarity": "epic"},
 	# Elemental families (user rule): the same card archetype wearing a
 	# different element theme — each variant carries its element's skill.
 	{"id": "ember_scout", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
