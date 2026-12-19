@@ -7,7 +7,20 @@ const HERO = {"id": "wayfarer", "category": "HAVEN", "name": "The Wayfarer", "st
 # Hero roster (grows toward 20): HERO stays the active hero; HEROES is
 # the codex pool. Heroes count toward their category.
 const DARK_KNIGHT = {"id": "dark_knight", "category": "DEEP", "name": "Dark Knight", "strength": 18, "type": "melee", "element": "frost", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT]
+# Cultural legends (country pride program): famous heroes from real
+# nations — a player who finds their country's legend keeps playing.
+# Target ~6 heroes per category (counted inside the ~30 per category).
+const HANNIBAL = {"id": "hannibal", "category": "HAVEN", "name": "Hannibal", "strength": 18, "type": "melee", "rarity": "legendary"}
+const DIDO = {"id": "dido", "category": "HAVEN", "name": "Dido", "strength": 16, "type": "ranged", "rarity": "legendary"}
+const DAVY_JONES = {"id": "davy_jones", "category": "REEF", "name": "Davy Jones", "strength": 17, "type": "melee", "element": "frost", "rarity": "legendary"}
+const LEONIDAS = {"id": "leonidas", "category": "SPIRE", "name": "Leonidas", "strength": 18, "type": "melee", "rarity": "legendary"}
+const JOAN_OF_ARC = {"id": "joan_of_arc", "category": "SANCTUM", "name": "Joan of Arc", "strength": 16, "type": "melee", "element": "fire", "rarity": "legendary"}
+const GENGHIS_KHAN = {"id": "genghis_khan", "category": "BADLANDS", "name": "Genghis Khan", "strength": 18, "type": "ranged", "element": "fire", "rarity": "legendary"}
+const THOR = {"id": "thor", "category": "SPIRE", "name": "Thor", "strength": 19, "type": "melee", "element": "lightning", "rarity": "legendary"}
+const SINBAD = {"id": "sinbad", "category": "DUNE", "name": "Sinbad", "strength": 16, "type": "melee", "rarity": "legendary"}
+const LA_LLORONA = {"id": "la_llorona", "category": "FEN", "name": "La Llorona", "strength": 15, "type": "ranged", "element": "frost", "rarity": "legendary"}
+const CUCHULAINN = {"id": "cuchulainn", "category": "GROVE", "name": "Cuchulainn", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN]
 const UNITS = [
 	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},

@@ -284,6 +284,16 @@ const UNIT_PORTRAITS := {
 	"moray_titan": preload("res://assets/production/units/moray_titan.png"),
 	"hull_horror": preload("res://assets/production/units/hull_horror.png"),
 	"sulfur_fiend": preload("res://assets/production/units/sulfur_fiend.png"),
+	# Cultural legend heroes.
+	"hannibal": preload("res://assets/production/units/hannibal.png"),
+	"dido": preload("res://assets/production/units/dido.png"),
+	"davy_jones": preload("res://assets/production/units/davy_jones.png"),
+	"leonidas": preload("res://assets/production/units/leonidas.png"),
+	"joan_of_arc": preload("res://assets/production/units/joan_of_arc.png"),
+	"genghis_khan": preload("res://assets/production/units/genghis_khan.png"),
+	"sinbad": preload("res://assets/production/units/sinbad.png"),
+	"la_llorona": preload("res://assets/production/units/la_llorona.png"),
+	"cuchulainn": preload("res://assets/production/units/cuchulainn.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

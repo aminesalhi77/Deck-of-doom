@@ -62,7 +62,15 @@ labels:
 - A codex screen will group owned cards under these ten headings
   (later pass — data is in place now).
 - **Target ~30 cards per category** (units + heroes both count toward
-  their category). Balance batches weight the lightest categories.
+  their category), including **~6 heroes per category**.
+- **Cultural legends program** (user rule): every nation's
+  legendary/mythical figures become hero cards so a player who finds
+  their country's legend loves the game — e.g. Hannibal and Dido
+  (Tunisia/Carthage), Davy Jones, Leonidas, Joan of Arc, Genghis Khan,
+  Thor, Sinbad, La Llorona, Cuchulainn. Sources: Wikipedia folk-heroes
+  and national-myth lists, Carthage Magazine (Tunisian legends incl.
+  Al-Kahina). Check BDe roster before naming. BARROW still needs its
+  death-legend heroes (Ah Puch, Orpheus-style figures) next.
 - **Tone: serious, grim, imposing — never cute or kid-oriented** (user
   rejected the kappa as too childish; no sly/cheeky mascot designs).
 - Mythical/legendary creatures (bigfoot, samurai, giant devils, ...) are
