@@ -25,7 +25,7 @@ func _initialize() -> void:
 	_check(not state.move_unit("scout", 2), "invalid direction rejected")
 	var battle = BATTLE.new()
 	_check(battle.start(state, 0), "start a battle with equipped cards")
-	_check(battle.player_units[0]["strength"] == 16, "battle uses equipped strength")
+	_check(battle.player_roster[1]["strength"] == 16, "battle uses equipped strength")
 	var restored = GAME.new()
 	restored.save_path = TEST_SAVE
 	restored.load_save()

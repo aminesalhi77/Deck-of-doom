@@ -427,8 +427,8 @@ func _draw_battle_screen() -> void:
 	_text(SANS, "CHAPTER I  /  STAGE 0%d" % (stage_index + 1), Rect2(40, 130, 400, 20), 12, GOLD)
 	_text(SERIF, stage["name"], Rect2(40, 153, 500, 35), 24, INK)
 	_text(SANS, "ENEMY", Rect2(40, 230, 300, 20), 13, GOLD)
-	_text(SANS, "%d UNITS REMAIN" % (battle.enemy_units.size() - battle.enemy_index), Rect2(380, 230, 300, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_draw_battle_card(battle.enemy_front(), Rect2(205, 265, 310, 260), battle.enemy_index >= battle.enemy_units.size())
+	_text(SANS, "%d CARDS REMAIN" % battle.enemy_alive_total(), Rect2(380, 230, 300, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_battle_card(battle.first_alive("enemy"), Rect2(205, 265, 310, 260), battle.enemy_alive_total() == 0)
 	_text(SANS, "STRENGTH IS DAMAGE AND LIFE", Rect2(60, 555, 600, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_line(Vector2(100, 592), Vector2(620, 592), Color(GOLD, 0.35), 1)
 	if attack_flash > 0.0:
@@ -436,8 +436,8 @@ func _draw_battle_screen() -> void:
 		draw_line(Vector2(160, 592), Vector2(560, 592), Color(TEAL, flash_alpha), 4)
 		draw_circle(Vector2(360, 592), 7 + (0.6 - attack_flash) * 20, Color(GOLD, flash_alpha))
 	_text(SANS, "YOUR FRONT", Rect2(40, 620, 300, 20), 13, GOLD)
-	_text(SANS, "%d UNITS REMAIN" % (battle.player_units.size() - battle.player_index), Rect2(380, 620, 300, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_draw_battle_card(battle.player_front(), Rect2(205, 655, 310, 260), battle.player_index >= battle.player_units.size())
+	_text(SANS, "%d CARDS REMAIN" % battle.player_alive_total(), Rect2(380, 620, 300, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_battle_card(battle.first_alive("player"), Rect2(205, 655, 310, 260), battle.player_alive_total() == 0)
 	var line_y := 946
 	var shown_lines: Array = battle.log_lines.slice(maxi(0, battle.log_lines.size() - 3))
 	for line in shown_lines:
@@ -607,7 +607,13 @@ func _game_click(pos: Vector2) -> void:
 		_inventory_click(pos)
 	elif modal == "battle" and Rect2(140, 1101, 440, 75).has_point(pos):
 		if battle.result == "":
-			battle.player_attack()
+			# Portrait fallback: auto-pick the first card of each side.
+			var p_slots: Array = battle.alive_player_slots()
+			var e_slots: Array = battle.alive_enemy_slots()
+			if p_slots.is_empty() or e_slots.is_empty():
+				return
+			battle.select_player(int(p_slots[0]))
+			battle.attack_target(int(e_slots[0]))
 			attack_flash = 0.6
 			if battle.result == "victory":
 				_claim_battle_reward()
@@ -642,7 +648,7 @@ func _claim_battle_reward() -> bool:
 		battle_reward_pending = false
 		notice = ""
 		return true
-	var survivors: int = battle.player_units.size() - battle.player_index
+	var survivors: int = battle.player_alive_total()
 	var reward: int = game.mark_stage_won(stage_index, survivors)
 	if not game.last_save_ok:
 		battle_reward_pending = true

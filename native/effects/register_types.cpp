@@ -12,6 +12,7 @@ static void initialize_effects(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(DeckArcMotion);
         GDREGISTER_CLASS(DeckShakeField);
         GDREGISTER_CLASS(DeckSpringMotion);
+        GDREGISTER_CLASS(DeckFrameBeam);
     }
 }
 static void uninitialize_effects(ModuleInitializationLevel) {}

@@ -1,6 +1,13 @@
 extends RefCounted
-## One active unit per side. Dead units are immediately replaced.
-## Only the front card can be targeted, protecting the hero behind the units.
+## Pass-10 unified battle: SIX field cards and THREE reserves per side
+## (hero + eight units = nine cards). HP-only rules with ZERO action buttons —
+## the player selects one of their field cards, then an enemy field card.
+##
+## Damage model (locked with the player): a MELEE strike is physical contact,
+## so each side loses the opponent's PRE-hit HP (100 vs 50 leaves the attacker
+## at 50 and the defender dead). RANGED strikes never self-damage. A FROZEN
+## defender cannot counter. Fire/poison tick on the acting card's turn, frost
+## freezes, lightning silences passives.
 
 const DATA = preload("res://scripts/game_state.gd")
 const ELEMENTS = ["fire", "poison", "frost", "lightning"]
@@ -8,49 +15,51 @@ const DOT_DAMAGE = 2
 const DOT_TURNS = 2
 const FROST_TURNS = 1
 const LIGHTNING_TURNS = 2
-# Original Deck of Doom rule: guard spends the action to halve the next enemy strike.
-const GUARD_DIVISOR = 2
-var player_units: Array = []
-var enemy_units: Array = []
+const FIELD_SIZE := 6
+const RESERVE_SIZE := 3
+
+var player_field: Array = []     # fixed slots 0..5 (Dictionary or null)
+var enemy_field: Array = []      # fixed slots 0..5 (Dictionary or null)
+var player_reserve: Array = []   # up to 3 waiting cards
+var enemy_reserve: Array = []
+var player_roster: Array = []    # all nine player cards, creation order
+var enemy_roster: Array = []     # all nine enemy cards, creation order
 var player_hero: Dictionary = {}
 var enemy_hero: Dictionary = {}
-var player_index := 0
-var enemy_index := 0
+var selected := -1               # chosen player field slot; -1 = none
 var result := ""
-var guarding := false
 var log_lines: Array = []
 var history: Array = []
 const MAX_HISTORY = 100
-# Hero art: original player-side ability with an explicit cooldown.
-const HERO_ART_CD := 4
-const HERO_ART_STRENGTH := 3
-var hero_art_cd := 0
 # Presentation-only events (seq-stamped by the UI); never affect rules.
 var fx_events: Array = []
 var fx_seq := 0
+var rng := RandomNumberGenerator.new()
+
 
 func start(state, stage_index: int) -> bool:
 	if not state.deck_ready() or stage_index < 0 or stage_index >= DATA.STAGES.size():
 		return false
-	player_units.clear()
-	enemy_units.clear()
-	player_index = 0
-	enemy_index = 0
-	result = ""
-	guarding = false
-	hero_art_cd = 0
-	fx_events.clear()
-	fx_seq = 0
-	log_lines.clear()
-	history.clear()
+	rng = state.rng
+	# Player roster: hero leads the field, the last three units wait behind.
+	player_hero = _make_card(state.modified_card(DATA.HERO))
+	player_roster = [player_hero]
 	for id in state.selected:
-		player_units.append(_make_card(state.modified_card(state.unit_by_id(id))))
+		player_roster.append(_make_card(state.modified_card(state.unit_by_id(id))))
+	# Enemy roster: the Hollow Lord leads, eight stage units follow.
 	var stage: Dictionary = DATA.STAGES[stage_index]
-	for i in range(stage["units"].size()):
-		var enemy_names := ["Road Hollow", "Keep Watcher", "Court Revenant", "Drowned Shade", "Vault Ashling", "Cinder Sentinel"]
-		var enemy := {"portrait": "hollow", "name": enemy_names[stage_index] + " " + str(i + 1), "strength": stage["units"][i], "type": "ranged" if i % 3 == 1 else "melee"}
+	var enemy_names := ["Road Hollow", "Keep Watcher", "Court Revenant",
+			"Drowned Shade", "Vault Ashling", "Cinder Sentinel"]
+	enemy_hero = _make_card({"portrait": "hollow", "name": "Hollow Lord",
+			"strength": stage["hero"], "type": "melee", "rarity": "rare"})
+	enemy_roster = [enemy_hero]
+	for i in range(8):
+		var enemy := {"portrait": "hollow",
+				"name": enemy_names[stage_index] + " " + str(i + 1),
+				"strength": stage["units"][i % stage["units"].size()],
+				"type": "ranged" if i % 3 == 1 else "melee"}
 		enemy["rarity"] = ["common", "uncommon", "rare"][mini(stage_index, 2)]
-		# Early opponents introduce elements gradually, with clear icons in battle.
+		# Early opponents introduce elements gradually, with clear icons.
 		if stage_index >= 1 and i in [2, 5]:
 			enemy["element"] = "fire" if i == 2 else "frost"
 		if stage_index >= 2 and i in [3, 6]:
@@ -59,46 +68,58 @@ func start(state, stage_index: int) -> bool:
 			enemy.erase("element")
 			if stage["enemy_elements"].has(i):
 				enemy["element"] = stage["enemy_elements"][i]
-		enemy_units.append(_make_card(enemy))
-	player_hero = _make_card(state.modified_card(DATA.HERO))
-	enemy_hero = _make_card({"portrait": "hollow", "name": "Hollow Lord", "strength": stage["hero"], "type": "melee", "rarity": "rare"})
-	log_lines = ["Your turn. Attack, guard, swap, or rally your front card."]
+		enemy_roster.append(_make_card(enemy))
+	_deploy(player_roster, enemy_roster)
+	log_lines = ["Your move: press one of your cards, then an enemy card."]
 	history.append_array(log_lines)
 	return true
 
+
 func start_arena(state, tier: int) -> bool:
-	# Exhibition bouts mirror start() but trade stage progression for a fixed purse.
+	# Exhibition bouts mirror start() but trade stage progression for a purse.
 	if not state.deck_ready() or tier < 0 or tier >= DATA.ARENA_BOUTS.size():
 		return false
-	player_units.clear()
-	enemy_units.clear()
-	player_index = 0
-	enemy_index = 0
-	result = ""
-	guarding = false
-	hero_art_cd = 0
-	fx_events.clear()
-	fx_seq = 0
-	log_lines.clear()
-	history.clear()
+	rng = state.rng
+	player_hero = _make_card(state.modified_card(DATA.HERO))
+	player_roster = [player_hero]
 	for id in state.selected:
-		player_units.append(_make_card(state.modified_card(state.unit_by_id(id))))
+		player_roster.append(_make_card(state.modified_card(state.unit_by_id(id))))
 	var bout: Dictionary = DATA.ARENA_BOUTS[tier]
 	var base_strength := [6, 5, 7, 5, 6, 4, 7, 5]
+	enemy_hero = _make_card({"portrait": "hollow", "name": str(bout["hero"]),
+			"strength": 12 + tier * 4, "type": "melee", "rarity": "rare"})
+	enemy_roster = [enemy_hero]
 	for i in range(8):
-		var enemy := {"portrait": "hollow", "name": "Circuit Fighter %d" % (i + 1), "strength": base_strength[i] + int(bout["modifier"]), "type": "ranged" if i % 3 == 1 else "melee"}
+		var enemy := {"portrait": "hollow", "name": "Circuit Fighter %d" % (i + 1),
+				"strength": base_strength[i] + int(bout["modifier"]),
+				"type": "ranged" if i % 3 == 1 else "melee"}
 		enemy["rarity"] = ["common", "uncommon", "rare"][mini(tier, 2)]
 		# Elements join the circuit as the tiers get harder.
 		if tier >= 1 and i == 2:
 			enemy["element"] = "fire"
 		if tier >= 2 and i == 5:
 			enemy["element"] = "frost"
-		enemy_units.append(_make_card(enemy))
-	player_hero = _make_card(state.modified_card(DATA.HERO))
-	enemy_hero = _make_card({"portrait": "hollow", "name": str(bout["hero"]), "strength": 12 + tier * 4, "type": "melee", "rarity": "rare"})
-	log_lines = ["The circuit bell rings. Exhibition rules: purse only, no stars."]
+		enemy_roster.append(_make_card(enemy))
+	_deploy(player_roster, enemy_roster)
+	log_lines = ["The circuit bell rings. Six on six, three in reserve."]
 	history.append_array(log_lines)
 	return true
+
+
+func _deploy(player: Array, enemy: Array) -> void:
+	# Six cards take the field; the hero ANCHORS the back-left slot (slot 3)
+	# and the last three units wait in reserve. Rosters are [hero, u0..u7].
+	player_field = [player[1], player[2], player[3], player[0], player[4], player[5]]
+	player_reserve = [player[6], player[7], player[8]]
+	enemy_field = [enemy[1], enemy[2], enemy[3], enemy[0], enemy[4], enemy[5]]
+	enemy_reserve = [enemy[6], enemy[7], enemy[8]]
+	result = ""
+	selected = -1
+	fx_events.clear()
+	fx_seq = 0
+	log_lines.clear()
+	history.clear()
+
 
 func _make_card(source: Dictionary) -> Dictionary:
 	var card := source.duplicate(true)
@@ -106,139 +127,174 @@ func _make_card(source: Dictionary) -> Dictionary:
 	card["effects"] = {}
 	return card
 
-func player_front() -> Dictionary:
-	return player_units[player_index] if player_index < player_units.size() else player_hero
 
-func enemy_front() -> Dictionary:
-	return enemy_units[enemy_index] if enemy_index < enemy_units.size() else enemy_hero
+# --- introspection -----------------------------------------------------------
 
-func player_attack() -> void:
-	_player_action("attack")
-
-func player_guard() -> void:
-	_player_action("guard")
-
-func hero_art_ready() -> bool:
-	return result == "" and hero_art_cd == 0
-
-func player_art() -> bool:
-	# Invalid requests do not consume a turn or change state.
-	if not hero_art_ready():
-		return false
-	_player_action("art")
-	return true
-
-func player_swap_offsets() -> Array:
-	# Reserves within reach of the picker, nearest first (up to three).
-	var offsets: Array = []
-	if result != "":
-		return offsets
-	var reachable: int = player_units.size() - player_index - 1
-	for offset in range(1, mini(3, reachable) + 1):
-		offsets.append(offset)
-	return offsets
-
-func can_player_swap() -> bool:
-	return result == "" and player_index + 1 < player_units.size()
-
-func next_player_reserve() -> Dictionary:
-	# Read-only snapshot for presentation; callers cannot change battle state.
-	if not can_player_swap():
+func player_card(slot: int) -> Dictionary:
+	if slot < 0 or slot >= FIELD_SIZE or player_field[slot] == null:
 		return {}
-	return player_units[player_index + 1].duplicate(true)
+	return player_field[slot]
 
-func player_swap() -> bool:
-	return player_swap_with(1)
 
-func player_swap_with(offset: int) -> bool:
-	# Swap the front with any reachable reserve; the chosen unit takes the front.
-	if result != "" or offset < 1 or player_index + offset >= player_units.size():
+func enemy_card(slot: int) -> Dictionary:
+	if slot < 0 or slot >= FIELD_SIZE or enemy_field[slot] == null:
+		return {}
+	return enemy_field[slot]
+
+
+func alive_player_slots() -> Array:
+	var out: Array = []
+	for slot in range(FIELD_SIZE):
+		if player_field[slot] != null and int(player_field[slot]["strength"]) > 0:
+			out.append(slot)
+	return out
+
+
+func alive_enemy_slots() -> Array:
+	var out: Array = []
+	for slot in range(FIELD_SIZE):
+		if enemy_field[slot] != null and int(enemy_field[slot]["strength"]) > 0:
+			out.append(slot)
+	return out
+
+
+func player_alive_total() -> int:
+	return alive_player_slots().size() + player_reserve.size()
+
+
+func enemy_alive_total() -> int:
+	return alive_enemy_slots().size() + enemy_reserve.size()
+
+
+func is_frozen(card: Dictionary) -> bool:
+	return not card.is_empty() and int(card.get("effects", {}).get("frost", 0)) > 0
+
+
+func first_alive(side: String) -> Dictionary:
+	# First living field card in slot order (presentation helper).
+	var field: Array = player_field if side == "player" else enemy_field
+	for card in field:
+		if card != null and int(card["strength"]) > 0:
+			return card
+	return {}
+
+
+# --- player actions (no buttons: card press -> enemy card press) -------------
+
+func select_player(slot: int) -> bool:
+	# Pressing your own field card readies it as the attacker.
+	if result != "" or slot < 0 or slot >= FIELD_SIZE:
 		return false
-	_player_action("swap", offset)
+	var card := player_card(slot)
+	if card.is_empty():
+		return false
+	if is_frozen(card):
+		log_lines.clear()
+		log_lines.append("%s is frozen solid and cannot act." % str(card["name"]))
+		history.append_array(log_lines)
+		return false
+	selected = slot
+	log_lines.clear()
+	log_lines.append("%s readies. Pick an enemy card." % str(card["name"]))
 	return true
 
-func _player_action(action: String, swap_offset: int = 1) -> void:
-	if result != "":
-		return
-	# Every committed player turn ticks the rally cooldown except the rally itself.
-	if action != "art" and hero_art_cd > 0:
-		hero_art_cd -= 1
+
+func clear_selection() -> void:
+	selected = -1
+
+
+func attack_target(slot: int) -> bool:
+	# Pressing an enemy field card commits the exchange, then the enemy acts.
+	if result != "" or selected < 0 or slot < 0 or slot >= FIELD_SIZE:
+		return false
+	var attacker := player_card(selected)
+	var defender := enemy_card(slot)
+	if attacker.is_empty() or defender.is_empty():
+		return false
+	var attacker_slot := selected
+	selected = -1
 	log_lines.clear()
-	guarding = false
-	_take_turn(true, action, swap_offset)
+	if not _take_action(attacker, "player", attacker_slot):
+		_finish_turn()
+		return true
+	_strike(attacker, defender, "player", attacker_slot, slot)
+	_resolve_deaths()
+	_finish_turn()
+	return true
+
+
+func _finish_turn() -> void:
 	if result == "":
-		_take_turn(false)
-	# Guard protects only this enemy turn, even if the enemy could not attack.
-	guarding = false
+		_enemy_turn()
 	if result != "":
 		log_lines.append("Victory." if result == "victory" else "Defeat.")
 	history.append_array(log_lines)
 	while history.size() > MAX_HISTORY:
 		history.pop_front()
 
-func _take_turn(is_player: bool, action: String = "attack", swap_offset: int = 1) -> void:
-	var attacker := player_front() if is_player else enemy_front()
-	var attacker_side := "player" if is_player else "enemy"
-	var silenced := int(attacker["effects"].get("lightning", 0)) > 0
-	var frozen := _tick_effects(attacker, attacker_side)
-	_resolve_deaths()
-	if result != "":
+
+# --- enemy turn --------------------------------------------------------------
+
+func _enemy_turn() -> void:
+	var e_slots := alive_enemy_slots()
+	if e_slots.is_empty():
 		return
-	# A unit defeated by its own effects is replaced, but its action is lost.
-	if int(attacker["strength"]) <= 0:
+	var attacker_slot := int(e_slots[rng.randi_range(0, e_slots.size() - 1)])
+	var attacker: Dictionary = enemy_field[attacker_slot]
+	if not _take_action(attacker, "enemy", attacker_slot):
 		return
-	_apply_passive(attacker, silenced)
-	if frozen:
-		log_lines.append("%s is frozen and misses a turn." % attacker["name"])
+	var p_slots := alive_player_slots()
+	if p_slots.is_empty():
 		return
-	if is_player and action == "guard":
-		guarding = true
-		log_lines.append("%s guards against the next enemy strike." % attacker["name"])
-		_emit_fx("player", "guard", 0, "")
-		return
-	if is_player and action == "art":
-		hero_art_cd = HERO_ART_CD
-		attacker["strength"] = int(attacker["strength"]) + HERO_ART_STRENGTH
-		log_lines.append("%s raises the rally banner: +%d Strength." % [attacker["name"], HERO_ART_STRENGTH])
-		_emit_fx("player", "buff", HERO_ART_STRENGTH, "")
-		return
-	if is_player and action == "swap":
-		var swap_index := player_index + swap_offset
-		if swap_index >= player_units.size():
-			return
-		var next_card: Dictionary = player_units[swap_index]
-		player_units[player_index] = next_card
-		player_units[swap_index] = attacker
-		log_lines.append("%s withdraws. %s takes the front." % [attacker["name"], next_card["name"]])
-		return
-	var defender := enemy_front() if is_player else player_front()
-	_strike(attacker, defender, is_player)
+	var target_slot := int(p_slots[rng.randi_range(0, p_slots.size() - 1)])
+	_strike(attacker, player_card(target_slot), "enemy", attacker_slot, target_slot)
 	_resolve_deaths()
 
-func _tick_effects(card: Dictionary, side: String) -> bool:
+
+# --- shared action machinery -------------------------------------------------
+
+func _take_action(actor: Dictionary, side: String, slot: int) -> bool:
+	# Ticks the acting card's statuses/passives. False = it cannot act
+	# (it died to its own effects, or it is frozen).
+	var silenced := int(actor.get("effects", {}).get("lightning", 0)) > 0
+	var frozen := _tick_effects(actor, side, slot)
+	_resolve_deaths()
+	if result != "":
+		return false
+	if int(actor["strength"]) <= 0:
+		return false
+	_apply_passive(actor, silenced)
+	if frozen:
+		log_lines.append("%s is frozen and misses the turn." % str(actor["name"]))
+		return false
+	return true
+
+
+func _tick_effects(card: Dictionary, side: String, slot: int) -> bool:
 	var effects: Dictionary = card["effects"]
 	for element in ["fire", "poison"]:
 		if int(effects.get(element, 0)) > 0:
 			card["strength"] = maxi(0, int(card["strength"]) - DOT_DAMAGE)
 			log_lines.append("%s takes %d %s damage." % [card["name"], DOT_DAMAGE, element])
-			_emit_fx(side, "damage", DOT_DAMAGE, element)
+			_emit_fx(side, "damage", DOT_DAMAGE, element, {"slot": slot})
 			var remaining := _decrement_effect(effects, element)
-			_emit_fx(side, "decay", remaining, element)
+			_emit_fx(side, "decay", remaining, element, {"slot": slot})
 			if remaining <= 0:
-				_emit_fx(side, "break", 0, element)
+				_emit_fx(side, "break", 0, element, {"slot": slot})
 	var frozen := int(effects.get("frost", 0)) > 0
 	if frozen:
 		var frost_left := _decrement_effect(effects, "frost")
-		_emit_fx(side, "decay", frost_left, "frost")
+		_emit_fx(side, "decay", frost_left, "frost", {"slot": slot})
 		if frost_left <= 0:
-			_emit_fx(side, "break", 0, "frost")
+			_emit_fx(side, "break", 0, "frost", {"slot": slot})
 	# Capture silence before ticking, so its last turn still suppresses passives.
 	if int(effects.get("lightning", 0)) > 0:
 		var spark_left := _decrement_effect(effects, "lightning")
-		_emit_fx(side, "decay", spark_left, "lightning")
+		_emit_fx(side, "decay", spark_left, "lightning", {"slot": slot})
 		if spark_left <= 0:
-			_emit_fx(side, "break", 0, "lightning")
+			_emit_fx(side, "break", 0, "lightning", {"slot": slot})
 	return frozen
+
 
 func _apply_passive(card: Dictionary, silenced: bool) -> void:
 	if silenced:
@@ -251,6 +307,7 @@ func _apply_passive(card: Dictionary, silenced: bool) -> void:
 		if int(card["strength"]) > old_strength:
 			log_lines.append("%s restores 1 Strength." % card["name"])
 
+
 func _decrement_effect(effects: Dictionary, element: String) -> int:
 	var remaining := int(effects.get(element, 0)) - 1
 	if remaining <= 0:
@@ -259,29 +316,39 @@ func _decrement_effect(effects: Dictionary, element: String) -> int:
 	effects[element] = remaining
 	return remaining
 
-func _strike(attacker: Dictionary, defender: Dictionary, is_player: bool) -> void:
-	var attack := int(attacker["strength"])
-	if not is_player and guarding:
-		attack = ceili(float(attack) / GUARD_DIVISOR)
-		log_lines.append("Guard reduces the incoming strike to %d." % attack)
-	var retaliation := int(defender["strength"]) if attacker["type"] == "melee" else 0
-	defender["strength"] = maxi(0, int(defender["strength"]) - attack)
-	attacker["strength"] = maxi(0, int(attacker["strength"]) - retaliation)
-	var side := "Your" if is_player else "Enemy"
-	var suffix := " · %d retaliation" % retaliation if retaliation > 0 else " · no retaliation"
-	log_lines.append("%s %s deals %d%s" % [side, attacker["name"], attack, suffix])
-	var strike_meta := {"ranged": str(attacker.get("type", "")) == "ranged",
-			"element": str(attacker.get("element", "")),
-			"reduced": bool(not is_player and guarding)}
-	_emit_fx("enemy" if is_player else "player", "damage", attack, "", strike_meta)
-	if retaliation > 0:
-		_emit_fx("player" if is_player else "enemy", "damage", retaliation, "",
-				{"ranged": false, "element": ""})
-	# An attack carries its element even if its attacker died to retaliation.
-	if int(defender["strength"]) > 0:
-		_apply_element(defender, str(attacker.get("element", "")), "enemy" if is_player else "player")
 
-func _apply_element(defender: Dictionary, element: String, side: String) -> void:
+# --- the strike (HP-only melee trade) ---------------------------------------
+
+func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
+		attacker_slot: int, defender_slot: int) -> void:
+	var defender_side := "enemy" if attacker_side == "player" else "player"
+	var attack := int(attacker["strength"])
+	var contact := str(attacker.get("type", "")) == "melee"
+	var pre_defender := int(defender["strength"])
+	defender["strength"] = maxi(0, pre_defender - attack)
+	# Melee contact: the defender strikes back with its PRE-hit HP even as it
+	# falls — only a FROZEN card cannot counter.
+	var counter := 0
+	if contact and not is_frozen(defender):
+		counter = pre_defender
+		attacker["strength"] = maxi(0, int(attacker["strength"]) - counter)
+	var side_word := "Your" if attacker_side == "player" else "Enemy"
+	var suffix := " · %d counter" % counter if counter > 0 else ""
+	log_lines.append("%s %s hits %s for %d%s" %
+			[side_word, attacker["name"], defender["name"], attack, suffix])
+	_emit_fx(defender_side, "damage", attack, "",
+			{"slot": defender_slot, "attacker_slot": attacker_slot,
+				"ranged": not contact, "element": str(attacker.get("element", ""))})
+	if counter > 0:
+		_emit_fx(attacker_side, "damage", counter, "",
+				{"slot": attacker_slot, "ranged": false, "element": ""})
+	# An attack carries its element even if its attacker died to the counter.
+	if int(defender["strength"]) > 0:
+		_apply_element(defender, str(attacker.get("element", "")),
+				defender_side, defender_slot)
+
+
+func _apply_element(defender: Dictionary, element: String, side: String, slot: int) -> void:
 	if not ELEMENTS.has(element):
 		return
 	if defender.get("element", "") == element:
@@ -296,31 +363,54 @@ func _apply_element(defender: Dictionary, element: String, side: String) -> void
 	# Reapplication refreshes rather than stacks.
 	effects[element] = duration
 	log_lines.append("%s suffers %s." % [defender["name"], element])
-	_emit_fx(side, "status", duration, element)
+	_emit_fx(side, "status", duration, element, {"slot": slot})
+
 
 func _emit_fx(side: String, kind: String, amount: int, element: String, data: Dictionary = {}) -> void:
 	fx_seq += 1
-	var event := {"seq": fx_seq, "side": side, "kind": kind, "amount": amount, "element": element}
+	var event := {"seq": fx_seq, "side": side, "kind": kind, "amount": amount,
+			"element": element}
 	if not data.is_empty():
 		event["data"] = data
 	fx_events.append(event)
 	while fx_events.size() > 12:
 		fx_events.pop_front()
 
+
+# --- deaths, reserves, result ------------------------------------------------
+
 func _resolve_deaths() -> void:
-	if player_index < player_units.size() and int(player_units[player_index]["strength"]) <= 0:
-		var defeated: String = player_units[player_index]["name"]
-		_emit_fx("player", "fall", 0, "", {"rarity": str(player_units[player_index].get("rarity", "common"))})
-		player_index += 1
-		log_lines.append("%s falls. %s enters." % [defeated, player_front()["name"]])
-	if enemy_index < enemy_units.size() and int(enemy_units[enemy_index]["strength"]) <= 0:
-		var defeated: String = enemy_units[enemy_index]["name"]
-		_emit_fx("enemy", "fall", 0, "", {"rarity": str(enemy_units[enemy_index].get("rarity", "common"))})
-		enemy_index += 1
-		log_lines.append("%s falls. %s enters." % [defeated, enemy_front()["name"]])
-	var player_dead := int(player_hero["strength"]) <= 0
-	var enemy_dead := int(enemy_hero["strength"]) <= 0
-	if player_dead:
-		result = "defeat"
-	elif enemy_dead:
-		result = "victory"
+	_fill_side("player")
+	_fill_side("enemy")
+	if result == "":
+		if alive_player_slots().size() + player_reserve.size() == 0:
+			result = "defeat"
+		elif alive_enemy_slots().size() + enemy_reserve.size() == 0:
+			result = "victory"
+
+
+func _fill_side(side: String) -> void:
+	var field: Array = player_field if side == "player" else enemy_field
+	var reserve: Array = player_reserve if side == "player" else enemy_reserve
+	# Up to RESERVE_SIZE+1 passes: a spent (0 HP) reserve card that fills a
+	# gap is itself dead and must keep cascading until the side is stable.
+	for _pass in range(RESERVE_SIZE + 1):
+		var changed := false
+		for slot in range(FIELD_SIZE):
+			var card = field[slot]
+			if card == null or int(card["strength"]) > 0:
+				continue
+			changed = true
+			_emit_fx(side, "fall", 0, "",
+					{"slot": slot, "rarity": str(card.get("rarity", "common"))})
+			field[slot] = null
+			if reserve.is_empty():
+				log_lines.append("%s falls." % str(card["name"]))
+				continue
+			# The reserve answer is RANDOM: any waiting card may take the gap.
+			var pick := rng.randi_range(0, reserve.size() - 1)
+			var next_card: Dictionary = reserve.pop_at(pick)
+			field[slot] = next_card
+			log_lines.append("%s falls. %s fills in." % [str(card["name"]), str(next_card["name"])])
+		if not changed:
+			break

@@ -49,7 +49,12 @@ func _win(state, index: int) -> bool:
 		return false
 	var turns := 0
 	while battle.result == "" and turns < 100:
-		battle.player_attack()
+		var p_slots: Array = battle.alive_player_slots()
+		var e_slots: Array = battle.alive_enemy_slots()
+		if p_slots.is_empty() or e_slots.is_empty():
+			break
+		battle.select_player(int(p_slots[0]))
+		battle.attack_target(int(e_slots[0]))
 		turns += 1
 	return battle.result == "victory"
 
