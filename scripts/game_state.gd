@@ -5,11 +5,11 @@ const SAVE_PATH = "user://deck_of_doom_save.json"
 const HERO = {"id": "wayfarer", "name": "The Wayfarer", "strength": 18, "type": "melee", "rarity": "rare"}
 const UNITS = [
 	{"id": "warden", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
-	{"id": "scout", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon"},
+	{"id": "scout", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
 	{"id": "guard", "name": "Iron Guard", "strength": 14, "type": "melee", "element": "lightning", "rarity": "common"},
-	{"id": "archer", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon"},
-	{"id": "lancer", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common"},
-	{"id": "slinger", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon"},
+	{"id": "archer", "name": "Vale Archer", "strength": 7, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "archer"},
+	{"id": "lancer", "name": "Hollow Lancer", "strength": 11, "type": "melee", "element": "frost", "rarity": "common", "family": "lancer"},
+	{"id": "slinger", "name": "Stone Slinger", "strength": 8, "type": "ranged", "element": "poison", "rarity": "uncommon", "family": "slinger"},
 	{"id": "veteran", "name": "Gate Veteran", "strength": 13, "type": "melee", "passive": "regenerate", "rarity": "rare"},
 	{"id": "bowyer", "name": "Dusk Bowyer", "strength": 7, "type": "ranged", "element": "lightning", "rarity": "rare"},
 	{"id": "sentinel", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
@@ -100,6 +100,12 @@ const SUMMON_UNITS = [
 	{"id": "cinder_imp", "name": "Cinder Imp", "strength": 15, "type": "melee", "element": "fire", "rarity": "epic"},
 	{"id": "grave_choir", "name": "Grave Choir", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"},
 	{"id": "ash_colossus", "name": "Ash Colossus", "strength": 19, "type": "melee", "element": "fire", "rarity": "legendary"},
+	# Elemental families (user rule): the same card archetype wearing a
+	# different element theme — each variant carries its element's skill.
+	{"id": "ember_scout", "name": "Ember Scout", "strength": 9, "type": "ranged", "element": "fire", "rarity": "uncommon", "family": "scout"},
+	{"id": "frost_archer", "name": "Frost Archer", "strength": 9, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "archer"},
+	{"id": "storm_slinger", "name": "Storm Slinger", "strength": 10, "type": "ranged", "element": "lightning", "rarity": "rare", "family": "slinger"},
+	{"id": "grave_lancer", "name": "Grave Lancer", "strength": 12, "type": "melee", "element": "poison", "rarity": "rare", "family": "lancer"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
 const SAVE_VERSION := 4
@@ -942,6 +948,15 @@ func skill_for(unit: Dictionary) -> Dictionary:
 
 func passive_slots(rarity: String) -> int:
 	return int(RARITY_PASSIVE_SLOTS.get(rarity, 1))
+
+
+func family_units(family: String) -> Array:
+	# Every card of one archetype — the base card plus its elemental themes.
+	var out: Array = []
+	for unit in all_units():
+		if str(unit.get("family", unit["id"])) == family:
+			out.append(unit)
+	return out
 
 
 # --- Town Hall factions (pass-10 G) ----------------------------------------

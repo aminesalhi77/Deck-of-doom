@@ -147,6 +147,13 @@ var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
 
 const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
+const SKILL_ICONS := {
+	"SCORCH": preload("res://assets/production/skills/icon-scorch.png"),
+	"DEEP CHILL": preload("res://assets/production/skills/icon-deep-chill.png"),
+	"VENOM": preload("res://assets/production/skills/icon-venom.png"),
+	"SURGE": preload("res://assets/production/skills/icon-surge.png"),
+	"REGENERATE": preload("res://assets/production/skills/icon-regenerate.png"),
+}
 # Portal choreography: phase-driven vortex/camera/light, shockwave, card fly-ins.
 var summon_shock_t := SUMMON_SHOCK_TIME
 var summon_arrivals: Dictionary = {}
@@ -1073,10 +1080,14 @@ func _draw_deck_detail(id: String) -> void:
 	var line2 := rarity.to_upper() + "  ·  " + str(unit["type"]).to_upper()
 	if unit.has("element"):
 		line2 += "  ·  " + str(unit["element"]).to_upper()
+	if unit.has("family"):
+		line2 += "  ·  %s FAMILY" % str(unit["family"]).to_upper()
 	_text(SANS, line2, Rect2(1510, 634, 340, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "STRENGTH  %d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(1510, 660, 340, 18), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	# Card skill block (pass-10 H): innate element skill + passive slots.
 	var skill: Dictionary = game.skill_for(unit)
+	if SKILL_ICONS.has(str(skill["name"])):
+		draw_texture_rect(SKILL_ICONS[str(skill["name"])], Rect2(1814, 680, 30, 30), false)
 	_text(SANS, "SKILL  ·  %s" % str(skill["name"]), Rect2(1510, 682, 340, 16), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, str(skill["text"]), Rect2(1510, 700, 340, 16), 10, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	var slots: int = game.passive_slots(rarity)
