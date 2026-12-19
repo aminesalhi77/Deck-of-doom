@@ -21,6 +21,13 @@ const STAR_ICON = preload("res://assets/ui/icons/rank-star.png")
 const FX_SHOCKWAVE = preload("res://assets/production/fx/fx-shockwave.png")
 const FX_RUNE_MOTE = preload("res://assets/production/fx/fx-rune-mote.png")
 const FX_BEAM = preload("res://assets/production/fx/fx-beam.png")
+const FX_FLARE := {
+	"uncommon": preload("res://assets/production/fx/fx-flare-uncommon.png"),
+	"rare": preload("res://assets/production/fx/fx-flare-rare.png"),
+	"epic": preload("res://assets/production/fx/fx-flare-epic.png"),
+	"legendary": preload("res://assets/production/fx/fx-flare-legendary.png"),
+}
+const CARD_BACK = preload("res://assets/production/fx/fx-card-back.png")
 const PORTAL_VORTEX_SHADER = preload("res://shaders/portal_vortex.gdshader")
 const PORTAL_ARCH = preload("res://assets/production/models/summon-portal-arch.glb")
 const SUMMON_CORE = preload("res://assets/production/models/summon-core.glb")
@@ -1490,7 +1497,7 @@ func _draw_desktop_inventory() -> void:
 						9, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(Rect2(rect.position.x + 20, 640, 210, 48), "UNEQUIP" if equipped else "EQUIP", false)
 		var cost: int = game.upgrade_cost(id)
-		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  \u00b7  %d" % cost, false)
+		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  ·  %d" % cost, false)
 	_text(SANS, "%d COINS" % game.coins, Rect2(305, 839, 450, 24), 15, GOLD)
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 885, 1200, 24), 13, MUTED)
@@ -3267,12 +3274,13 @@ func _update_summon(delta: float) -> void:
 			var total: int = summon_receipt.get("results", []).size()
 			if summon_reveal_i < total:
 				summon_phase_t += delta
+				var seq: Array = _reveal_sequence()
 				while summon_phase_t >= SUMMON_REVEAL_STEP and summon_reveal_i < total:
 					summon_phase_t -= SUMMON_REVEAL_STEP
 					summon_reveal_i += 1
 					var shown := summon_reveal_i - 1
-					if not summon_arrivals.has(shown):
-						summon_arrivals[shown] = 0.0
+					if shown < seq.size() and not summon_arrivals.has(int(seq[shown])):
+						summon_arrivals[int(seq[shown])] = 0.0
 
 func _update_summon_portal(delta: float) -> void:
 	# Deterministic phase-driven portal state so tests can drive _process directly.
@@ -3380,37 +3388,23 @@ func _draw_desktop_summon() -> void:
 	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
 		var banner: Dictionary = GAME_STATE.SUMMON_BANNERS[i]
 		_draw_summon_banner(banner, _summon_banner_rect(i))
-	# Bottom-left: disclosed odds for the SELECTED sigil.
+	# Rarity vault: every tier as its own section with the live banner
+	# weight on top and each card's individual chance underneath.
 	var selected: Dictionary = game.banner_by_id(summon_banner)
-	var sel_tint := Color(str(selected.get("tint", "a9b9c5")))
-	_draw_box(Rect2(170, 580, 420, 230), Color("101d23", 0.94), Color(sel_tint, 0.55))
-	_text(SERIF_BOLD, "ODDS  ·  %s" % str(selected.get("name", "")), Rect2(190, 596, 380, 24), 15, sel_tint, HORIZONTAL_ALIGNMENT_CENTER)
-	var rates: Dictionary = GAME_STATE.BANNER_RATES[summon_banner]
-	for i in range(GAME_STATE.RARITY_ORDER.size()):
-		var rarity: String = GAME_STATE.RARITY_ORDER[i]
-		var y := 630 + i * 32
-		var weight := int(rates.get(rarity, 0))
-		var pool := 0
-		for unit in game.all_units():
-			if str(unit.get("rarity", "common")) == rarity:
-				pool += 1
-		draw_rect(Rect2(190, y, 380, 26), Color("16272d"))
-		_text(SANS, rarity.to_upper(), Rect2(202, y + 4, 180, 18), 12, RARITY_COLORS.get(rarity, MUTED))
-		_text(SANS, "%d%%  ·  %d UNITS" % [weight, pool], Rect2(372, y + 4, 188, 18), 12, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Bottom-right: the last rites ledger.
-	_draw_box(Rect2(1440, 580, 510, 230), Color("101d23", 0.94), Color(GOLD, 0.45))
-	_text(SERIF_BOLD, "LAST RITES", Rect2(1460, 596, 470, 24), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_summon_vault(selected)
+	# Compact last-rites line beneath the vault.
+	var ledger := "LAST RITES"
 	if game.summon_history.is_empty():
-		_text(SANS, "No pulls recorded yet.", Rect2(1460, 660, 470, 18), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in range(mini(5, game.summon_history.size())):
-		var entry: Dictionary = game.summon_history[i]
-		var new_count := 0
-		for r in entry.get("results", []):
-			if not bool(r.get("dupe", false)):
-				new_count += 1
-		var ry := 634 + i * 32
-		draw_rect(Rect2(1460, ry, 470, 26), Color("16272d"))
-		_text(SANS, "%s  ·  x%d  ·  %d NEW" % [str(entry.get("banner", "rite")).to_upper(), int(entry.get("count", 0)), new_count], Rect2(1474, ry + 4, 442, 18), 11, MUTED)
+		ledger += "  ·  no pulls recorded yet"
+	else:
+		for i in range(mini(3, game.summon_history.size())):
+			var hist: Dictionary = game.summon_history[i]
+			var new_count := 0
+			for r in hist.get("results", []):
+				if not bool(r.get("dupe", false)):
+					new_count += 1
+			ledger += "  ·  %s x%d  ·  %d NEW" % [str(hist.get("banner", "rite")).to_upper(), int(hist.get("count", 0)), new_count]
+	_text(SANS, ledger, Rect2(170, 812, 1780, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var idle: bool = summon_phase == "idle"
 	var pull_cost := int(selected.get("cost", 10))
 	_draw_button(Rect2(820, 830, 220, 60), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
@@ -3428,6 +3422,164 @@ func _draw_desktop_summon() -> void:
 		for i in range(native_impact.get_count()):
 			var spark: Vector3 = native_impact.get_spark(i)
 			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
+
+func _summon_pool_sections() -> Array:
+	# Rarity sections for the selected sigil: the banner's live weight,
+	# every unit in that tier, and the individual chance (the roll picks
+	# uniformly inside the tier, so chance = weight / pool).
+	var rates: Dictionary = GAME_STATE.BANNER_RATES[summon_banner]
+	var sections: Array = []
+	for rarity in GAME_STATE.RARITY_ORDER:
+		var pool: Array = []
+		for unit in game.all_units():
+			if str(unit.get("rarity", "common")) == rarity:
+				pool.append(unit)
+		var weight := int(rates.get(rarity, 0))
+		var each := 0.0
+		if not pool.is_empty():
+			each = float(weight) / float(pool.size())
+		sections.append({"rarity": rarity, "weight": weight, "pool": pool, "each": each})
+	return sections
+
+
+func _summon_card_chance_text(each: float) -> String:
+	if each <= 0.0:
+		return "--"
+	if each < 1.0:
+		return "%.2f%%" % each
+	return "%.1f%%" % each
+
+
+func _summon_vault_rect(i: int) -> Rect2:
+	return Rect2(170 + i * 358, 598, 348, 200)
+
+
+func _draw_summon_vault(selected: Dictionary) -> void:
+	# The pool arranged per rarity: header carries the tier's banner %,
+	# every visible portrait carries the chance of that exact card.
+	var tint := Color(str(selected.get("tint", "a9b9c5")))
+	_draw_box(Rect2(170, 566, 1780, 240), Color("101d23", 0.96), Color(tint, 0.40))
+	_text(SANS, "PULL ODDS BY RARITY  ·  %s" % str(selected.get("name", "")).to_upper(),
+			Rect2(190, 574, 900, 18), 11, tint)
+	_text(SANS, "each card's chance sits under its portrait  ·  before pity",
+			Rect2(1050, 574, 880, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var sections: Array = _summon_pool_sections()
+	for i in range(sections.size()):
+		var sec: Dictionary = sections[i]
+		var rarity: String = str(sec["rarity"])
+		var glow: Color = RARITY_COLORS.get(rarity, MUTED)
+		var box := _summon_vault_rect(i)
+		draw_rect(box, Color("0d1a20", 0.95))
+		draw_rect(box, Color(glow, 0.5), false, 1)
+		_text(SERIF_BOLD, rarity.to_upper(), Rect2(box.position.x + 10, box.position.y + 8, 200, 20), 14, glow)
+		_text(SERIF_BOLD, "%d%%" % int(sec["weight"]),
+				Rect2(box.position.x + 210, box.position.y + 6, 128, 24), 18, glow, HORIZONTAL_ALIGNMENT_RIGHT)
+		var pool: Array = sec["pool"]
+		_text(SANS, "%d IN POOL" % pool.size(),
+				Rect2(box.position.x + 10, box.position.y + 30, 328, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+		var shown := mini(4, pool.size())
+		for j in range(shown):
+			var cell := Rect2(box.position.x + 12 + j * 66, box.position.y + 50, 60, 86)
+			var unit: Dictionary = pool[j]
+			draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), cell, false)
+			var face := Rect2(cell.position + Vector2(6, 6), Vector2(48, 58))
+			draw_rect(face, Color("17282d"))
+			_draw_art_cover(_unit_portrait(str(unit["id"])), face)
+			_text(SANS, _summon_card_chance_text(float(sec["each"])),
+					Rect2(cell.position.x - 4, cell.position.y + 90, 68, 14), 9, glow, HORIZONTAL_ALIGNMENT_CENTER)
+		if pool.size() > shown:
+			var more := Rect2(box.position.x + 12 + shown * 66, box.position.y + 50, 60, 86)
+			draw_rect(more, Color("16272d"))
+			draw_rect(more, Color(glow, 0.35), false, 1)
+			_text(SANS, "+%d" % (pool.size() - shown),
+					Rect2(more.position.x, more.position.y + 34, more.size.x, 18), 13, glow, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _reveal_sequence() -> Array:
+	# Receipt indices ordered common -> legendary: the rite reveals the
+	# humble pulls first and saves the legend for last (stable per tier).
+	var results: Array = summon_receipt.get("results", [])
+	var order: Array = []
+	for i in range(results.size()):
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ra: String = str(game.unit_by_id(str(results[a].get("id", ""))).get("rarity", "common"))
+		var rb: String = str(game.unit_by_id(str(results[b].get("id", ""))).get("rarity", "common"))
+		var rank_a := GAME_STATE.RARITY_ORDER.find(ra)
+		var rank_b := GAME_STATE.RARITY_ORDER.find(rb)
+		if rank_a == rank_b:
+			return a < b
+		return rank_a < rank_b)
+	return order
+
+
+func _summon_reveal_rows(seq: Array) -> Array:
+	# Group the sequence into rarity rows, common first, legend last.
+	var results: Array = summon_receipt.get("results", [])
+	var rows: Array = []
+	for rarity in GAME_STATE.RARITY_ORDER:
+		var members: Array = []
+		for idx in seq:
+			var unit: Dictionary = game.unit_by_id(str(results[int(idx)].get("id", "")))
+			if str(unit.get("rarity", "common")) == rarity:
+				members.append(int(idx))
+		if not members.is_empty():
+			rows.append({"rarity": rarity, "members": members})
+	return rows
+
+
+func _draw_summon_rarity_vfx(rarity: String, center: Vector2, age: float, seed: float) -> void:
+	# Rarity-specific reveal theatrics, drawn while the card settles.
+	# Reduced motion and settled cards skip them entirely.
+	if game.reduced_motion or age >= 1.2:
+		return
+	var flare: Texture2D = FX_FLARE.get(rarity, null)
+	match rarity:
+		"common":
+			if age < 0.3:
+				for k in range(3):
+					var a := TAU * (float(k) / 3.0 + seed * 0.37)
+					var p := center + Vector2(cos(a), sin(a)) * (30.0 + age * 140.0)
+					draw_circle(p, 4.0, Color(1, 1, 1, 0.8 * (1.0 - age / 0.3)))
+		"uncommon":
+			if flare != null:
+				var s := 170.0 + age * 160.0
+				draw_texture_rect(flare, Rect2(center.x - s * 0.5, center.y - s * 0.5, s, s), false,
+						Color(1, 1, 1, 0.85 * (1.0 - age / 0.9)))
+		"rare":
+			if age < 0.9:
+				draw_texture_rect(FX_BEAM, Rect2(center.x - 46.0, center.y - 208.0, 92.0, 260.0), true,
+						Color(RARITY_COLORS["rare"], 0.8 * (1.0 - age / 0.9)))
+			if flare != null:
+				var s := 200.0 + age * 180.0
+				draw_texture_rect(flare, Rect2(center.x - s * 0.5, center.y - s * 0.5, s, s), false,
+						Color(1, 1, 1, 0.9 * (1.0 - age / 0.9)))
+		"epic":
+			if age < 0.7:
+				var burst := 150.0 + age * 460.0
+				draw_texture_rect(FX_SHOCKWAVE, Rect2(center.x - burst * 0.5, center.y - burst * 0.5, burst, burst), false,
+						Color(RARITY_COLORS["epic"], 0.8 * (1.0 - age / 0.7)))
+			if flare != null:
+				var s := 240.0 + age * 220.0
+				draw_texture_rect(flare, Rect2(center.x - s * 0.5, center.y - s * 0.5, s, s), false,
+						Color(1, 1, 1, 0.95 * (1.0 - age / 1.0)))
+		"legendary":
+			# The cinematic: full-room gold, a towering beam, twin rings.
+			var veil := 0.30 * (1.0 - clampf(age / 1.2, 0.0, 1.0))
+			draw_rect(Rect2(130, 0, 1920, 1080), Color(1.0, 0.85, 0.5, veil))
+			if age < 1.1:
+				draw_texture_rect(WORLD_LIGHT, Rect2(center.x - 420.0, center.y - 320.0, 840.0, 640.0), true,
+						Color(1.0, 0.88, 0.6, 0.75 * (1.0 - age / 1.1)))
+				draw_texture_rect(FX_BEAM, Rect2(center.x - 70.0, center.y - 300.0, 140.0, 380.0), true,
+						Color(RARITY_COLORS["legendary"], 0.9 * (1.0 - age / 1.1)))
+				var burst := 220.0 + age * 640.0
+				draw_texture_rect(FX_SHOCKWAVE, Rect2(center.x - burst * 0.5, center.y - burst * 0.5, burst, burst), false,
+						Color(1.0, 0.9, 0.6, 0.85 * (1.0 - age / 1.1)))
+			if flare != null:
+				var s := 320.0 + age * 300.0
+				draw_texture_rect(flare, Rect2(center.x - s * 0.5, center.y - s * 0.5, s, s), false,
+						Color(1, 1, 1, clampf(1.1 - age * 0.7, 0.0, 1.0)))
+
 
 func _draw_summon_banner(banner: Dictionary, rect: Rect2) -> void:
 	# One big sigil card: emblem, featured tier, live pity bar, token price.
@@ -3533,35 +3685,46 @@ func _draw_summon_overlay() -> void:
 	_text(SERIF_BOLD, "THE RITE IS COMMITTED", Rect2(590, 150, 1000, 40), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "These results are the saved receipt. Skipping only fast-forwards the reveal.", Rect2(590, 196, 1000, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var results: Array = summon_receipt.get("results", [])
-	for i in range(results.size()):
-		if i >= summon_reveal_i:
-			break
-		var col := i % 5
-		var row := int(i / 5)
-		var slot := Rect2(638 + col * 184, 260 + row * 262, 168, 232)
-		var age := 99.0
-		if summon_arrivals.has(i):
-			age = float(summon_arrivals[i])
-		var fly := clampf(age / SUMMON_FLY_TIME, 0.0, 1.0)
-		var eased := 1.0 - pow(1.0 - fly, 3.0)
-		var center := Vector2(1050, 545).lerp(slot.get_center(), eased)
-		var card_scale := 0.35 + 0.65 * eased
-		var tilt := (1.0 - eased) * 0.7
-		# Rarity light column while the card settles; grander bursts for epic+.
-		if age < 0.9:
-			var unit := game.unit_by_id(str(results[i].get("id", "")))
-			var rarity := "common"
-			if not unit.is_empty():
-				rarity = str(unit.get("rarity", "common"))
-			var beam_h := 300.0 if rarity in ["rare", "epic", "legendary"] else 210.0
-			var beam_a := (0.9 - age) / 0.9
-			draw_texture_rect(FX_BEAM, Rect2(center.x - 46.0, center.y - beam_h * 0.8, 92.0, beam_h), true, Color(RARITY_COLORS.get(rarity, TEAL), 0.75 * beam_a))
-			if rarity in ["epic", "legendary"] and age < 0.7:
-				var burst := 140.0 + age * 420.0
-				draw_texture_rect(FX_SHOCKWAVE, Rect2(center.x - burst * 0.5, center.y - burst * 0.5, burst, burst), false, Color(RARITY_COLORS.get(rarity, GOLD), 0.7 * (1.0 - age / 0.7)))
-		draw_set_transform(PAGE_CENTER_OFFSET + center, tilt, Vector2.ONE * card_scale)
-		_draw_summon_result(Rect2(-slot.size.x * 0.5, -slot.size.y * 0.5, slot.size.x, slot.size.y), results[i])
-		draw_set_transform(PAGE_CENTER_OFFSET)
+	# Arranged per rarity: common rows first, the legend waits at the
+	# bottom; face-down backs hold their slots until their moment.
+	var seq: Array = _reveal_sequence()
+	var reveal_pos: Dictionary = {}
+	for k in range(seq.size()):
+		reveal_pos[int(seq[k])] = k
+	var rows: Array = _summon_reveal_rows(seq)
+	var avail_top := 236.0
+	var avail_h := 616.0
+	var row_h := avail_h / float(maxi(1, rows.size()))
+	var card_h := minf(232.0, row_h - 34.0)
+	var card_w := card_h * 0.724
+	for r in range(rows.size()):
+		var rarity: String = str(rows[r]["rarity"])
+		var members: Array = rows[r]["members"]
+		var glow: Color = RARITY_COLORS.get(rarity, TEAL)
+		var row_y := avail_top + float(r) * row_h
+		var total_w := float(members.size()) * card_w + float(maxi(0, members.size() - 1)) * 10.0
+		var start_x := 1050.0 - total_w * 0.5
+		_text(SANS, "%s  x%d" % [rarity.to_upper(), members.size()],
+				Rect2(start_x, row_y, total_w, 16), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
+		for m in range(members.size()):
+			var idx: int = int(members[m])
+			var slot := Rect2(start_x + float(m) * (card_w + 10.0), row_y + 20.0, card_w, card_h)
+			var pos := int(reveal_pos.get(idx, 0))
+			if pos >= summon_reveal_i:
+				draw_texture_rect(CARD_BACK, slot, false)
+				continue
+			var age := 99.0
+			if summon_arrivals.has(idx):
+				age = float(summon_arrivals[idx])
+			var fly := clampf(age / SUMMON_FLY_TIME, 0.0, 1.0)
+			var eased := 1.0 - pow(1.0 - fly, 3.0)
+			var center := Vector2(1050, 545).lerp(slot.get_center(), eased)
+			var card_scale := 0.35 + 0.65 * eased
+			var tilt := (1.0 - eased) * 0.7
+			_draw_summon_rarity_vfx(rarity, center, age, float(idx))
+			draw_set_transform(PAGE_CENTER_OFFSET + center, tilt, Vector2.ONE * card_scale)
+			_draw_summon_result(Rect2(-slot.size.x * 0.5, -slot.size.y * 0.5, slot.size.x, slot.size.y), results[idx])
+			draw_set_transform(PAGE_CENTER_OFFSET)
 	if native_impact != null and native_impact.is_active():
 		for i in range(native_impact.get_count()):
 			var spark: Vector3 = native_impact.get_spark(i)
