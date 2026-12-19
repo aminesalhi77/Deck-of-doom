@@ -14,7 +14,11 @@ never committed). Portraits were opened and studied directly
 3. **Clean stylized painterly rendering** — smooth blends, confident shapes,
    readable at small card sizes.
 4. **Expressive faces / eyes** and one clear silhouette per character.
-5. **NO frame, NO border, NO white outline on the picture** (user rule) —
+5. **Portrait orientation only** (user rule): every portrait is a tall
+   vertical frame (target ~3:4, e.g. 896x1200; never landscape or
+   square). Prompts open with "Vertical portrait orientation — tall 3:4
+   portrait canvas"; verify PNG header width < height before committing.
+6. **NO frame, NO border, NO white outline on the picture** (user rule) —
    the illustration fills the canvas edge to edge; frames belong to the
    game card (our navy+gold `CARD_FRAMES`), never to the portrait itself.
    Prompt negatives: "no frame, no border, no outline, no white edge
