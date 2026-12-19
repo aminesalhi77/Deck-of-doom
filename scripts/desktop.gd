@@ -294,6 +294,14 @@ const UNIT_PORTRAITS := {
 	"sinbad": preload("res://assets/production/units/sinbad.png"),
 	"la_llorona": preload("res://assets/production/units/la_llorona.png"),
 	"cuchulainn": preload("res://assets/production/units/cuchulainn.png"),
+	# Cultural heroes wave 2 (+ thor portrait from the deferred turn).
+	"al_kahina": preload("res://assets/production/units/al_kahina.png"),
+	"ah_puch": preload("res://assets/production/units/ah_puch.png"),
+	"yama": preload("res://assets/production/units/yama.png"),
+	"persephone": preload("res://assets/production/units/persephone.png"),
+	"william_tell": preload("res://assets/production/units/william_tell.png"),
+	"sango": preload("res://assets/production/units/sango.png"),
+	"mansa_musa": preload("res://assets/production/units/mansa_musa.png"),
 }
 
 func _unit_portrait(id: String) -> Texture2D:

@@ -20,7 +20,16 @@ const THOR = {"id": "thor", "category": "SPIRE", "name": "Thor", "strength": 19,
 const SINBAD = {"id": "sinbad", "category": "DUNE", "name": "Sinbad", "strength": 16, "type": "melee", "rarity": "legendary"}
 const LA_LLORONA = {"id": "la_llorona", "category": "FEN", "name": "La Llorona", "strength": 15, "type": "ranged", "element": "frost", "rarity": "legendary"}
 const CUCHULAINN = {"id": "cuchulainn", "category": "GROVE", "name": "Cuchulainn", "strength": 18, "type": "melee", "element": "fire", "rarity": "legendary"}
-const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN]
+const AL_KAHINA = {"id": "al_kahina", "category": "BADLANDS", "name": "Al-Kahina", "strength": 17, "type": "melee", "rarity": "legendary"}
+const AH_PUCH = {"id": "ah_puch", "category": "BARROW", "name": "Ah Puch", "strength": 16, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const YAMA = {"id": "yama", "category": "BARROW", "name": "Yama", "strength": 17, "type": "melee", "rarity": "legendary"}
+const PERSEPHONE = {"id": "persephone", "category": "BARROW", "name": "Persephone", "strength": 15, "type": "ranged", "element": "poison", "rarity": "legendary"}
+const WILLIAM_TELL = {"id": "william_tell", "category": "SPIRE", "name": "William Tell", "strength": 15, "type": "ranged", "rarity": "legendary"}
+const SANGO = {"id": "sango", "category": "GROVE", "name": "Sango", "strength": 17, "type": "melee", "element": "lightning", "rarity": "legendary"}
+const MAUI = {"id": "maui", "category": "REEF", "name": "Maui", "strength": 17, "type": "melee", "element": "fire", "rarity": "legendary"}
+const DANGUN = {"id": "dangun", "category": "HAVEN", "name": "Dangun", "strength": 16, "type": "melee", "element": "lightning", "rarity": "legendary"}
+const MANSA_MUSA = {"id": "mansa_musa", "category": "DUNE", "name": "Mansa Musa", "strength": 16, "type": "melee", "rarity": "legendary"}
+const HEROES := [HERO, DARK_KNIGHT, HANNIBAL, DIDO, DAVY_JONES, LEONIDAS, JOAN_OF_ARC, GENGHIS_KHAN, THOR, SINBAD, LA_LLORONA, CUCHULAINN, AL_KAHINA, AH_PUCH, YAMA, PERSEPHONE, WILLIAM_TELL, SANGO, MAUI, DANGUN, MANSA_MUSA]
 const UNITS = [
 	{"id": "warden", "category": "SPIRE", "name": "Ash Warden", "strength": 12, "type": "melee", "element": "fire", "rarity": "common"},
 	{"id": "scout", "category": "BADLANDS", "name": "Ruin Scout", "strength": 8, "type": "ranged", "element": "frost", "rarity": "uncommon", "family": "scout"},
