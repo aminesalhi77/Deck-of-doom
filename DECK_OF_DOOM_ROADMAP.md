@@ -222,3 +222,19 @@ every per-turn `decay` event and dissolve out on `break`; guarded hits float a t
 `−N GUARDED` bubble; floater numbers pop like the reference scale tween. Fixed the latent
 pass-7 sequence-reuse issue so every fresh battle repaints its first events. Reduced
 motion keeps washes/counts/numbers and drops all travel. Documented in GAME_RULES §38.
+
+### Deck builder interface, directional navigation and motion pass
+
+Studied the `oil-ui` motion corpus (three motions per screen, one moving slab,
+directional page travel with exit ≈60–70 % of enter, card tilt + pointer sheen, one
+ambient per screen, reduced = instant) and Black Deck RE's deck builder declaration
+(`DeckPanel` hero+8 hierarchy, `CardType`/`AttackType` filters, dual-capacity
+collection) — evidence in `reference-research/OIL_UI_DESIGN_STUDY.md` and
+`reference-research/DECK_BUILDER_LAYOUT_STUDY.md`. Shipped: a big generated hero
+portrait panel with Rally ability plate, a 4×2 battle-order lineup grid with per-card
+reorder arrows, kind + attack filter rows underneath, a hero-first paginated collection
+strip with `LINEUP/SEALED` capacity, a directional gold-edged wipe whose backdrop
+(`bg_pan`) travels with the swipe so screens feel connected, a single sliding nav slab
+with icon pop, first-entry stagger and pointer tilt/gloss on cards, plus a new C++
+spring core (`DeckSpringMotion`) driving the slab and pan. Reduced motion parks all of
+it. Documented in GAME_RULES §39.

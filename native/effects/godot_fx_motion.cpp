@@ -68,3 +68,39 @@ void DeckShakeField::clear() { field_.clear(); }
 bool DeckShakeField::is_active() const { return field_.active(); }
 double DeckShakeField::offset_x() const { return field_.offset_x(); }
 double DeckShakeField::offset_y() const { return field_.offset_y(); }
+
+void DeckSpringMotion::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("configure", "value", "target", "stiffness", "damping",
+                                  "reduced_motion"),
+                         &DeckSpringMotion::configure);
+    ClassDB::bind_method(D_METHOD("set_target", "target"), &DeckSpringMotion::set_target);
+    ClassDB::bind_method(D_METHOD("step", "delta_seconds"), &DeckSpringMotion::step);
+    ClassDB::bind_method(D_METHOD("value"), &DeckSpringMotion::value);
+    ClassDB::bind_method(D_METHOD("velocity"), &DeckSpringMotion::velocity);
+    ClassDB::bind_method(D_METHOD("target"), &DeckSpringMotion::target);
+    ClassDB::bind_method(D_METHOD("is_settled", "epsilon"), &DeckSpringMotion::is_settled);
+    ClassDB::bind_method(D_METHOD("is_reduced"), &DeckSpringMotion::is_reduced);
+}
+
+void DeckSpringMotion::configure(double value, double target, double stiffness, double damping,
+                                 bool reduced_motion) {
+    spring_.configure(static_cast<float>(value), static_cast<float>(target),
+                      static_cast<float>(stiffness), static_cast<float>(damping),
+                      reduced_motion);
+}
+
+void DeckSpringMotion::set_target(double target) {
+    spring_.set_target(static_cast<float>(target));
+}
+
+void DeckSpringMotion::step(double delta_seconds) {
+    spring_.step(static_cast<float>(delta_seconds));
+}
+
+double DeckSpringMotion::value() const { return spring_.value(); }
+double DeckSpringMotion::velocity() const { return spring_.velocity(); }
+double DeckSpringMotion::target() const { return spring_.target(); }
+bool DeckSpringMotion::is_settled(double epsilon) const {
+    return spring_.settled(static_cast<float>(epsilon));
+}
+bool DeckSpringMotion::is_reduced() const { return spring_.reduced(); }

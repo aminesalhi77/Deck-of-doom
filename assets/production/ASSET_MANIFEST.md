@@ -159,3 +159,9 @@ The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_I
 
 Nothing from `game-ref` is shipped; the reference's `Arrows.glb`/`CardFX.glb` names were
 study vocabulary only (see `reference-research/BATTLE_ATTACK_AND_STATUS_VFX_STUDY.md`).
+
+### Pass 9 — deck builder interface & directional motion
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/deck/hero-portrait.png` | Big hero portrait on the deck screen (panel, grid hero card, strip thumb, hero detail) | `generate_image` (1536² navy-and-gold warden bust, no text); `.import` not staged — PNG only. |
