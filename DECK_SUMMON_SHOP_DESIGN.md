@@ -120,3 +120,15 @@ Three new artifacts, sold once each, in addition to the three starters:
 - No portraits, no ads, no real-money purchases, no live-ops, no fragment redemption (per plan §9, fragments wait until ownership/recovery are proven).
 - No balance claim: costs, weights and strengths are provisional and marked as such in-game and in docs.
 - Phone layout untouched, per current instruction.
+
+
+## 11. Pass-11 C — hub screens (world, town, arena, summon, battle)
+
+Black Deck concepts applied to the remaining navigation surfaces, all on the 1920x1080 page (page-local coordinates, content band x305..1870):
+
+- **World (`MainMenuWindow` button board):** the right panel keeps its explore/objective blocks and gains a **PLACES board** — one hoverable row per destination on the current page (label + `›`), navigating exactly like the map markers. Rows derive from `_world_visible_places()` so the board always matches the EXPLORE segment label; marker and drag behaviour unchanged.
+- **Town (`TownHallWindow` SwapStateButton tabs):** the hall is now three tabs — **SERVICES** (four full-width 2x2 service cards with icon, rule and `OPEN ›`), **RECORDS** (centered panel: medallion viewport + stat rows with dividers), **FACTIONS** (2x2 binding cards: element name, level / 10, boost line, a big level anchor on the right, and a `N COINS` cost button — previously a bare number). Tab strip matches the market's rhythm (y296, 170x44, hover feedback).
+- **Arena (`ArenaWindow` panel info + bout anatomy):** a **fighter strip** (hero portrait, name, deck ready/not, exhibition rules) sits above the three bout panels; each bout row now shows the **rival's hollow portrait in deck-card language** (art + rare frame) beside name, rival, modifier, purse and flavour; `ENTER BOUT` unchanged. Bout rects shifted to y364/536/708 (156 high).
+- **Summon:** banner cards gain hover state (brighter border + glow) and the pointer hand; reveal/pull rects already matched.
+- **Battle:** enemy cards wire the orphaned `assets/cards/portraits/hollow.png` through `card["portrait"] == "hollow"` (set by `battle.gd` for every hollow enemy) instead of the blank card face.
+- **Inventory overflow fix:** the owned-relic row silently ran off the page past six items — it now paginates **6 per page** with `‹ ›` + `PAGE x / y` (ledger still appears for small collections, unchanged); town `_is_interactive` double-offset and missing faction/tab cases fixed; summon banners added to the pointer-hand set.
