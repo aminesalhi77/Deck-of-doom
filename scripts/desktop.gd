@@ -60,6 +60,15 @@ const RARITY_COLORS = {
 	"epic": Color("c28fea"),
 	"legendary": Color("f2c775"),
 }
+# Attack-effect palette: the element colour thrown by a strike's C++
+# ImpactBurst shower ("" = neutral/physical steel).
+const ATTACK_TINT = {
+	"": Color("dfe7ee"),
+	"fire": Color("ff9a4d"),
+	"frost": Color("87dce5"),
+	"poison": Color("8fd376"),
+	"lightning": Color("ffe08a"),
+}
 const NAV_ICONS = {
 	"town": preload("res://assets/production/navigation/ready/icon-world.png"),
 	"campaign": preload("res://assets/production/navigation/ready/icon-campaign.png"),
@@ -481,6 +490,7 @@ var hit_shake := {}                                 # "p2"/"e0" -> shake start
 var hit_tint := {}                                  # "p2"/"e0" -> tint start
 var tint_element := {}                               # "fire"/... or "hit"
 var target_mark := {"key": "", "t": -1.0}            # defender frame pulse
+var impact_tint := Color("dfe7ee")                     # C++ spark shower colour
 var status_attach := {}   # "side/element" -> elapsed (sweep-in)
 var status_tick := {}     # "side/element" -> elapsed (per-turn countdown pop)
 var status_out := {}      # "side/element" -> elapsed (dissolve-out)
@@ -2185,10 +2195,26 @@ func _battle_impact(event: Dictionary) -> void:
 	hit_shake[key] = elapsed
 	tint_element[key] = element if element != "" else "hit"
 	hit_tint[key] = elapsed
-	# Ranged arrivals answer with their element glow ON the struck card.
-	# Melee landings are pure card feedback — no particles (pass-10 B4).
-	if bool(data.get("ranged", false)) and element != "":
-		fx.burst(element, defender, 0.9)
+	# Only real strikes throw attack effects; damage-over-time ticks keep
+	# their status burst from the spawn path (they carry no ranged/attacker).
+	if not (data.has("ranged") or data.has("attacker_slot")):
+		return
+	impact_tint = ATTACK_TINT.get(element, ATTACK_TINT[""])
+	# C++ ImpactBurst: physical spark shower at the struck card, tinted by
+	# the attack's element (steel for neutral). Same class the summon ring
+	# uses; presentation-only.
+	if native_impact != null:
+		native_impact.start(defender.x, defender.y, false)
+	if bool(data.get("ranged", false)):
+		# Ranged arrivals answer with their element glow ON the struck card
+		# (the shot itself already burst when it landed).
+		if element != "":
+			fx.burst(element, defender, 0.9)
+		return
+	# Melee lands its attack effect on the struck card: the element burst
+	# for fire/frost/poison/lightning, a steel spark for neutral strikes.
+	fx.burst(element if FX_DIRECTOR.BURSTS.has(element) else "spark",
+			defender, 1.15)
 
 
 func _spawn_battle_event(event: Dictionary) -> void:
@@ -2302,6 +2328,15 @@ func _draw_battle_floaters() -> void:
 		_text(SERIF_BOLD, text, Rect2(-width * 0.5, 0.0, width, 32), font_size,
 				Color(color, alpha), HORIZONTAL_ALIGNMENT_CENTER)
 		draw_set_transform(PAGE_CENTER_OFFSET)
+	# C++ ImpactBurst sparks (DeckImpactEffect) in the strike's element
+	# colour; page-space origin, drawn under the page offset like floaters.
+	if native_impact != null and native_impact.is_active():
+		draw_set_transform(PAGE_CENTER_OFFSET)
+		for i in range(native_impact.get_count()):
+			var spark: Vector3 = native_impact.get_spark(i)
+			draw_circle(Vector2(spark.x, spark.y), 4.0,
+					Color(impact_tint, clampf(spark.z, 0.0, 1.0) * 0.9))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _update_battle_arena(delta: float) -> void:

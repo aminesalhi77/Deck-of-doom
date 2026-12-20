@@ -44,4 +44,6 @@ The atmosphere class also samples a bounded set of slowly drifting ember positio
 
 ## Rarity frame light on every card surface
 
+`ImpactBurst` (C++, `impact_burst.cpp`) throws the physical spark shower for **every battle strike**: melee and ranged, for all five attack elements (neutral steel, fire, frost, poison, lightning). The desktop starts it at the struck card in the attack's element colour and draws the returned spark positions over the battle floaters; damage-over-time ticks are guarded out so status stays a colour burst, not a strike. `arc_motion` already flies the ranged projectiles per element.
+
 `FrameBeam` (C++, `frame_beam.cpp`) is the card's own rarity light: a glow head running the frame rectangle with a fading trail, speed/brightness/width scaling with rarity tier 1..5 (legendary runs dual heads) and a static glow under reduced motion. The desktop draws it with `_draw_frame_beam(rect, rarity_color, _rarity_tier(rarity))` on **every** card surface: deck grid, deck detail panel, deck hero panel, collection/codex, battle slots, the summon vault pool cells, and the summon reveal cards — so a card is always portrait + frame + rarity light together. The class is presentation-only: it receives a tier, a clock and the reduced-motion flag, never game state.
