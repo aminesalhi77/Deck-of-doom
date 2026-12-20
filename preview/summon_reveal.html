@@ -36,13 +36,19 @@
 <div id="stage"></div>
 <div id="flash"></div>
 <div id="vign"></div>
-<div id="spec">dark fantasy · summon reveal · 8s · deterministic</div>
+<div id="spec">dark fantasy · summon reveal · 8s · deterministic · <span id="sigil">azure</span></div>
 
 <script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
 <script type="module">
 import * as THREE from 'three';
 
 const DUR = 8.0;
+const params = new URLSearchParams(location.search);
+const BANNER_TINT = {
+  verdant: 0x78ce9b, azure: 0x66c9e8, violet: 0xc28fea, rainbow: 0xf2c775,
+};
+const TINT = BANNER_TINT[params.get('banner') || 'azure'] || 0x66c9e8;
+const TINT_CSS = '#' + TINT.toString(16).padStart(6, '0');
 const RARITY = {
   common:    { hex: 0xa9b9c5, css: '#a9b9c5' },
   uncommon:  { hex: 0x78ce9b, css: '#78ce9b' },
@@ -61,7 +67,8 @@ const easeOutExpo = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 
 // ---------- renderer / scene ----------
-const W = 1600, H = 900;
+const _res = (params.get('res') || '1600x900').split('x');
+const W = parseInt(_res[0], 10) || 1600, H = parseInt(_res[1], 10) || 900;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
 renderer.setPixelRatio(1);
@@ -78,6 +85,7 @@ const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 80);
 
 // Dark Fantasy lighting: one cold rim + motivated ember pools, near-darkness.
 const rim = new THREE.DirectionalLight(0x7FD8FF, 1.5);
+const sigilL = new THREE.PointLight(TINT, 0, 18, 1.8); sigilL.position.set(0, 3.2, 0); scene.add(sigilL);
 rim.position.set(-6, 9, -5);
 scene.add(rim);
 const emberL = new THREE.PointLight(0xD08770, 14, 16, 1.8); emberL.position.set(-4.2, 1.6, 2.4); scene.add(emberL);
@@ -194,7 +202,7 @@ async function build() {
     g.translate(128, 128);
     for (let i = 0; i < 90; i++) {
       const a = i * 0.35, r = 6 + i * 1.35;
-      g.strokeStyle = `rgba(127,216,255,${0.55 - i * 0.005})`;
+      g.strokeStyle = `rgba(255,255,255,${0.55 - i * 0.005})`;
       g.lineWidth = 3;
       g.beginPath(); g.arc(0, 0, r, a, a + 1.1); g.stroke();
     }
@@ -207,7 +215,7 @@ async function build() {
     scene.add(vortex);
   }
   portalGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: radialTex('rgba(150,230,255,0.9)', 'rgba(127,216,255,0)'),
+    map: radialTex('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'),
     blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
   }));
   portalGlow.scale.set(5, 5, 1); portalGlow.position.set(0, 0.6, 0);
@@ -330,11 +338,15 @@ function seek(t) {
   // rune ignite + vortex bloom
   const ignite = easeOutCubic(span(t, 0.35, 1.4));
   runeRing.material.opacity = 0.34 + 0.6 * ignite + 0.06 * Math.sin(t * 3.1);
+  runeRing.material.color.setHex(TINT);
   runeRing.rotation.z = -t * 0.12;
   const vort = easeOutCubic(span(t, 1.0, 2.0));
   vortex.material.opacity = vort * 0.85;
+  vortex.material.color.setHex(TINT);
   vortex.rotation.z = t * (0.8 + vort * 1.6);
   portalGlow.material.opacity = vort * 0.75 * (1 - 0.35 * span(t, 3.4, 7.0));
+  portalGlow.material.color.setHex(TINT);
+  sigilL.intensity = vort * 10 * (1 - 0.3 * span(t, 3.4, 7.0));
   emberL.intensity = 14 + Math.sin(t * 5.1) * 1.6 + ignite * 3;
   emberR.intensity = 12 + Math.sin(t * 4.3 + 2) * 1.4;
 
@@ -448,13 +460,43 @@ function seek(t) {
 function revealStart(order) { return order === 9 ? 6.4 : 3.2 + order * 0.30; }
 
 // ---------- modes ----------
-const params = new URLSearchParams(location.search);
 await build();
+window.__dbg = () => ({ tint: TINT, banner: params.get('banner'), rune: runeRing.material.color.getHex(), vort: vortex.material.color.getHex(), glow: portalGlow.material.color.getHex(), sigil: sigilL.intensity });
+document.getElementById('sigil').textContent = params.get('banner') || 'azure';
 window.__ready = true;
 if (params.get('still') === '1') {
   const t = parseFloat(params.get('t') || '0');
   seek(t);
   window.__seek = (tt) => seek(tt);
+} else if (params.get('record') === '1') {
+  // HD delivery path: one realtime pass recorded from the canvas.
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+    .find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const stream = renderer.domElement.captureStream(30);
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 });
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      window.__done = fr.result.split(',')[1];
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+      a.download = 'summon-' + (params.get('banner') || 'azure') + '.webm';
+      a.click();
+    };
+    fr.readAsDataURL(new Blob(chunks, { type: 'video/webm' }));
+  };
+  const t0 = performance.now();
+  rec.start();
+  const loop = () => {
+    const t = (performance.now() - t0) / 1000;
+    seek(Math.min(t, DUR));
+    if (t >= DUR + 0.15) { rec.stop(); return; }
+    requestAnimationFrame(loop);
+  };
+  loop();
+  window.__seek = seek;
 } else {
   const t0 = performance.now();
   const loop = () => { seek(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); };
