@@ -521,7 +521,6 @@ var bg_pan := 0.0                 # eased backdrop parallax pan (px)
 var transition_direction := 1.0   # wipe sweep direction (+1 rightward travel)
 var native_slab_spring: Object = null
 var native_pan_spring: Object = null
-var frame_beam: Object = null          # DeckFrameBeam (pass-10 A3)
 var fx: Node2D = null
 var coin_shown := -1.0
 var summon_flash := 0.0
@@ -620,6 +619,8 @@ func _transition_to(destination: String) -> void:
 	dragging = false
 
 func _draw() -> void:
+	if fx != null:
+		fx.frame_beam_reset()
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
 	if fx != null:
 		fx.set_sheen(Rect2(), null, false)
@@ -1051,60 +1052,14 @@ func _rarity_tier(rarity: String) -> int:
 	return order.find(rarity.to_lower()) + 1
 
 
-func _frame_perimeter_point(rect: Rect2, t: float) -> Vector2:
-	# Clockwise perimeter parameterisation: t=0 at the top-left corner.
-	var w := rect.size.x
-	var h := rect.size.y
-	var per := 2.0 * (w + h)
-	if per <= 0.0:
-		return rect.position
-	var d := fposmod(t, 1.0) * per
-	if d < w:
-		return rect.position + Vector2(d, 0)
-	d -= w
-	if d < h:
-		return rect.position + Vector2(w, d)
-	d -= h
-	if d < w:
-		return rect.position + Vector2(w - d, h)
-	d -= w
-	return rect.position + Vector2(0, h - d)
-
-
 func _draw_frame_beam(rect: Rect2, color: Color, tier: int) -> void:
-	# Pass-10 A3: glow beam(s) travelling EXACTLY along the frame rectangle,
-	# colour = frame colour, strength scales with the card's rarity tier.
-	if tier < 1:
+	# The rarity light is rendered by fx_director as pooled ADDITIVE GLOW
+	# SPRITES driven by the C++ FrameBeam core - no canvas vector drawing.
+	# This only registers the frame rect, colour, tier and the current
+	# draw transform (handles page offset, reveal tilt and scale).
+	if tier < 1 or fx == null:
 		return
-	if frame_beam == null:
-		if not ClassDB.class_exists("DeckFrameBeam"):
-			return
-		frame_beam = ClassDB.instantiate("DeckFrameBeam")
-	frame_beam.configure(tier, game.reduced_motion)
-	var h: PackedFloat32Array = frame_beam.heads(elapsed)
-	var segs := int(h[5])
-	if segs <= 0:
-		return
-	var step := float(h[4])
-	var head_alpha := float(h[2])
-	var width := float(h[3])
-	var heads := 2 if float(h[1]) >= 0.0 else 1
-	for which in range(heads):
-		var tr: PackedFloat32Array = frame_beam.trail(elapsed, which)
-		var i := 0
-		while i + 1 < tr.size():
-			var t0 := float(tr[i])
-			var a := float(tr[i + 1])
-			draw_line(_frame_perimeter_point(rect, t0),
-					_frame_perimeter_point(rect, t0 + step),
-					Color(color, a), width)
-			i += 2
-		var head_t := float(h[0]) if which == 0 else float(h[1])
-		draw_line(_frame_perimeter_point(rect, head_t - step),
-				_frame_perimeter_point(rect, head_t),
-				Color(color, head_alpha), width + 1.0)
-		draw_circle(_frame_perimeter_point(rect, head_t),
-				width * 0.9 + 1.0, Color(color, minf(1.0, head_alpha + 0.15)))
+	fx.frame_beam(rect, color, tier, get_canvas_transform())
 
 
 func _deck_gloss(rect: Rect2) -> void:
@@ -2205,6 +2160,7 @@ func _battle_impact(event: Dictionary) -> void:
 	# uses; presentation-only.
 	if native_impact != null:
 		native_impact.start(defender.x, defender.y, false)
+		fx.spark_start(native_impact, impact_tint, PAGE_CENTER_OFFSET)
 	if bool(data.get("ranged", false)):
 		# Ranged arrivals answer with their element glow ON the struck card
 		# (the shot itself already burst when it landed).
@@ -2328,15 +2284,6 @@ func _draw_battle_floaters() -> void:
 		_text(SERIF_BOLD, text, Rect2(-width * 0.5, 0.0, width, 32), font_size,
 				Color(color, alpha), HORIZONTAL_ALIGNMENT_CENTER)
 		draw_set_transform(PAGE_CENTER_OFFSET)
-	# C++ ImpactBurst sparks (DeckImpactEffect) in the strike's element
-	# colour; page-space origin, drawn under the page offset like floaters.
-	if native_impact != null and native_impact.is_active():
-		draw_set_transform(PAGE_CENTER_OFFSET)
-		for i in range(native_impact.get_count()):
-			var spark: Vector3 = native_impact.get_spark(i)
-			draw_circle(Vector2(spark.x, spark.y), 4.0,
-					Color(impact_tint, clampf(spark.z, 0.0, 1.0) * 0.9))
-	draw_set_transform(Vector2.ZERO)
 
 
 func _update_battle_arena(delta: float) -> void:
@@ -3375,6 +3322,7 @@ func _begin_summon_reveal() -> void:
 		summon_shock_t = 0.0
 		if native_impact != null:
 			native_impact.start(1050.0, 545.0, false)
+		fx.spark_start(native_impact, TEAL, PAGE_CENTER_OFFSET)
 		if fx != null:
 			fx.burst("star", Vector2(1050, 545) + PAGE_CENTER_OFFSET, 1.7)
 			fx.glow("teal", Vector2(1050, 545) + PAGE_CENTER_OFFSET, 480.0, 1.1)
@@ -3455,10 +3403,6 @@ func _draw_desktop_summon() -> void:
 	if summon_flash > 0.0:
 		var alpha := clampf(summon_flash / SUMMON_FLASH_TIME, 0.0, 1.0) * 0.55
 		draw_rect(Rect2(130, 0, 1920, 1080), Color(1.0, 0.93, 0.75, alpha))
-	if native_impact != null and native_impact.is_active():
-		for i in range(native_impact.get_count()):
-			var spark: Vector3 = native_impact.get_spark(i)
-			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
 
 func _summon_pool_sections() -> Array:
 	# Rarity sections for the selected sigil: the banner's live weight,
@@ -3763,10 +3707,6 @@ func _draw_summon_overlay() -> void:
 			draw_set_transform(PAGE_CENTER_OFFSET + center, tilt, Vector2.ONE * card_scale)
 			_draw_summon_result(Rect2(-slot.size.x * 0.5, -slot.size.y * 0.5, slot.size.x, slot.size.y), results[idx])
 			draw_set_transform(PAGE_CENTER_OFFSET)
-	if native_impact != null and native_impact.is_active():
-		for i in range(native_impact.get_count()):
-			var spark: Vector3 = native_impact.get_spark(i)
-			draw_circle(Vector2(spark.x, spark.y), 4.0, Color(TEAL, spark.z * 0.8))
 	if summon_reveal_i < results.size():
 		_draw_button(Rect2(1440, 866, 190, 50), "SKIP REVEAL", false)
 	else:

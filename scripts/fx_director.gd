@@ -67,6 +67,9 @@ const POOL_COINS := 22
 const POOL_TEXTS := 12
 const POOL_GLOWS := 8
 const POOL_DISSOLVE := 4
+const FRAME_GLOW_SHADER := preload("res://shaders/frame_glow.gdshader")
+const GLOW_TEX := preload("res://assets/production/fx/fx-glow-steel.png")
+const SPARK_TEX := preload("res://assets/production/fx/fx-spark.png")
 
 var game = null
 
@@ -85,6 +88,16 @@ var _sheen_mat: ShaderMaterial = null
 var _shimmer_sprite: Sprite2D = null
 var _shimmer_mat: ShaderMaterial = null
 var _glow_mat: ShaderMaterial = null
+# Frame-chase light + impact sparks: pooled TEXTURE sprites (no canvas
+# vector drawing) driven by the C++ FrameBeam / ImpactBurst cores.
+var _frame_regs: Dictionary = {}      # rect-key -> {rect, xform, color, tier}
+var _frame_sprites: Array = []
+var _frame_native: Object = null
+var _frame_mat: ShaderMaterial = null
+var _spark_sprites: Array = []
+var _spark_native: Object = null
+var _spark_tint := Color.WHITE
+var _spark_offset := Vector2.ZERO
 
 
 class FloatText:
@@ -128,6 +141,8 @@ func setup(state) -> void:
 		_arc_native_class = "DeckArcMotion"
 	if ClassDB.class_exists("DeckShakeField"):
 		_shake_native = ClassDB.instantiate("DeckShakeField")
+	if ClassDB.class_exists("DeckFrameBeam"):
+		_frame_native = ClassDB.instantiate("DeckFrameBeam")
 	_build_pools()
 
 
@@ -167,6 +182,8 @@ func _build_pools() -> void:
 		s.material = _glow_mat
 		add_child(s)
 		_glows.append(s)
+	_frame_mat = ShaderMaterial.new()
+	_frame_mat.shader = FRAME_GLOW_SHADER
 	for i in range(POOL_DISSOLVE):
 		var s := Sprite2D.new()
 		s.visible = false
@@ -204,6 +221,8 @@ func _process(delta: float) -> void:
 	_update_bursts(delta)
 	_update_shake(delta)
 	_update_glows(delta)
+	_update_frame_beams()
+	_update_sparks()
 	_update_dissolves(delta)
 	if _sheen_mat != null:
 		_sheen_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
@@ -211,6 +230,8 @@ func _process(delta: float) -> void:
 		_shimmer_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
 	if _glow_mat != null:
 		_glow_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
+	if _frame_mat != null:
+		_frame_mat.set_shader_parameter("time", 0.7 if _reduced() else _time)
 
 
 # --- Public FX entry points -------------------------------------------------
@@ -550,6 +571,141 @@ func _update_shake(delta: float) -> void:
 		return
 	if _shake_fallback["active"]:
 		_shake_fallback["elapsed"] = float(_shake_fallback["elapsed"]) + delta
+
+
+func frame_beam_reset() -> void:
+	# Called at the top of desktop._draw: this frame's registrations follow.
+	_frame_regs.clear()
+
+
+func frame_beam(rect: Rect2, color: Color, tier: int, xform: Transform2D) -> void:
+	# Desktop registers every card frame it draws; we render the rarity
+	# light as pooled additive glow sprites positioned through the draw
+	# transform (handles page offset, reveal tilt and scale).
+	if tier < 1:
+		return
+	var key := "%d,%d,%d,%d" % [int(rect.position.x), int(rect.position.y),
+			int(rect.size.x), int(rect.size.y)]
+	_frame_regs[key] = {"rect": rect, "xform": xform, "color": color, "tier": tier}
+
+
+func _frame_sprite(index: int) -> Sprite2D:
+	while _frame_sprites.size() <= index:
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 2
+		s.texture = GLOW_TEX
+		s.material = _frame_mat
+		add_child(s)
+		_frame_sprites.append(s)
+	return _frame_sprites[index]
+
+
+func _perimeter_point(rect: Rect2, t: float) -> Vector2:
+	# Clockwise perimeter parameterisation, t wrapped to 0..1: 0 at top-left.
+	var w := rect.size.x
+	var h := rect.size.y
+	var per := 2.0 * (w + h)
+	if per <= 0.0:
+		return rect.position
+	var d := fposmod(t, 1.0) * per
+	if d < w:
+		return rect.position + Vector2(d, 0.0)
+	d -= w
+	if d < h:
+		return rect.position + Vector2(w, d)
+	d -= h
+	if d < w:
+		return rect.position + Vector2(w - d, h)
+	d -= w
+	return rect.position + Vector2(0.0, h - d)
+
+
+func _update_frame_beams() -> void:
+	var used := 0
+	if _frame_regs.is_empty() or _frame_native == null:
+		for s in _frame_sprites:
+			s.visible = false
+		return
+	for key in _frame_regs:
+		var reg: Dictionary = _frame_regs[key]
+		var tier := int(reg["tier"])
+		_frame_native.configure(tier, _reduced())
+		var h: PackedFloat32Array = _frame_native.heads(_time)
+		var segs := int(h[5])
+		if segs <= 0:
+			continue
+		var step := float(h[4])
+		var head_alpha := float(h[2])
+		var width := float(h[3])
+		var heads := 2 if float(h[1]) >= 0.0 else 1
+		var rect: Rect2 = reg["rect"]
+		var xform: Transform2D = reg["xform"]
+		var color: Color = reg["color"]
+		# Head diameter in px scales with the C++ tier width; glow art is 256px.
+		var head_scale := (14.0 + width * 3.0) / 256.0
+		for which in range(heads):
+			var tr: PackedFloat32Array = _frame_native.trail(_time, which)
+			var i := 0
+			var t_i := 0
+			while i + 1 < tr.size() and t_i < 5:
+				var t0 := float(tr[i])
+				var a := float(tr[i + 1])
+				var s := _frame_sprite(used)
+				used += 1
+				s.visible = true
+				s.modulate = Color(color, clampf(a, 0.0, 1.0))
+				s.scale = Vector2.ONE * head_scale * 0.72
+				s.position = xform * _perimeter_point(rect, t0)
+				i += 6   # every third trail step keeps the sprite budget sane
+				t_i += 1
+			var head_t := float(h[0]) if which == 0 else float(h[1])
+			var hs := _frame_sprite(used)
+			used += 1
+			hs.visible = true
+			hs.modulate = Color(color, clampf(head_alpha + 0.2, 0.0, 1.0))
+			hs.scale = Vector2.ONE * head_scale
+			hs.position = xform * _perimeter_point(rect, head_t - step)
+	for i in range(used, _frame_sprites.size()):
+		_frame_sprites[i].visible = false
+
+
+func spark_start(native: Object, tint: Color, page_offset: Vector2) -> void:
+	# Bind the C++ ImpactBurst whose sparks we render as tinted spark
+	# textures (battle strikes and the summon ring share the one core).
+	_spark_native = native
+	_spark_tint = tint
+	_spark_offset = page_offset
+
+
+func _spark_sprite(index: int) -> Sprite2D:
+	while _spark_sprites.size() <= index:
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 3
+		s.texture = SPARK_TEX
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		s.material = mat
+		add_child(s)
+		_spark_sprites.append(s)
+	return _spark_sprites[index]
+
+
+func _update_sparks() -> void:
+	var used := 0
+	if _spark_native != null and _spark_native.is_active():
+		var count := int(_spark_native.get_count())
+		for i in range(count):
+			var sp: Vector3 = _spark_native.get_spark(i)
+			var s := _spark_sprite(used)
+			used += 1
+			s.visible = true
+			s.position = _spark_offset + Vector2(sp.x, sp.y)
+			s.modulate = Color(_spark_tint, clampf(sp.z, 0.0, 1.0) * 0.95)
+			s.scale = Vector2.ONE * 0.07
+	for i in range(used, _spark_sprites.size()):
+		_spark_sprites[i].visible = false
 
 
 func _update_glows(delta: float) -> void:
