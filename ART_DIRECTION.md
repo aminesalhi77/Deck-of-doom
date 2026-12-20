@@ -160,7 +160,13 @@ Nothing from `game-ref` ships; only style rules travel across.
   MAGENTA background** (#FF00FF chroma-key, like equipment/magenta/) —
   the bg is deleted later so the icon can be placed small anywhere in
   the UI, the way BDe ships transparent sprites. No dark badge bg, no
-  scene bg for these.
+  scene bg for these. Scan = edge magenta >=60% AND an inner 8-16%
+  ring magenta >=60% (the inner ring catches inset scene boxes the
+  edge scan misses), white <=10%. Batch status: abilities 18/18 done
+  (batch1 shield/crit/protect/thorns/evade/lifesteal/regen/piercing/
+  savage/stealth; batch2 chain/reaper/cleanse/resurrect/trample/taunt/
+  summon/dispel). Queue: +22 set emblems, battle pips x7, codex x10,
+  skill kit x10, UI misc x8.
 - **Equipment icons show the EQUIPMENT ONLY** (user rule, after the
   Duelist Bracelet came back worn on a human wrist): no hands, no
   arms, no fingers, no skin, no body parts, no wearers, no straps
