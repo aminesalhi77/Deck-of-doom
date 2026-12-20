@@ -109,6 +109,49 @@ func start_arena(state, tier: int) -> bool:
 	return true
 
 
+func start_dungeon(state, dungeon_id: String, room_index: int) -> bool:
+	if not state.deck_ready() or not state.can_enter_dungeon(dungeon_id, room_index):
+		return false
+	var wing: Dictionary = {}
+	for candidate in DATA.DUNGEON_WINGS:
+		if str(candidate.get("id", "")) == dungeon_id:
+			wing = candidate
+			break
+	if wing.is_empty() or room_index < 0 or room_index >= DATA.DUNGEON_ROOMS.size():
+		return false
+	var room: Dictionary = DATA.DUNGEON_ROOMS[room_index]
+	rng = state.rng
+	game_state = state
+	player_hero = _make_card(state.modified_card(DATA.HERO))
+	player_roster = [player_hero]
+	for id in state.selected:
+		player_roster.append(_make_card(state.modified_card(DATA.unit_by_id(id))))
+	var hero_name := str(wing["boss"])
+	if room_index == 0:
+		hero_name = str(wing["guardian"])
+	elif room_index == 1:
+		hero_name = str(wing["elite"])
+	enemy_hero = _make_card({"portrait": "hollow", "name": hero_name,
+			"strength": int(room["hero"]), "type": "melee", "element": str(wing["element"]),
+			"rarity": str(room["rarity"])})
+	enemy_roster = [enemy_hero]
+	var rarity_by_room := ["common", "uncommon", "rare"]
+	var enemy_strengths: Array = room["units"]
+	for i in range(8):
+		var enemy := {"portrait": "hollow",
+				"name": "%s %d" % [str(wing["foes"]), i + 1],
+				"strength": int(enemy_strengths[i % enemy_strengths.size()]),
+				"type": "ranged" if i % 3 == 1 else "melee",
+				"element": str(wing["element"]),
+				"rarity": rarity_by_room[room_index]}
+		enemy_roster.append(_make_card(enemy))
+	_deploy(player_roster, enemy_roster)
+	var entry_log := "%s · %s opens. Clear the previous room to descend." % [
+		str(wing["name"]), str(room["name"])]
+	log_lines = [entry_log]
+	history.append_array(log_lines)
+	return true
+
 func _deploy(player: Array, enemy: Array) -> void:
 	# Six cards take the field; the hero ANCHORS the back-left slot (slot 3)
 	# and the last three units wait in reserve. Rosters are [hero, u0..u7].

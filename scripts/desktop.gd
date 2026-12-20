@@ -185,7 +185,17 @@ const WATER_GLINTS = [
 	[Vector2(963, 465), Vector2(894, 517), Vector2(853, 531), Vector2(885, 557), Vector2(949, 570), Vector2(960, 597), Vector2(922, 627), Vector2(826, 649), Vector2(688, 684), Vector2(523, 709)],
 	[Vector2(305, 464), Vector2(275, 482), Vector2(326, 501), Vector2(371, 523), Vector2(282, 544), Vector2(234, 570), Vector2(260, 596), Vector2(333, 619), Vector2(447, 644), Vector2(564, 660)],
 ]
-const MOTION_TOGGLE = Rect2(1600, 985, 270, 64)
+const MOTION_TOGGLE = Rect2(1600, 985, 130, 64)
+const AUDIO_SETTINGS_BUTTON = Rect2(1738, 985, 132, 64)
+const AUDIO_SETTINGS_PANEL = Rect2(1300, 500, 570, 430)
+const AUDIO_CLOSE_BUTTON = Rect2(1818, 516, 34, 34)
+const AUDIO_MUTE_BUTTON = Rect2(1340, 585, 490, 52)
+const AUDIO_MUSIC_TRACK = Rect2(1455, 698, 330, 8)
+const AUDIO_MUSIC_HIT = Rect2(1440, 680, 360, 44)
+const AUDIO_SFX_TRACK = Rect2(1455, 788, 330, 8)
+const AUDIO_SFX_HIT = Rect2(1440, 770, 360, 44)
+const AUDIO_TEST_BUTTON = Rect2(1340, 850, 220, 48)
+const AUDIO_DONE_BUTTON = Rect2(1600, 850, 230, 48)
 
 const WORLD_VIEW = Rect2(45, 126, 1395, 828)
 const NAV_ITEMS = [
@@ -488,6 +498,7 @@ var shop_page := 0
 var inventory_relic_page := 0            # relic grid page (6 per page, overflow fix)
 var town_tab := 0                        # TownHallWindow-style tabs: 0 services, 1 records, 2 factions
 var shop_tab := "relics"  # Black Deck MarketWindow tabs: relics grid | token packs
+var dungeon_selected := 0
 var shop_fx_index := -1
 var shop_fx_t := 0.0
 # Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
@@ -546,9 +557,11 @@ var transition_switched := false
 var transition_destination := ""
 # Tests may disable transitions to check interaction state deterministically.
 var transitions_enabled := true
+var audio_settings_open := false
 
 func _ready() -> void:
 	super._ready()
+	AudioManager.set_music_track("world")
 	# The native extension is optional for gameplay; rules do not depend on it.
 	if ClassDB.class_exists("DeckImpactEffect"):
 		native_impact = ClassDB.instantiate("DeckImpactEffect")
@@ -616,11 +629,17 @@ func _transition_to(destination: String) -> void:
 		transition_direction = 1.0
 	if destination == "deck":
 		deck_entrance = elapsed   # first-entry stagger for the deck screen
+	if destination == modal:
+		return
+	AudioManager.play_sfx("ui_click")
+	if destination == "battle":
+		AudioManager.set_music_track("battle")
+		AudioManager.play_sfx("battle_start")
+	else:
+		AudioManager.set_music_track("world")
 	if not transitions_enabled or game.reduced_motion:
 		modal = destination
 		transition_active = false
-		return
-	if destination == modal:
 		return
 	transition_destination = destination
 	transition_elapsed = 0.0
@@ -662,6 +681,7 @@ func _draw() -> void:
 			"inventory": _draw_desktop_inventory()
 			"town": _draw_desktop_town()
 			"arena": _draw_desktop_arena()
+			"dungeon": _draw_desktop_dungeon()
 			"battle": _draw_desktop_battle()
 			_: _draw_desktop_unavailable()
 		draw_set_transform(Vector2.ZERO)
@@ -678,6 +698,8 @@ func _draw() -> void:
 		_draw_results_overlay()
 	if confirm_retreat:
 		_draw_retreat_confirmation()
+	if audio_settings_open and not transition_active:
+		_draw_audio_settings()
 	if transition_active:
 		# One directional edge sweep travels in the swipe direction; content
 		# offset + bg_pan keep the background connected across screens.
@@ -725,9 +747,12 @@ func _draw_desktop_header() -> void:
 		_text(SANS, game.load_error, Rect2(455, 34, 680, 32), 13, Color("ffb4a4"))
 	_text(SANS, "CAMPAIGN PROGRESS", Rect2(1175, 28, 260, 18), 11, MUTED)
 	_text(SANS, "%d / %d STAGES" % [game.completed, GAME_STATE.STAGES.size()], Rect2(1175, 50, 260, 22), 15, INK)
-	draw_texture_rect(ICONS["gold"], Rect2(1536, 25, 42, 42), false)
+	draw_texture_rect(ICONS["gold"], Rect2(1488, 25, 42, 42), false)
 	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
-	_text(SANS, "%d COINS" % shown_coins, Rect2(1589, 38, 245, 25), 16, GOLD)
+	_text(SANS, str(shown_coins), Rect2(1538, 33, 170, 23), 16, GOLD)
+	_text(SANS, "COINS", Rect2(1538, 57, 120, 14), 9, MUTED)
+	draw_texture_rect(ICONS["gems"], Rect2(1742, 27, 38, 38), false)
+	_text(SANS, str(game.gems), Rect2(1788, 37, 105, 24), 15, Color("b8dce1"))
 
 func _nav_rect(index: int) -> Rect2:
 	# Six entries must end before MOTION_TOGGLE at x=1600.
@@ -762,10 +787,64 @@ func _draw_desktop_navigation() -> void:
 				56.0 * icon_scale, 56.0 * icon_scale), false)
 		_text(SANS, item["name"], Rect2(rect.position.x + 70, rect.position.y + 24, 142, 24), 14, INK if active else MUTED)
 		_text(SANS, item["key"], Rect2(rect.end.x - 34, rect.position.y + 27, 24, 20), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_box(MOTION_TOGGLE, Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e"), Color(GOLD, 0.45))
-	_text(SANS, "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL", Rect2(1605, 1008, 260, 20), 12, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var motion_fill := Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e")
+	_draw_box(MOTION_TOGGLE, motion_fill, Color(GOLD, 0.45))
+	var motion_label := "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL"
+	_text(SANS, motion_label, Rect2(1602, 1008, 126, 20), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var audio_fill := Color("253a3c") if _hovered(AUDIO_SETTINGS_BUTTON) else Color("19292e")
+	_draw_box(AUDIO_SETTINGS_BUTTON, audio_fill, Color(GOLD, 0.45))
+	var audio_label := "SOUND: OFF" if AudioManager.muted else "AUDIO SETTINGS"
+	_text(SANS, audio_label, Rect2(1740, 1008, 128, 20), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if desktop_message != "":
 		_text(SANS, desktop_message, Rect2(1600, 959, 270, 18), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_audio_settings() -> void:
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.48))
+	_nine_slice(TEX_GILT, AUDIO_SETTINGS_PANEL, 18.0)
+	_text(SANS, "SOUND  /  MIX", Rect2(1340, 519, 380, 18), 11, GOLD)
+	_text(SERIF_BOLD, "Audio settings", Rect2(1340, 543, 420, 36), 25, INK)
+	_draw_button(AUDIO_CLOSE_BUTTON, "×", false)
+	draw_line(Vector2(1340, 575), Vector2(1830, 575), Color(GOLD, 0.35), 1.0)
+	var mute_label := "SOUND OFF  ·  CLICK TO UNMUTE" if AudioManager.muted else "SOUND ON  ·  CLICK TO MUTE"
+	_draw_button(AUDIO_MUTE_BUTTON, mute_label, not AudioManager.muted)
+	_draw_audio_slider("MUSIC", AUDIO_MUSIC_TRACK, AudioManager.music_volume)
+	_draw_audio_slider("SOUND EFFECTS", AUDIO_SFX_TRACK, AudioManager.sfx_volume)
+	_draw_button(AUDIO_TEST_BUTTON, "PREVIEW A SOUND", false)
+	_draw_button(AUDIO_DONE_BUTTON, "DONE", true)
+
+func _draw_audio_slider(label: String, track: Rect2, value: float) -> void:
+	_text(SANS, label, Rect2(1345, track.position.y - 15, 102, 24), 11, MUTED)
+	_text(SANS, "%d%%" % roundi(value * 100.0),
+			Rect2(1792, track.position.y - 15, 52, 24), 11, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_rect(track, Color("26383c"))
+	var filled_width := track.size.x * clampf(value, 0.0, 1.0)
+	if filled_width > 0.0:
+		draw_rect(Rect2(track.position, Vector2(filled_width, track.size.y)), TEAL)
+	var knob_x := track.position.x + filled_width
+	draw_circle(Vector2(knob_x, track.get_center().y), 9.0, INK)
+	draw_circle(Vector2(knob_x, track.get_center().y), 9.0, GOLD, false, 1.5)
+
+func _audio_settings_click(pos: Vector2) -> void:
+	if AUDIO_CLOSE_BUTTON.has_point(pos) or AUDIO_DONE_BUTTON.has_point(pos):
+		audio_settings_open = false
+		AudioManager.play_sfx("ui_click")
+	elif AUDIO_MUTE_BUTTON.has_point(pos):
+		AudioManager.set_muted(not AudioManager.muted)
+		AudioManager.play_sfx("ui_click")
+	elif AUDIO_MUSIC_HIT.has_point(pos):
+		var music_amount := (pos.x - AUDIO_MUSIC_TRACK.position.x) / AUDIO_MUSIC_TRACK.size.x
+		AudioManager.set_music_volume(music_amount)
+		AudioManager.play_sfx("ui_click")
+	elif AUDIO_SFX_HIT.has_point(pos):
+		var sfx_amount := (pos.x - AUDIO_SFX_TRACK.position.x) / AUDIO_SFX_TRACK.size.x
+		AudioManager.set_sfx_volume(sfx_amount)
+		AudioManager.play_sfx("ui_click")
+	elif AUDIO_TEST_BUTTON.has_point(pos):
+		AudioManager.play_sfx("card_select")
+	elif AUDIO_SETTINGS_PANEL.has_point(pos):
+		return
+	else:
+		audio_settings_open = false
 
 func _world_panel_rect(page: int) -> Rect2:
 	var scroll := world_offset / 720.0 * WORLD_VIEW.size.x
@@ -947,6 +1026,128 @@ func _section_header(kicker: String, title: String, subtitle: String) -> void:
 	_text(SANS, subtitle, Rect2(305, 220, 1400, 23), 14, MUTED)
 	if TEX_RULE != null:
 		draw_texture_rect(TEX_RULE, Rect2(305, 243, 460, 20), false, Color(1, 1, 1, 0.9))
+
+func _dungeon_wing_rect(index: int) -> Rect2:
+	return Rect2(305, 302 + index * 143, 505, 126)
+
+func _dungeon_room_rect(index: int) -> Rect2:
+	return Rect2(850, 418 + index * 146, 1020, 134)
+
+func _dungeon_enter_rect(index: int) -> Rect2:
+	var room := _dungeon_room_rect(index)
+	return Rect2(1595, room.position.y + 42, 244, 50)
+
+func _dungeon_data(id: String) -> Dictionary:
+	for wing in GAME_STATE.DUNGEON_WINGS:
+		if str(wing.get("id", "")) == id:
+			return wing
+	return {}
+
+func _draw_desktop_dungeon() -> void:
+	_draw_page_backdrop(VAULT_BG)
+	_section_header(
+		"THE DEEP ROADS  /  FOUR ELEMENTAL WINGS",
+		"Dungeons of the Four Elements",
+		"Clear three chambers in a wing. First clears open the way; " +
+		"the final guardian holds a unique set relic.")
+	dungeon_selected = clampi(dungeon_selected, 0, GAME_STATE.DUNGEON_WINGS.size() - 1)
+	var wing: Dictionary = GAME_STATE.DUNGEON_WINGS[dungeon_selected]
+	var wing_id := str(wing["id"])
+	var element := str(wing["element"])
+	var accent: Color = ATTACK_TINT.get(element, GOLD)
+	var best_cleared := int(game.dungeon_progress.get(wing_id, -1))
+	var wing_count := GAME_STATE.DUNGEON_WINGS.size()
+	var room_count := GAME_STATE.DUNGEON_ROOMS.size()
+
+	for i in range(wing_count):
+		var item: Dictionary = GAME_STATE.DUNGEON_WINGS[i]
+		var item_id := str(item["id"])
+		var item_element := str(item["element"])
+		var item_accent: Color = ATTACK_TINT.get(item_element, GOLD)
+		var rect := _dungeon_wing_rect(i)
+		var active := i == dungeon_selected
+		var hovered := _hovered(rect)
+		var fill := Color("1e3439") if active or hovered else Color("121f25", 0.94)
+		var border := Color(item_accent, 0.9 if active else (0.65 if hovered else 0.35))
+		_draw_box(rect, fill, border)
+		var icon_rect := Rect2(rect.position + Vector2(18, 22), Vector2(78, 78))
+		draw_texture_rect(ICONS[item_element], icon_rect, false,
+				Color(1, 1, 1, 0.98 if active else 0.78))
+		_text(SANS, "ELEMENTAL WING",
+				Rect2(rect.position.x + 112, rect.position.y + 14, 300, 17), 10, item_accent)
+		_text(SERIF_BOLD, str(item["name"]),
+				Rect2(rect.position.x + 112, rect.position.y + 37, 365, 28), 17, INK)
+		var cleared_count := int(game.dungeon_progress.get(item_id, -1)) + 1
+		var count_label := "%d / %d ROOMS CLEARED" % [cleared_count, room_count]
+		_text(SANS, count_label, Rect2(rect.position.x + 112, rect.position.y + 73, 350, 18), 11, MUTED)
+		var progress_track := Rect2(rect.position.x + 112, rect.position.y + 101, 350, 6)
+		draw_rect(progress_track, Color(0, 0, 0, 0.6))
+		if cleared_count > 0:
+			var progress_ratio := float(cleared_count) / float(room_count)
+			var progress_size := Vector2(progress_track.size.x * progress_ratio, progress_track.size.y)
+			draw_rect(Rect2(progress_track.position, progress_size), item_accent)
+
+	_draw_box(Rect2(850, 302, 1020, 105), Color("111f25", 0.96), Color(accent, 0.52))
+	draw_texture_rect(ICONS[element], Rect2(872, 321, 66, 66), false)
+	_text(SANS, "SELECTED WING", Rect2(958, 314, 470, 16), 10, accent)
+	_text(SERIF_BOLD, str(wing["name"]), Rect2(958, 335, 510, 29), 21, INK)
+	_text(SANS, str(wing["subtitle"]), Rect2(958, 369, 510, 19), 11, MUTED)
+	var preview_id := game.next_dungeon_relic(wing_id)
+	var preview: Dictionary = game.artifact_by_id(preview_id) if preview_id != "" else {}
+	var cache_label := "FIRST BOSS CACHE  ·  +%d GEMS" % GAME_STATE.DUNGEON_BOSS_GEM_REWARD
+	if preview_id != "":
+		var preview_icon: Texture2D = RELIC_ICONS.get(preview_id, TEX_CARD_FACE)
+		draw_texture_rect(preview_icon, Rect2(1512, 318, 64, 64), false)
+		_text(SANS, cache_label, Rect2(1588, 315, 255, 16), 10, GOLD)
+		_text(SERIF_BOLD, str(preview.get("name", "THEMED RELIC")),
+				Rect2(1588, 338, 255, 35), 14, INK)
+	elif not bool(game.dungeon_boss_claimed.get(wing_id, false)):
+		draw_texture_rect(ICONS["dungeon"], Rect2(1518, 324, 54, 54), false, Color(1, 0.9, 0.65, 0.8))
+		_text(SANS, cache_label, Rect2(1588, 315, 255, 16), 10, GOLD)
+		_text(SERIF_BOLD, "+%d COINS" % GAME_STATE.DUNGEON_BOSS_FALLBACK_COINS,
+				Rect2(1588, 338, 255, 35), 14, INK)
+	else:
+		_text(SANS, "BOSS CACHE CLAIMED", Rect2(1510, 339, 330, 20),
+				12, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	for room_index in range(room_count):
+		var room: Dictionary = GAME_STATE.DUNGEON_ROOMS[room_index]
+		var rect := _dungeon_room_rect(room_index)
+		var cleared := room_index <= best_cleared
+		var unlocked := room_index <= best_cleared + 1
+		var wins_key := "%s:%d" % [wing_id, room_index]
+		var run_count := int(game.dungeon_wins.get(wins_key, 0))
+		var fill := Color("1a2c32") if unlocked else Color("101b20", 0.94)
+		var border := Color(accent, 0.72 if unlocked else 0.25)
+		_draw_box(rect, fill, border)
+		draw_rect(Rect2(rect.position.x, rect.position.y, 5, rect.size.y),
+				Color(accent, 0.78 if unlocked else 0.22))
+		var room_status := "CLEARED ×%d" % run_count if cleared else ("OPEN" if unlocked else "SEALED")
+		_text(SANS, "ROOM %02d  ·  %s" % [room_index + 1, room_status],
+				Rect2(rect.position.x + 24, rect.position.y + 13, 540, 17), 10,
+				accent if unlocked else MUTED)
+		_text(SERIF_BOLD, str(room["name"]),
+				Rect2(rect.position.x + 24, rect.position.y + 36, 580, 28), 19,
+				INK if unlocked else MUTED)
+		var reward_line := "%s  ·  %d COINS FIRST CLEAR  ·  %d COINS REPLAY" % [
+			str(room["subtitle"]), int(room["first_clear_coins"]), GAME_STATE.DUNGEON_REPLAY_REWARD]
+		var cache_unclaimed := not bool(game.dungeon_boss_claimed.get(wing_id, false))
+		if room_index == room_count - 1 and cache_unclaimed:
+			if preview_id != "":
+				reward_line += "  ·  +%d GEMS  ·  UNIQUE SET RELIC" % GAME_STATE.DUNGEON_BOSS_GEM_REWARD
+			else:
+				reward_line += "  ·  +%d GEMS  ·  +%d COINS IF SET IS EXHAUSTED" % [
+					GAME_STATE.DUNGEON_BOSS_GEM_REWARD, GAME_STATE.DUNGEON_BOSS_FALLBACK_COINS]
+		_text(SANS, reward_line, Rect2(rect.position.x + 24, rect.position.y + 73, 650, 20), 11, MUTED)
+		var button_label := "REPLAY ROOM" if cleared else ("ENTER ROOM" if unlocked else "SEALED")
+		_draw_button(_dungeon_enter_rect(room_index), button_label, unlocked)
+
+	var deck_line := "NO ENERGY COST  ·  CLEARED ROOMS REPLAY FOR COINS  ·  "
+	deck_line += "DECK %d / 8" % game.selected.size()
+	_text(SANS, deck_line, Rect2(305, 874, 1120, 23), 12, GOLD if game.deck_ready() else MUTED)
+	_draw_button(Rect2(1585, 868, 285, 50), "EDIT YOUR DECK", false)
+	if notice != "":
+		_text(SANS, notice, Rect2(850, 879, 710, 23), 12, Color("e6ad94"))
 
 func _draw_desktop_campaign() -> void:
 	_section_header("CHAPTER I  /  THE ASHEN ROAD", "Beyond the ruins", "Win each battle to unlock the next stage. Keep more units alive for up to 3 stars and a bigger first-clear bonus.")
@@ -1961,21 +2162,37 @@ func _update_results(delta: float) -> void:
 	if results_open and results_t < 2.5:
 		var before := results_t
 		results_t += delta
-		if results_victory and before < 1.0 and results_t >= 1.0 and fx != null:
-			# The reward chest cracks open with a gold bloom and a coin shower.
-			fx.glow("gold", Vector2(1445, 245), 320.0, 1.1)
-			fx.burst("star", Vector2(1445, 245), 1.25)
-			if int(battle_reward) > 0:
-				fx.coins(Vector2(1445, 265), Vector2(1560, 46), int(battle_reward))
+		if results_victory and before < 1.0 and results_t >= 1.0:
+			if fx != null:
+				# The reward chest cracks open with a gold bloom and a coin shower.
+				fx.glow("gold", Vector2(1445, 245), 320.0, 1.1)
+				fx.burst("star", Vector2(1445, 245), 1.25)
+				if int(battle_reward) > 0:
+					fx.coins(Vector2(1445, 265), Vector2(1560, 46), int(battle_reward))
+			if battle_dungeon_artifact != "":
+				AudioManager.play_sfx("relic_reward")
+			elif int(battle_reward) > 0:
+				AudioManager.play_sfx("coin_reward")
 
 func _draw_results_overlay() -> void:
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.94))
 	_nine_slice(TEX_GILT, Rect2(540, 96, 1100, 800), 18.0)
 	var survivors: int = battle.player_alive_total()
 	var arena_mode := battle_arena_tier >= 0
+	var dungeon_mode := battle_dungeon_id != ""
 	if results_victory:
 		var stars: int = game.stars_for(survivors)
-		if arena_mode:
+		if dungeon_mode:
+			var wing: Dictionary = _dungeon_data(battle_dungeon_id)
+			var room: Dictionary = GAME_STATE.DUNGEON_ROOMS[battle_dungeon_floor]
+			_text(SERIF_BOLD, "CHAMBER CLEARED",
+					Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			var chamber_title := "%s  ·  ROOM %02d  ·  %s" % [
+				str(wing.get("name", "THE DEEP ROADS")), battle_dungeon_floor + 1,
+				str(room["name"])]
+			_text(SANS, chamber_title, Rect2(590, 196, 1000, 24),
+					15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		elif arena_mode:
 			var won_bout: Dictionary = GAME_STATE.ARENA_BOUTS[battle_arena_tier]
 			_text(SERIF_BOLD, "BOUT WON", Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, "%s  ·  THE ASHEN CIRCUIT" % str(won_bout["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1983,7 +2200,7 @@ func _draw_results_overlay() -> void:
 			_text(SERIF_BOLD, "STAGE %02d CLEARED" % (stage_index + 1), Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, str(GAME_STATE.STAGES[stage_index]["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		# Three stars slam in sequence with a rays burst behind each earned star.
-		if not arena_mode:
+		if not arena_mode and not dungeon_mode:
 			for i in range(3):
 				var start := 0.15 + float(i) * 0.3
 				var slam := clampf((results_t - start) / 0.28, 0.0, 1.0)
@@ -2001,19 +2218,50 @@ func _draw_results_overlay() -> void:
 				var star_rect := Rect2(center - Vector2.ONE * 46.0 * star_scale, Vector2.ONE * 92.0 * star_scale)
 				draw_texture_rect(STAR_ICON, star_rect, false, Color(1, 1, 1, 1.0 if earned else 0.16))
 		var coins_shown := int(float(battle_reward) * clampf(results_t / 0.8, 0.0, 1.0))
-		if arena_mode:
-			# The purse itself is the trophy: a coin burst behind the count-up.
+		if arena_mode or dungeon_mode:
+			# Arena purses and dungeon caches share the original coin shower.
 			var burst := clampf(results_t / 0.6, 0.0, 1.0)
 			var burst_size := 260.0 + burst * 180.0
 			draw_texture_rect(FX_COINS, Rect2(Vector2(950, 380) - Vector2.ONE * burst_size * 0.5, Vector2.ONE * burst_size), false, Color(1, 0.95, 0.8, 0.85 * (1.0 - burst)))
-		_text(SERIF_BOLD, "+%d COINS" % coins_shown, Rect2(590, 452, 1000, 56), 40, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		if arena_mode:
+		var purse_line := "+%d COINS" % coins_shown
+		if dungeon_mode and battle_reward_gems > 0:
+			purse_line += "  ·  +%d GEMS" % battle_reward_gems
+		var purse_font_size := 36 if battle_reward_gems > 0 else 40
+		_text(SERIF_BOLD, purse_line, Rect2(590, 452, 1000, 56),
+				purse_font_size, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		if dungeon_mode:
+			if battle_dungeon_artifact != "":
+				var found: Dictionary = game.artifact_by_id(battle_dungeon_artifact)
+				var cache_note := "BOSS CACHE  ·  %s" % str(found.get("name", "RELIC SECURED"))
+				_text(SANS, cache_note, Rect2(590, 516, 1000, 24),
+						14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			elif battle_dungeon_floor == GAME_STATE.DUNGEON_ROOMS.size() - 1 and battle_reward_gems > 0:
+				_text(SANS, "BOSS CACHE  ·  THEMED RELICS EXHAUSTED  ·  COIN SUBSTITUTE",
+						Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			elif battle_dungeon_floor == GAME_STATE.DUNGEON_ROOMS.size() - 1:
+				_text(SANS, "BOSS CACHE  ·  ALREADY CLAIMED",
+						Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			else:
+				var next_room_note := "ROOM %d OF %d CLEARED  ·  THE NEXT SEAL IS OPEN" % [
+					battle_dungeon_floor + 1, GAME_STATE.DUNGEON_ROOMS.size()]
+				_text(SANS, next_room_note, Rect2(590, 516, 1000, 24),
+						14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		elif arena_mode:
 			_text(SANS, "The circuit pays in full. No stars are kept here.", Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			var verdict := "The Ashen Road remembers." if stars >= 3 else ("The road takes its due." if stars == 2 else "Every scar is a lesson.")
 			_text(SANS, "%d / 3 STARS  ·  %s" % [stars, verdict], Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		if arena_mode:
+		if dungeon_mode:
+			var wing: Dictionary = _dungeon_data(battle_dungeon_id)
+			var room: Dictionary = GAME_STATE.DUNGEON_ROOMS[battle_dungeon_floor]
+			_text(SERIF_BOLD, "THE DEPTHS HOLD", Rect2(590, 170, 1000, 48),
+					34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+			var defeat_note := "%s  ·  %s remains sealed." % [
+				str(wing.get("name", "THE DEEP ROADS")), str(room["name"])]
+			_text(SANS, defeat_note, Rect2(590, 230, 1000, 24),
+					15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		elif arena_mode:
 			var lost_bout: Dictionary = GAME_STATE.ARENA_BOUTS[battle_arena_tier]
 			_text(SERIF_BOLD, "BOUT LOST", Rect2(590, 170, 1000, 48), 34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, "%s  ·  The circuit keeps its coins." % str(lost_bout["name"]), Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2045,7 +2293,26 @@ func _draw_results_overlay() -> void:
 					var ring := 130.0 + 240.0 * stamp
 					draw_texture_rect(FX_RING, Rect2(mcenter - Vector2.ONE * ring * 0.5, Vector2.ONE * ring), false, Color(1, 0.9, 0.7, 0.65 * (1.0 - stamp)))
 				draw_texture_rect(MEDALS[medal_key], Rect2(mcenter - Vector2.ONE * ms * 0.5, Vector2.ONE * ms), false, Color(1, 1, 1, eased))
-	_draw_button(Rect2(940, 800, 300, 56), "RETURN TO ARENA" if arena_mode else "RETURN TO CAMPAIGN", true)
+		elif dungeon_mode and battle_dungeon_artifact != "":
+			var artifact_icon: Texture2D = RELIC_ICONS.get(battle_dungeon_artifact, TEX_CARD_FACE)
+			var stamp := clampf((results_t - 0.55) / 0.3, 0.0, 1.0)
+			var eased := 1.0 - pow(1.0 - stamp, 3.0)
+			var relic_size := 112.0 * (1.4 - 0.4 * eased)
+			var relic_center := Vector2(690, 342)
+			if stamp < 1.0 and not game.reduced_motion:
+				var ring := 130.0 + 240.0 * stamp
+				var ring_rect := Rect2(relic_center - Vector2.ONE * ring * 0.5, Vector2.ONE * ring)
+				draw_texture_rect(FX_RING, ring_rect, false,
+						Color(1, 0.9, 0.7, 0.65 * (1.0 - stamp)))
+			var relic_rect := Rect2(relic_center - Vector2.ONE * relic_size * 0.5,
+					Vector2.ONE * relic_size)
+			draw_texture_rect(artifact_icon, relic_rect, false, Color(1, 1, 1, eased))
+	var return_label := "RETURN TO CAMPAIGN"
+	if arena_mode:
+		return_label = "RETURN TO ARENA"
+	elif dungeon_mode:
+		return_label = "RETURN TO DUNGEON"
+	_draw_button(Rect2(940, 800, 300, 56), return_label, true)
 
 func _build_town_viewport() -> void:
 	# Town trophy: original records-medallion GLB under warm/cool gallery light.
@@ -2383,6 +2650,8 @@ func _desktop_arena_click(pos: Vector2) -> void:
 			if battle.start_arena(game, tier):
 				stage_index = -1
 				battle_arena_tier = tier
+				battle_dungeon_id = ""
+				battle_dungeon_floor = -1
 				_reset_battle_reward()
 				_transition_to("battle")
 				notice = ""
@@ -2392,7 +2661,14 @@ func _draw_desktop_battle() -> void:
 	# Pass-10 B1: an arranged 6v6 board — our side is always LEFT, the enemy
 	# RIGHT, three reserves under each side, one shared centre column for the
 	# select/aim prompts. Zero action buttons: press a card, press a target.
-	if battle_arena_tier >= 0:
+	var dungeon_mode := battle_dungeon_id != ""
+	if dungeon_mode:
+		var wing: Dictionary = _dungeon_data(battle_dungeon_id)
+		var room: Dictionary = GAME_STATE.DUNGEON_ROOMS[battle_dungeon_floor]
+		_section_header("DUNGEON WING  /  %s" % str(wing.get("name", "THE DEEP ROADS")),
+				"ROOM %02d  ·  %s" % [battle_dungeon_floor + 1, str(room["name"])],
+				"%s  ·  %s element" % [str(room["subtitle"]), str(wing.get("element", "" )).to_upper()])
+	elif battle_arena_tier >= 0:
 		var arena_bout: Dictionary = GAME_STATE.ARENA_BOUTS[battle_arena_tier]
 		_section_header("THE ASHEN CIRCUIT  /  %s" % str(arena_bout["name"]), "Exhibition bout · purse %d coins · no stars, no stage progress." % int(arena_bout["purse"]), "")
 	else:
@@ -2401,7 +2677,14 @@ func _draw_desktop_battle() -> void:
 	_draw_battle_field()
 	var result_label := "DEFEAT"
 	if battle.result == "victory":
-		if battle_arena_tier >= 0:
+		if dungeon_mode:
+			if battle_reward_pending:
+				result_label = "VICTORY  ·  REWARD NOT SAVED"
+			elif battle_dungeon_artifact != "":
+				result_label = "VICTORY  ·  RELIC SECURED"
+			else:
+				result_label = "VICTORY  ·  +%d COINS" % battle_reward
+		elif battle_arena_tier >= 0:
 			if battle_reward_pending:
 				result_label = "VICTORY  ·  PURSE NOT SAVED"
 			else:
@@ -2566,6 +2849,8 @@ func _update_battle_fx() -> void:
 		if is_new:
 			fx_spawn[seq] = elapsed
 			_spawn_battle_event(event)   # may restamp fx_spawn[seq] past the impact point
+			if str(event["kind"]) == "damage":
+				_play_battle_damage_sound(event)
 		if str(event["kind"]) == "damage" and not event.get("data", {}).is_empty() \
 				and not fx_impact_done.get(seq, false) \
 				and elapsed >= float(fx_spawn.get(seq, 0.0)):
@@ -2577,6 +2862,15 @@ func _update_battle_fx() -> void:
 			fx_spawn.erase(key)
 			fx_impact_done.erase(key)
 
+func _play_battle_damage_sound(event: Dictionary) -> void:
+	var data: Dictionary = event.get("data", {})
+	var element := str(data.get("element", ""))
+	var sound_id := "attack_melee"
+	if element in ["fire", "frost", "poison", "lightning"]:
+		sound_id = "attack_%s" % element
+	elif bool(data.get("ranged", false)):
+		sound_id = "attack_ranged"
+	AudioManager.play_sfx(sound_id, randf_range(0.96, 1.04))
 
 func _update_nav_slab(delta: float) -> void:
 	# One moving slab (oil-ui tab rule): the indicator chases the active item.
@@ -3164,6 +3458,11 @@ func _draw_retreat_confirmation() -> void:
 	_draw_button(Rect2(655, 553, 285, 68), "STAY" if battle_reward_pending else "KEEP FIGHTING", false)
 	_draw_button(Rect2(980, 553, 285, 68), "LEAVE" if battle_reward_pending else "RETREAT", true)
 
+func _battle_return_route() -> String:
+	if battle_dungeon_id != "":
+		return "dungeon"
+	return "arena" if battle_arena_tier >= 0 else "campaign"
+
 func _navigate(destination: String) -> void:
 	history_open = false
 	battle_guide_open = false
@@ -3258,7 +3557,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_ESCAPE:
-			_navigate(("arena" if battle_arena_tier >= 0 else "campaign") if modal == "battle" else "")
+			_navigate(_battle_return_route() if modal == "battle" else "")
 		KEY_1:
 			_navigate("")
 		KEY_2:
@@ -3318,6 +3617,13 @@ func _desktop_up(pos: Vector2) -> void:
 	_desktop_click(pos)
 
 func _desktop_click(pos: Vector2) -> void:
+	if audio_settings_open:
+		_audio_settings_click(pos)
+		return
+	if AUDIO_SETTINGS_BUTTON.has_point(pos):
+		audio_settings_open = true
+		AudioManager.play_sfx("ui_click")
+		return
 	if battle_guide_open:
 		if Rect2(790, 825, 340, 55).has_point(pos) or _hg_close().has_point(pos):
 			battle_guide_open = false
@@ -3344,6 +3650,7 @@ func _desktop_click(pos: Vector2) -> void:
 	if MOTION_TOGGLE.has_point(pos):
 		var saved: bool = game.set_reduced_motion(not game.reduced_motion)
 		desktop_message = "Settings saved." if saved else "Could not save settings."
+		AudioManager.play_sfx("ui_click")
 		return
 	for i in range(NAV_ITEMS.size()):
 		if _nav_rect(i).has_point(pos):
@@ -3363,6 +3670,7 @@ func _desktop_click(pos: Vector2) -> void:
 		"inventory": _desktop_inventory_click(pos)
 		"town": _desktop_town_click(pos)
 		"arena": _desktop_arena_click(pos)
+		"dungeon": _desktop_dungeon_click(pos)
 		"battle": _desktop_battle_click(pos)
 		_:
 			if Rect2(862, 685, 450, 65).has_point(pos):
@@ -3371,9 +3679,11 @@ func _desktop_click(pos: Vector2) -> void:
 func _desktop_world_click(pos: Vector2) -> void:
 	if Rect2(1505, 510, 160, 60).has_point(pos):
 		target_offset = 0.0
+		AudioManager.play_sfx("ui_click")
 		return
 	if Rect2(1680, 510, 172, 60).has_point(pos):
 		target_offset = 720.0
+		AudioManager.play_sfx("ui_click")
 		return
 	var places := _world_visible_places()
 	for i in range(places.size()):
@@ -3389,6 +3699,39 @@ func _desktop_world_click(pos: Vector2) -> void:
 		if pos.distance_to(p) < 80 or Rect2(p.x - 114, p.y + 55, 228, 60).has_point(pos):
 			_navigate(place["id"])
 			return
+
+func _desktop_dungeon_click(pos: Vector2) -> void:
+	if Rect2(1585, 868, 285, 50).has_point(pos):
+		_navigate("deck")
+		return
+	for i in range(GAME_STATE.DUNGEON_WINGS.size()):
+		if _dungeon_wing_rect(i).has_point(pos):
+			dungeon_selected = i
+			notice = ""
+			AudioManager.play_sfx("ui_click")
+			return
+	for room_index in range(GAME_STATE.DUNGEON_ROOMS.size()):
+		if not _dungeon_enter_rect(room_index).has_point(pos):
+			continue
+		var wing: Dictionary = GAME_STATE.DUNGEON_WINGS[dungeon_selected]
+		var wing_id := str(wing["id"])
+		if not game.deck_ready():
+			notice = "Select exactly eight units in your deck first."
+			return
+		if not game.can_enter_dungeon(wing_id, room_index):
+			notice = "Clear the previous room before descending."
+			return
+		if battle.start_dungeon(game, wing_id, room_index):
+			stage_index = -1
+			battle_arena_tier = -1
+			battle_dungeon_id = wing_id
+			battle_dungeon_floor = room_index
+			_reset_battle_reward()
+			_transition_to("battle")
+			notice = ""
+		else:
+			notice = "That room cannot be entered yet."
+		return
 
 func _desktop_campaign_click(pos: Vector2) -> void:
 	if Rect2(1465, 841, 405, 62).has_point(pos):
@@ -3412,6 +3755,8 @@ func _desktop_campaign_click(pos: Vector2) -> void:
 			elif battle.start(game, i):
 				stage_index = i
 				battle_arena_tier = -1
+				battle_dungeon_id = ""
+				battle_dungeon_floor = -1
 				_reset_battle_reward()
 				_transition_to("battle")
 				notice = ""
@@ -3562,7 +3907,7 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 func _desktop_battle_click(pos: Vector2) -> void:
 	if results_open:
 		if Rect2(940, 800, 300, 56).has_point(pos):
-			_navigate("arena" if battle_arena_tier >= 0 else "campaign")
+			_navigate(_battle_return_route())
 		return
 	if battle.result != "":
 		# Result plate: claim a pending reward, then open the summary. The
@@ -3584,8 +3929,10 @@ func _desktop_battle_click(pos: Vector2) -> void:
 		if _battle_slot_rect("player", slot).has_point(pos):
 			if battle.selected == slot:
 				battle.clear_selection()
+				AudioManager.play_sfx("card_deselect")
 			elif battle.select_player(slot):
 				notice = ""
+				AudioManager.play_sfx("card_select")
 			return
 	for slot in range(6):
 		if _battle_slot_rect("enemy", slot).has_point(pos):
@@ -3600,10 +3947,12 @@ func _desktop_battle_click(pos: Vector2) -> void:
 			notice = ""
 			attack_flash = 0.0 if game.reduced_motion else 0.6
 			if battle.result == "victory":
+				AudioManager.play_sfx("battle_victory")
 				_claim_battle_reward()
 				if not battle_reward_pending:
 					_open_results(true)
 			elif battle.result == "defeat":
+				AudioManager.play_sfx("battle_defeat")
 				_open_results(false)
 			return
 
@@ -3655,6 +4004,8 @@ func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 	_text(SERIF_BOLD, label, Rect2(rect.position.x, rect.position.y + (rect.size.y - 22) / 2, rect.size.x, 26), 15, label_color, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _is_interactive(pos: Vector2) -> bool:
+	if audio_settings_open and not transition_active:
+		return AUDIO_SETTINGS_PANEL.has_point(pos) or AUDIO_SETTINGS_BUTTON.has_point(pos)
 	if battle_guide_open:
 		return Rect2(790, 825, 340, 55).has_point(pos) or _hg_close().has_point(pos)
 	if transition_active:
@@ -3671,7 +4022,7 @@ func _is_interactive(pos: Vector2) -> bool:
 		if card_info_artifact != "" and _ci_art_popup().has_point(pos):
 			return true
 		return false
-	if MOTION_TOGGLE.has_point(pos):
+	if AUDIO_SETTINGS_BUTTON.has_point(pos) or MOTION_TOGGLE.has_point(pos):
 		return true
 	for i in range(NAV_ITEMS.size()):
 		if _nav_rect(i).has_point(pos):
@@ -3819,6 +4170,15 @@ func _is_interactive(pos: Vector2) -> bool:
 			for rect in _arena_bout_rects():
 				if rect.has_point(pos):
 					return true
+		"dungeon":
+			if Rect2(1585, 868, 285, 50).has_point(pos):
+				return true
+			for i in range(GAME_STATE.DUNGEON_WINGS.size()):
+				if _dungeon_wing_rect(i).has_point(pos):
+					return true
+			for i in range(GAME_STATE.DUNGEON_ROOMS.size()):
+				if _dungeon_enter_rect(i).has_point(pos):
+					return true
 			return false
 		"battle":
 			if results_open:
@@ -3950,6 +4310,7 @@ func _start_summon(count: int) -> void:
 		return
 	summon_receipt = outcome["receipt"]
 	notice = ""
+	AudioManager.play_sfx("ui_click")
 	summon_reveal_i = 0
 	summon_phase_t = 0.0
 	summon_flash = 0.0
@@ -3963,6 +4324,7 @@ func _start_summon(count: int) -> void:
 func _begin_summon_reveal() -> void:
 	summon_phase = "reveal"
 	summon_phase_t = 0.0
+	AudioManager.play_sfx("summon_reveal")
 	var total: int = summon_receipt.get("results", []).size()
 	summon_reveal_i = total if game.reduced_motion else 0
 	summon_arrivals = {}

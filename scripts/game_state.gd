@@ -98,6 +98,55 @@ const ARENA_BOUTS = [
 	{"id": "champion", "name": "CHAMPION'S ROUND", "purse": 100, "modifier": 4, "hero": "The Uncrowned"},
 ]
 
+# First playable dungeon slice: four elemental wings, each with three fixed rooms.
+# These battles reuse campaign combat; no energy timer or new combat rule is added.
+const DUNGEON_WINGS = [
+	{
+		"id": "fire", "name": "SUNFORGED DEPTHS", "element": "fire",
+		"subtitle": "A furnace buried beneath the old road.", "foes": "Cinderbound",
+		"guardian": "Cinder Warden", "elite": "Ash Castellan", "boss": "The Pyre Regent",
+		"artifact_set": "sunforged",
+	},
+	{
+		"id": "frost", "name": "RIME-SUNKEN CRYPT", "element": "frost",
+		"subtitle": "A winter sealed below black water.", "foes": "Rimebound",
+		"guardian": "Rime Sentinel", "elite": "Pale Marshal", "boss": "The Winter Matriarch",
+		"artifact_set": "glacial",
+	},
+	{
+		"id": "poison", "name": "THE MIRED SEPULCHRE", "element": "poison",
+		"subtitle": "The marsh keeps what the dead forget.", "foes": "Mirebound",
+		"guardian": "Mire Watcher", "elite": "Venom Speaker", "boss": "The Mire Sovereign",
+		"artifact_set": "nightfall",
+	},
+	{
+		"id": "lightning", "name": "STORMGLASS ARCHIVE", "element": "lightning",
+		"subtitle": "Old thunder still turns its pages.", "foes": "Stormbound",
+		"guardian": "Storm Keeper", "elite": "Arc Judge", "boss": "The Thunder Witness",
+		"artifact_set": "stormcall",
+	},
+]
+const DUNGEON_ROOMS = [
+	{
+		"name": "OUTER SEAL", "subtitle": "A guarded threshold", "hero": 12,
+		"units": [6, 7, 6, 8, 7, 7, 8, 9], "rarity": "uncommon",
+		"first_clear_coins": 45,
+	},
+	{
+		"name": "INNER VAULT", "subtitle": "The keepers draw near", "hero": 16,
+		"units": [8, 9, 8, 10, 9, 10, 9, 11], "rarity": "rare",
+		"first_clear_coins": 65,
+	},
+	{
+		"name": "HEART CHAMBER", "subtitle": "The wing's final guardian", "hero": 21,
+		"units": [10, 11, 10, 12, 11, 12, 13, 14], "rarity": "epic",
+		"first_clear_coins": 85,
+	},
+]
+const DUNGEON_REPLAY_REWARD := 25
+const DUNGEON_BOSS_FALLBACK_COINS := 100
+const DUNGEON_BOSS_GEM_REWARD := 5
+
 # Starter artifacts have price 0 (always owned); relics with a price are sold in the Market.
 # Equipment carries a rarity (shown as stars), a named ability and a set.
 # Wearing 2 / 3 / 4 pieces of one set on a card grants +5% / +10% / +15%
@@ -530,6 +579,7 @@ var save_path: String = SAVE_PATH
 var selected: Array = []
 var completed: int = 0
 var coins: int = 0
+var gems: int = 0
 var equipment: Dictionary = {}
 var upgrades: Dictionary = {}
 var owned: Array = []
@@ -546,6 +596,12 @@ var faction_levels := {"fire": 0, "frost": 0, "lightning": 0, "poison": 0}
 var banner_pity := {"verdant": 0, "azure": 0, "violet": 0, "rainbow": 0}
 # Best star rating per stage (string index -> 1..3); first-clear bonus pays once.
 var stars: Dictionary = {}
+# Dungeon progress is highest first-cleared room (wing id -> 0..2).
+var dungeon_progress: Dictionary = {}
+# Total successful runs ("wing:room" -> count), for the ledger and replay proof.
+var dungeon_wins: Dictionary = {}
+# Unique themed boss relics are awarded once per wing.
+var dungeon_boss_claimed: Dictionary = {}
 # Deterministic offline RNG; tests may set the seed. Not a security mechanism.
 var rng := RandomNumberGenerator.new()
 var last_save_ok := true
@@ -623,6 +679,30 @@ func load_save() -> void:
 			var value = data["stars"][key]
 			if (key is String or key is int) and (value is int or value is float) and int(str(key)) >= 0 and int(str(key)) < STAGES.size() and int(value) >= 1 and int(value) <= 3:
 				stars[str(key)] = int(value)
+	dungeon_progress = {}
+	if data.get("dungeon_progress") is Dictionary:
+		for id in data["dungeon_progress"]:
+			var value = data["dungeon_progress"][id]
+			if (value is int or value is float) and not _dungeon_by_id(str(id)).is_empty():
+				var cleared := int(value)
+				if cleared >= 0 and cleared < DUNGEON_ROOMS.size():
+					dungeon_progress[str(id)] = cleared
+	dungeon_wins = {}
+	if data.get("dungeon_wins") is Dictionary:
+		for key in data["dungeon_wins"]:
+			var value = data["dungeon_wins"][key]
+			if not (key is String) or not (value is int or value is float):
+				continue
+			var parts: PackedStringArray = str(key).split(":")
+			if parts.size() == 2 and not _dungeon_by_id(parts[0]).is_empty() and parts[1].is_valid_int():
+				var room_index := int(parts[1])
+				if room_index >= 0 and room_index < DUNGEON_ROOMS.size() and int(value) >= 0:
+					dungeon_wins[str(key)] = clampi(int(value), 0, 999999999)
+	dungeon_boss_claimed = {}
+	if data.get("dungeon_boss_claimed") is Dictionary:
+		for id in data["dungeon_boss_claimed"]:
+			if data["dungeon_boss_claimed"][id] is bool and not _dungeon_by_id(str(id)).is_empty():
+				dungeon_boss_claimed[str(id)] = data["dungeon_boss_claimed"][id]
 	if data.get("summon_history") is Array:
 		summon_history = []
 		for entry in data["summon_history"]:
@@ -661,6 +741,8 @@ func load_save() -> void:
 		reduced_motion = data["reduced_motion"]
 	if data.get("coins") is float or data.get("coins") is int:
 		coins = clampi(int(data["coins"]), 0, 999999999)
+	if data.get("gems") is float or data.get("gems") is int:
+		gems = clampi(int(data["gems"]), 0, 999999999)
 	if data.get("equipment") is Dictionary:
 		for artifact in ARTIFACTS:
 			var id: String = artifact["id"]
@@ -685,7 +767,32 @@ func save() -> bool:
 	if file == null:
 		last_save_ok = false
 		return false
-	file.store_string(JSON.stringify({"version": SAVE_VERSION, "reduced_motion": reduced_motion, "selected": selected, "completed": completed, "coins": coins, "equipment": equipment, "upgrades": upgrades, "owned": owned, "artifacts_owned": artifacts_owned, "summon_count": summon_count, "summon_history": summon_history, "stars": stars}))
+	file.store_string(JSON.stringify({
+		"version": SAVE_VERSION,
+		"reduced_motion": reduced_motion,
+		"selected": selected,
+		"completed": completed,
+		"coins": coins,
+		"gems": gems,
+		"tokens": tokens,
+		"equipment": equipment,
+		"upgrades": upgrades,
+		"owned": owned,
+		"artifacts_owned": artifacts_owned,
+		"summon_count": summon_count,
+		"summon_history": summon_history,
+		"banner_pity": banner_pity,
+		"daily_claimed": daily_claimed,
+		"weekly_claimed": weekly_claimed,
+		"sparring_unlocked": sparring_unlocked,
+		"sparring_slots": sparring_slots,
+		"unit_levels": unit_levels,
+		"faction_levels": faction_levels,
+		"stars": stars,
+		"dungeon_progress": dungeon_progress,
+		"dungeon_wins": dungeon_wins,
+		"dungeon_boss_claimed": dungeon_boss_claimed,
+	}))
 	file.flush()
 	var write_ok := file.get_error() == OK
 	file.close()
@@ -965,7 +1072,8 @@ func _commit_banner_batch(banner: Dictionary, count: int, price: int, ids: Array
 
 func _snapshot_progress() -> Dictionary:
 	return {
-		"coins": coins, "owned": owned.duplicate(), "artifacts": artifacts_owned.duplicate(),
+		"coins": coins, "gems": gems,
+		"owned": owned.duplicate(), "artifacts": artifacts_owned.duplicate(),
 		"summon_count": summon_count, "history": summon_history.duplicate(true),
 		"equipment": equipment.duplicate(), "upgrades": upgrades.duplicate(),
 		"selected": selected.duplicate(), "completed": completed, "stars": stars.duplicate(),
@@ -973,10 +1081,13 @@ func _snapshot_progress() -> Dictionary:
 		"daily": daily_claimed, "weekly": weekly_claimed,
 		"sparring_unlocked": sparring_unlocked, "sparring_slots": sparring_slots.duplicate(true),
 		"unit_levels": unit_levels.duplicate(), "faction_levels": faction_levels.duplicate(),
+		"dungeon_progress": dungeon_progress.duplicate(), "dungeon_wins": dungeon_wins.duplicate(),
+		"dungeon_boss_claimed": dungeon_boss_claimed.duplicate(),
 	}
 
 func _restore_progress(snapshot: Dictionary) -> void:
 	coins = snapshot["coins"]
+	gems = snapshot["gems"]
 	owned = snapshot["owned"]
 	artifacts_owned = snapshot["artifacts"]
 	summon_count = snapshot["summon_count"]
@@ -994,6 +1105,9 @@ func _restore_progress(snapshot: Dictionary) -> void:
 	sparring_slots = snapshot["sparring_slots"]
 	unit_levels = snapshot["unit_levels"]
 	faction_levels = snapshot["faction_levels"]
+	dungeon_progress = snapshot["dungeon_progress"]
+	dungeon_wins = snapshot["dungeon_wins"]
+	dungeon_boss_claimed = snapshot["dungeon_boss_claimed"]
 
 func _commit_batch(count: int, price: int, ids: Array) -> Dictionary:
 	for id in ids:
@@ -1579,6 +1693,69 @@ func stars_for(units_remaining: int) -> int:
 	if units_remaining >= 3:
 		return 2
 	return 1
+
+func _dungeon_by_id(id: String) -> Dictionary:
+	for wing in DUNGEON_WINGS:
+		if str(wing.get("id", "")) == id:
+			return wing
+	return {}
+
+func can_enter_dungeon(id: String, room_index: int) -> bool:
+	if _dungeon_by_id(id).is_empty() or room_index < 0 or room_index >= DUNGEON_ROOMS.size():
+		return false
+	return room_index <= int(dungeon_progress.get(id, -1)) + 1
+
+func next_dungeon_relic(id: String) -> String:
+	var wing := _dungeon_by_id(id)
+	if wing.is_empty():
+		return ""
+	var target_set := str(wing.get("artifact_set", ""))
+	for artifact in ARTIFACTS:
+		var matching_set := str(artifact.get("set", "")) == target_set
+		var purchasable := int(artifact.get("price", 0)) > 0
+		if matching_set and purchasable and not artifacts_owned.has(str(artifact["id"])):
+			return str(artifact["id"])
+	return ""
+
+func claim_dungeon_victory(id: String, room_index: int) -> Dictionary:
+	last_save_ok = true
+	if save_blocked:
+		return {"ok": false, "error": "Saving is disabled; dungeon rewards are unavailable."}
+	var wing := _dungeon_by_id(id)
+	if wing.is_empty() or room_index < 0 or room_index >= DUNGEON_ROOMS.size():
+		return {"ok": false, "error": "Unknown dungeon room."}
+	if not can_enter_dungeon(id, room_index):
+		return {"ok": false, "error": "Clear the previous room first."}
+	var snapshot := _snapshot_progress()
+	var best_cleared := int(dungeon_progress.get(id, -1))
+	var first_clear := room_index > best_cleared
+	var reward := DUNGEON_REPLAY_REWARD
+	if first_clear:
+		reward = int(DUNGEON_ROOMS[room_index]["first_clear_coins"])
+	var relic_id := ""
+	var gem_reward := 0
+	var is_boss := room_index == DUNGEON_ROOMS.size() - 1
+	if first_clear:
+		dungeon_progress[id] = room_index
+	if is_boss and not bool(dungeon_boss_claimed.get(id, false)):
+		relic_id = next_dungeon_relic(id)
+		gem_reward = DUNGEON_BOSS_GEM_REWARD
+		dungeon_boss_claimed[id] = true
+		if relic_id == "":
+			reward += DUNGEON_BOSS_FALLBACK_COINS
+	if relic_id != "":
+		artifacts_owned.append(relic_id)
+	var wins_key := "%s:%d" % [id, room_index]
+	dungeon_wins[wins_key] = int(dungeon_wins.get(wins_key, 0)) + 1
+	coins = mini(999999999, coins + reward)
+	gems = mini(999999999, gems + gem_reward)
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the dungeon reward was rolled back."}
+	return {
+		"ok": true, "coins": reward, "gems": gem_reward, "artifact": relic_id,
+		"first_clear": first_clear, "boss_clear": is_boss,
+	}
 
 func mark_stage_won(index: int, units_remaining: int = -1) -> int:
 	last_save_ok = true

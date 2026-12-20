@@ -11,6 +11,10 @@ The companion documents expand this file; existing project targets remain provis
 - [Cards, rarity and progression](rules/CARDS_RARITY_AND_PROGRESSION.md) — identity, XP, rank, evolution, ascension, foil, stats and transaction tests.
 - [Card abilities and effects](rules/CARD_ABILITIES_AND_EFFECTS.md) — slots, triggers, targeting, duration, status and complex effect lifecycles.
 - [Equipment and sets](rules/EQUIPMENT_AND_SETS.md) — slots, accessories, item identity, stats, set thresholds, upgrades and tests.
+- [Dungeons and rewards](rules/DUNGEONS_AND_REWARDS.md) — reference shape, playable wing slice,
+  progression, rewards, and open currency sinks.
+- [Audio and sound effects](rules/AUDIO_AND_SFX.md) — original procedural music, playback,
+  sound cues, settings, and verification status.
 - [Card acquisition, collection and mastery](rules/CARD_ACQUISITION_COLLECTION_AND_MASTERY.md) — ten linked systems, design questions and acceptance tests.
 - [Research log](reference-research/RESEARCH_LOG.md) and [card/equipment source deep dive](reference-research/CARD_PROGRESSION_EQUIPMENT_DEEP_DIVE.md) — evidence, limitations and next steps.
 
@@ -96,7 +100,12 @@ Examples:
 ## 7. Game modes
 
 - **Campaign:** 48 chapters and 300+ stages, including Epic Bosses.
-- **Dungeons:** Farm Artifacts, Soul Stones, Coins and Gems.
+- **Dungeons:** The first playable slice has four elemental wings with three sequential rooms each.
+  First clears pay 45/65/85 coins; replays pay 25 coins; the first clear of each final boss grants
+  5 gems and one unique themed relic (or 100 fallback coins if that set is exhausted). This is an
+  explicit project balance choice, not a recovered Black Deck rate. No energy gate or gem spending
+  sink is implemented yet; Soul Stones remain a future economy decision. See [Dungeons and
+  rewards](rules/DUNGEONS_AND_REWARDS.md).
 - **PvP Arena:** Fight other players' decks, climb ranks and earn medals. Medals buy permanent account-wide faction buffs in the Town Hall.
 - **Treasure Tower:** Daily climb with traps, power-ups and escalating loot.
 - **Guilds and bosses:** Daily Guild Bosses and Guild Wars.
@@ -106,7 +115,7 @@ Examples:
 - Build incrementally, one part at a time.
 - Use **GDScript** for gameplay and game logic.
 - Reserve **C/C++** for VFX, visual effects and performance-sensitive systems where it is useful.
-- Do not copy Black Deck artwork, logos or interface assets.
+- Keep all artwork, logos, interface assets, music and sound effects original; do not copy Black Deck assets.
 
 ## 9. Reference research and implementation decisions
 
