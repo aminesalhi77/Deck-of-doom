@@ -132,3 +132,25 @@ Black Deck concepts applied to the remaining navigation surfaces, all on the 192
 - **Summon:** banner cards gain hover state (brighter border + glow) and the pointer hand; reveal/pull rects already matched.
 - **Battle:** enemy cards wire the orphaned `assets/cards/portraits/hollow.png` through `card["portrait"] == "hollow"` (set by `battle.gd` for every hollow enemy) instead of the blank card face.
 - **Inventory overflow fix:** the owned-relic row silently ran off the page past six items — it now paginates **6 per page** with `‹ ›` + `PAGE x / y` (ledger still appears for small collections, unchanged); town `_is_interactive` double-offset and missing faction/tab cases fixed; summon banners added to the pointer-hand set.
+
+## 12. Phase 4 — BDe window chrome & Godot-default removal
+
+- **Godot defaults killed (`project.godot`)**: `config/icon` and `boot_splash` now point at
+  generated art — `assets/ui/kit/icon.png` (1024² gilded skull sigil) and
+  `assets/ui/kit/splash.png` (1920×1080 framed tarot card on ember field); `bg_color` is
+  our navy-black `Color(0.03, 0.04, 0.05, 1)`. The engine logo and robot icon are gone.
+  No theme/StyleBox exists anywhere — every in-game surface is custom `_draw`.
+- **New kit pieces** (generated + PIL-processed): `window-top-bar.png` (2400×90 gold
+  filigree title band), `frame-ornate-9.png` (1024² ornate frame, interior alpha-cleared at
+  border 132 / feather 28), `close-button.png` (gold X medallion, circular feather mask).
+- **`_draw_window_chrome(box, title, close_rect, ornate)`** (desktop.gd): plate body
+  (`_draw_box`) → nine-slice ornate frame → `Window_top` gold title bar (BDe color-coded
+  top-bar concept) → dark nameplate chip (title legible on gold) → `CloseButton` texture
+  with `TEX_GLOW_GOLD` hover (size <8 px skips the button).
+- **Applied to all seven overlays**: card info, skill popup, relic popup, sparring slot,
+  battle history, field guide, retreat confirm (`ornate=false`, bar only). Close rects
+  redefined inside the bars: `_ci_close` (window end −184), `_ci_pop_close` /
+  `_sp_info_close` (end −184), new shared `_hg_close` (1127, 236, 44, 40); every click,
+  `_is_interactive`, and `_hovered` path follows the functions.
+- **Hover fix**: sparring popup/picker guards added to `_hovered` — buttons inside the
+  overlays no longer leak hover through the veil to the page underneath (phase-2 gap).

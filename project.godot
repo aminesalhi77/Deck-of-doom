@@ -5,6 +5,10 @@ config_version=5
 config/name="Deck of Doom"
 run/main_scene="res://scenes/desktop.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/ui/kit/icon.png"
+boot_splash/bg_image="res://assets/ui/kit/splash.png"
+boot_splash/bg_color=Color(0.03, 0.04, 0.05, 1)
+boot_splash/show_image=true
 
 [display]
 window/size/viewport_width=1920
