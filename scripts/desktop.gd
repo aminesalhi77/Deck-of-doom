@@ -1209,7 +1209,6 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 		for i in range(4, 0, -1):
 			draw_rect(rect.grow(float(i) * 2.0), Color(glow, 0.07 * float(i)))
 	draw_rect(rect, Color(GOLD, 0.9 if hover else 0.75), false, 2 if hover else 1)
-	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 	var portrait := Rect2(rect.position.x + 12, rect.position.y + 34, 132, 96)
 	draw_rect(portrait, Color("17282d"))
 	if is_hero:
@@ -1222,6 +1221,8 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 	if fx != null and hover and not is_hero and (rarity == "epic" or rarity == "legendary"):
 		fx.set_shimmer(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
 				CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), true)
+	# Rarity light runs the frame ON TOP of the frame art (portrait+frame+effect).
+	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 	# Slot badge (battle order) top-left; reorder arrows top-right.
 	var badge := Rect2(rect.position.x + 6, rect.position.y + 6, 34, 24)
 	draw_rect(badge, Color("0d1a20", 0.92))
@@ -1369,6 +1370,7 @@ func _draw_deck_detail(id: String) -> void:
 	draw_rect(portrait, Color("17282d"))
 	_draw_art_cover(_unit_portrait(id), portrait)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(1570, 292, 220, 300), false)
+	_draw_frame_beam(Rect2(1570, 292, 220, 300), glow, _rarity_tier(rarity))
 	_text(SERIF_BOLD, unit["name"], Rect2(1510, 604, 340, 26), 19, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var line2 := rarity.to_upper() + "  ·  " + str(unit["type"]).to_upper()
 	if unit.has("element"):
@@ -3485,6 +3487,7 @@ func _draw_summon_vault(selected: Dictionary) -> void:
 			var face := Rect2(cell.position + Vector2(6, 6), Vector2(48, 58))
 			draw_rect(face, Color("17282d"))
 			_draw_art_cover(_unit_portrait(str(unit["id"])), face)
+			_draw_frame_beam(cell, glow, _rarity_tier(rarity))
 			_text(SANS, _summon_card_chance_text(float(sec["each"])),
 					Rect2(cell.position.x - 4, cell.position.y + 90, 68, 14), 9, glow, HORIZONTAL_ALIGNMENT_CENTER)
 		if pool.size() > shown:
@@ -3747,6 +3750,7 @@ func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
 	draw_rect(portrait, Color("17282d"))
 	_draw_art_cover(_unit_portrait(str(entry.get("id", ""))), portrait)
 	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
+	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 148, 156, 20), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 6, rect.position.y + 172, 156, 16), 10, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, str(unit["strength"]), Rect2(rect.position.x + 6, rect.position.y + 190, 156, 24), 17, GOLD, HORIZONTAL_ALIGNMENT_CENTER)

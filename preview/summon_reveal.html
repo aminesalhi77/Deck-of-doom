@@ -57,6 +57,15 @@ const RARITY = {
   legendary: { hex: 0xf2c775, css: '#f2c775' },
 };
 const ROW_Z = { common: -4.0, uncommon: -2.0, rare: 0.0, epic: 2.0, legendary: 4.0 };
+// Frame-chase light (BDe FrameGlow/ShineAnimation pattern, extended): a
+// looping highlight that runs the card border. Rarity sets color AND power.
+const FRAME_LIGHT = {
+  common:    { speed: 0.12, intensity: 0.34, trail: 0.10, pulse: 0.05, inner: 0.00, dbl: 0.0 },
+  uncommon:  { speed: 0.16, intensity: 0.50, trail: 0.14, pulse: 0.08, inner: 0.02, dbl: 0.0 },
+  rare:      { speed: 0.21, intensity: 0.68, trail: 0.19, pulse: 0.12, inner: 0.04, dbl: 0.0 },
+  epic:      { speed: 0.27, intensity: 0.92, trail: 0.25, pulse: 0.16, inner: 0.08, dbl: 0.0 },
+  legendary: { speed: 0.34, intensity: 1.25, trail: 0.32, pulse: 0.22, inner: 0.14, dbl: 1.0 },
+};
 
 // ---------- easing (skill easing library, dark-fantasy weights) ----------
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -129,6 +138,55 @@ function stoneTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
 }
+
+// ---------- frame-chase light shader ----------
+const FRAME_LIGHT_FRAG = `
+  precision highp float;
+  uniform float u_time, u_speed, u_intensity, u_trail, u_pulse, u_inner, u_dbl, u_off;
+  uniform vec3 u_color;
+  varying vec2 v_uv;
+  float circ(float a, float b) { float d = abs(a - b); return min(d, 1.0 - d); }
+  // continuous perimeter param 0..1 (bottom -> right -> top -> left)
+  float perim(vec2 p) {
+    float dx = p.x, dy = p.y;
+    // pick nearest edge
+    float dl = p.x, dr = 1.0 - p.x, db = p.y, dt = 1.0 - p.y;
+    float m = min(min(dl, dr), min(db, dt));
+    if (m == db) return 0.0 + p.x * 0.25;
+    if (m == dr) return 0.25 + p.y * 0.25;
+    if (m == dt) return 0.50 + (1.0 - p.x) * 0.25;
+    return 0.75 + (1.0 - p.y) * 0.25;
+  }
+  void main() {
+    vec2 q = (v_uv - 0.5) * vec2(0.724, 1.0);   // aspect-corrected (1.5 x 2.07 card)
+    vec2 e = vec2(0.362, 0.5) - abs(q);          // distance to nearest edge per axis
+    float de = min(e.x, e.y);                    // physical border distance
+    float band = 1.0 - smoothstep(0.010, 0.045, de);   // the frame ring
+    float breath = 1.0 + u_pulse * sin(u_time * 3.4 + u_off * 6.0);
+    float s = perim(v_uv);
+    float hs = fract(u_time * u_speed + u_off);
+    float behind = fract(hs - s);                // how long ago the light passed
+    float head = exp(-pow(circ(s, hs), 2.0) / 0.00045);
+    float tail = exp(-behind / max(u_trail, 0.01)) * step(behind, 0.5) * 0.65;
+    float lum = head + tail;
+    if (u_dbl > 0.5) {
+      float hs2 = fract(hs + 0.5);
+      lum += exp(-pow(circ(s, hs2), 2.0) / 0.00045) * 0.85
+           + exp(-fract(hs2 - s) / max(u_trail, 0.01)) * step(fract(hs2 - s), 0.5) * 0.5;
+    }
+    float glow = band * lum * u_intensity * breath;
+    // white-hot core inside the colored halo
+    float core = band * head * u_intensity * 0.8;
+    vec3 col = u_color * glow + vec3(1.0) * core * 0.55;
+    // epic+ get a faint inner wash
+    float fill = (1.0 - smoothstep(0.0, 0.42, length(q))) * u_inner * breath;
+    col += u_color * fill;
+    float a = clamp(glow + core * 0.6 + fill, 0.0, 1.0);
+    gl_FragColor = vec4(col, a);
+  }`;
+const FRAME_LIGHT_VERT = `
+  varying vec2 v_uv;
+  void main() { v_uv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 // ---------- card face composition (real portrait + real frame + band) ----------
 async function makeFaceTexture(card) {
@@ -280,6 +338,20 @@ async function build() {
       const back = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07),
         new THREE.MeshBasicMaterial({ map: backTex }));
       back.rotation.y = Math.PI; back.position.z = -0.006;
+      const fl = FRAME_LIGHT[cd.rarity];
+      const lightMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07), new THREE.ShaderMaterial({
+        vertexShader: FRAME_LIGHT_VERT, fragmentShader: FRAME_LIGHT_FRAG,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: {
+          u_time: { value: 0 }, u_speed: { value: fl.speed }, u_intensity: { value: fl.intensity },
+          u_trail: { value: fl.trail }, u_pulse: { value: fl.pulse }, u_inner: { value: fl.inner },
+          u_dbl: { value: fl.dbl }, u_off: { value: idx * 0.137 },
+          u_color: { value: new THREE.Color(RARITY[cd.rarity].hex) },
+        },
+      }));
+      lightMesh.position.z = 0.014;
+      lightMesh.visible = false;
+      grp.add(lightMesh);
       grp.add(front, back);
       grp.position.copy(slot); grp.rotation.y = 0;
       scene.add(grp);
@@ -289,7 +361,7 @@ async function build() {
       sh.rotation.x = -Math.PI / 2; sh.position.set(slot.x, 0.03, slot.z);
       scene.add(sh);
 
-      cards.push({ cd, slot, grp, back, front, order: idx, shadow: sh, phase: idx * 0.7 });
+      cards.push({ cd, slot, grp, back, front, lightMesh, order: idx, shadow: sh, phase: idx * 0.7 });
       backs.push(back); shadows.push(sh);
       idx++;
     }
@@ -334,6 +406,10 @@ function seek(t) {
     13.0 - camU * 3.2
   );
   camera.lookAt(0, 1.25, 0.4);
+  if (window.__camOverride) {
+    camera.position.fromArray(window.__camOverride.p);
+    camera.lookAt(window.__camOverride.t[0], window.__camOverride.t[1], window.__camOverride.t[2]);
+  }
 
   // rune ignite + vortex bloom
   const ignite = easeOutCubic(span(t, 0.35, 1.4));
@@ -376,6 +452,7 @@ function seek(t) {
     c.grp.visible = !hidden;
 
     if (t < flipT) {
+      c.lightMesh.visible = false;
       // ---- back in slot (after rise) ----
       c.back.visible = true; c.front.visible = false;
       if (uRise > 0 && uRise < 1) {
@@ -400,6 +477,8 @@ function seek(t) {
     } else {
       // ---- revealed card flies from portal, face to camera ----
       c.back.visible = false; c.front.visible = true;
+      c.lightMesh.visible = true;
+      c.lightMesh.material.uniforms.u_time.value = t;
       const e = easeInOutCubic(uFly);
       const from = new THREE.Vector3(0, 0.55, 0);
       c.grp.position.lerpVectors(from, c.slot, e);
