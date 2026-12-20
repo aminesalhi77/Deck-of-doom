@@ -221,6 +221,11 @@ var battle_guide_open := false
 var deck_filter := "all"
 var deck_page := 0
 var deck_focus := ""
+# Card info window (BDe CardInfoPopUp + SkillInfoPopUp + ArtifactInfoPopUp).
+var card_info_open := false
+var card_info_id := ""
+var card_info_skill := false
+var card_info_artifact := ""
 # Summon presentation state: commits live in game_state; this only plays receipts.
 const SUMMON_CHANNEL_TIME := 0.9
 const SUMMON_FLASH_TIME := 0.25
@@ -658,6 +663,8 @@ func _draw() -> void:
 		page_draw_active = false
 	_screen_veil()
 	_draw_desktop_navigation()
+	if card_info_open and modal == "deck":
+		_draw_card_info_window()
 	if history_open and modal == "battle":
 		_draw_history()
 	if battle_guide_open and modal == "battle":
@@ -994,6 +1001,396 @@ func _deck_page_count(units: Array) -> int:
 
 
 
+
+
+
+# --- Card info window (pass-11 A): details, skill, equipment, upgrade ------
+# Black Deck CardInfoPopUp / SkillInfoPopUp / ArtifactUpgradeWindow concepts,
+# re-skinned: click a card -> window, click skill/relic -> info sub-popup.
+
+func _ci_window() -> Rect2:
+	return Rect2(330, 140, 1260, 800)
+
+
+func _ci_close() -> Rect2:
+	return Rect2(1526, 162, 44, 40)
+
+
+func _ci_skill_box() -> Rect2:
+	return Rect2(760, 322, 790, 140)
+
+
+func _ci_slot(i: int) -> Rect2:
+	return Rect2(776.0 + float(i) * 114.0, 540.0, 96.0, 118.0)
+
+
+func _ci_skill_popup() -> Rect2:
+	return Rect2(540, 250, 840, 540)
+
+
+func _ci_art_popup() -> Rect2:
+	return Rect2(540, 180, 840, 680)
+
+
+func _ci_pop_close(box: Rect2) -> Rect2:
+	return Rect2(box.end.x - 52, box.position.y + 14, 40, 36)
+
+
+func _ci_lineup_earlier() -> Rect2:
+	return Rect2(776, 770, 180, 44)
+
+
+func _ci_lineup_later() -> Rect2:
+	return Rect2(976, 770, 180, 44)
+
+
+func _ci_lineup_remove() -> Rect2:
+	return Rect2(776, 826, 380, 40)
+
+
+func _ci_lineup_add() -> Rect2:
+	return Rect2(776, 776, 380, 52)
+
+
+func _ci_lineup_summon() -> Rect2:
+	return Rect2(776, 770, 380, 52)
+
+
+func _ci_art_upgrade() -> Rect2:
+	return Rect2(580, 630, 380, 56)
+
+
+func _ci_art_equip() -> Rect2:
+	return Rect2(980, 630, 360, 56)
+
+
+func _open_card_info(id: String) -> void:
+	card_info_open = true
+	card_info_id = id
+	card_info_skill = false
+	card_info_artifact = ""
+	notice = ""
+
+
+func _ci_card_relics(card_id: String) -> Array:
+	var out: Array = []
+	for artifact in GAME_STATE.ARTIFACTS:
+		var aid := str(artifact["id"])
+		if str(game.equipment.get(aid, "")) == card_id:
+			out.append(aid)
+	return out
+
+
+func _ci_set_pieces(card_id: String, set_name: String) -> int:
+	var n := 0
+	for artifact in GAME_STATE.ARTIFACTS:
+		if str(artifact.get("set", "")) == set_name and str(game.equipment.get(str(artifact["id"]), "")) == card_id:
+			n += 1
+	return n
+
+
+func _text_wrap(font: Font, value: String, rect: Rect2, font_size: int, color: Color, max_lines: int = 4) -> void:
+	# draw_string clips instead of wrapping; wrap body copy word by word.
+	var words := value.split(" ")
+	var line := ""
+	var y := rect.position.y
+	var lines := 0
+	for w in words:
+		var probe: String = (line + " " + w).strip_edges()
+		if line != "" and font.get_string_size(probe, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > rect.size.x:
+			_text(font, line, Rect2(rect.position.x, y, rect.size.x, font_size + 8), font_size, color)
+			y += font_size + 6
+			lines += 1
+			if lines >= max_lines:
+				return
+			line = w
+		else:
+			line = probe
+	if line != "" and lines < max_lines:
+		_text(font, line, Rect2(rect.position.x, y, rect.size.x, font_size + 8), font_size, color)
+
+
+func _draw_card_info_window() -> void:
+	var unit := game.unit_by_id(card_info_id)
+	if unit.is_empty() or card_info_id == str(GAME_STATE.HERO["id"]):
+		card_info_open = false
+		return
+	var id := card_info_id
+	var owned: bool = game.owned.has(id)
+	var selected: bool = game.selected.has(id)
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.02, 0.04, 0.05, 0.74))
+	var win := _ci_window()
+	_draw_box(win, Color("0f1e24"), Color(GOLD, 0.85))
+	_text(SANS, "CARD DETAIL", Rect2(364, 166, 320, 18), 12, GOLD)
+	var close_rect := _ci_close()
+	_text(SERIF_BOLD, "\u00d7", Rect2(close_rect.position.x, close_rect.position.y - 4, close_rect.size.x, 40), 30, GOLD if _hovered(close_rect) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	# Left: the card itself.
+	var frame := Rect2(400, 230, 320, 440)
+	var portrait := Rect2(410, 240, 300, 420)
+	draw_rect(portrait, Color("17282d"))
+	_draw_art_cover(_unit_portrait(id), portrait)
+	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), frame, false)
+	_draw_frame_beam(frame, glow, _rarity_tier(rarity))
+	_text(SANS, "STRENGTH", Rect2(400, 694, 320, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, "%d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(370, 714, 380, 24), 15, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "DRILL LEVEL %d" % (game.unit_level(id) + 1), Rect2(400, 750, 320, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var meta := str(unit["type"]).to_upper()
+	if unit.has("element"):
+		meta += "  \u00b7  " + str(unit["element"]).to_upper()
+	_text(SANS, meta, Rect2(400, 780, 320, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
+	if unit.has("family"):
+		_text(SANS, str(unit["family"]).to_upper() + " FAMILY", Rect2(400, 804, 320, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	# Right: name, skill, equipment slots, lineup controls.
+	_text(SERIF_BOLD, str(unit["name"]), Rect2(760, 234, 790, 38), 30, INK if owned else MUTED)
+	var line2 := rarity.to_upper() + "  \u00b7  " + str(unit["type"]).to_upper()
+	if unit.has("element"):
+		line2 += "  \u00b7  " + str(unit["element"]).to_upper()
+	if unit.has("family"):
+		line2 += "  \u00b7  %s FAMILY" % str(unit["family"]).to_upper()
+	_text(SANS, line2, Rect2(760, 282, 790, 18), 12, glow)
+	var sbox := _ci_skill_box()
+	_draw_box(sbox, Color("0b161b"), Color(GOLD, 0.75 if _hovered(sbox) else 0.4))
+	var skill: Dictionary = game.skill_for(unit)
+	var sname := str(skill["name"])
+	if SKILL_ICONS.has(sname):
+		draw_texture_rect(SKILL_ICONS[sname], Rect2(778, 344, 46, 46), false)
+	elif str(skill.get("element", "")) != "" and ICONS.has(str(skill["element"])):
+		draw_texture_rect(ICONS[str(skill["element"])], Rect2(778, 344, 46, 46), false)
+	_text(SANS, "SKILL  \u00b7  " + sname, Rect2(842, 342, 520, 20), 14, GOLD)
+	_text(SANS, str(skill["text"]), Rect2(842, 370, 690, 18), 12, TEAL)
+	var pips := ""
+	for p in range(game.passive_slots(rarity)):
+		pips += "\u25cf"
+	for p in range(3 - game.passive_slots(rarity)):
+		pips += "\u25cb"
+	_text(SANS, "PASSIVE SLOTS  " + pips, Rect2(842, 404, 300, 16), 10, MUTED)
+	_text(SANS, "CLICK FOR DETAILS \u203a", Rect2(1230, 404, 306, 16), 10, GOLD if _hovered(sbox) else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_box(Rect2(760, 482, 790, 214), Color("0b161b"), Color(GOLD, 0.4))
+	_text(SANS, "EQUIPMENT", Rect2(776, 500, 300, 18), 12, GOLD)
+	var relics := _ci_card_relics(id)
+	_text(SANS, "%d / %d SLOTS" % [relics.size(), game.MAX_ARTIFACTS_PER_CARD], Rect2(1234, 500, 300, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in range(game.MAX_ARTIFACTS_PER_CARD):
+		var slot := _ci_slot(i)
+		if i < relics.size():
+			var art: Dictionary = game.artifact_by_id(relics[i])
+			var art_rarity := str(art.get("rarity", "common"))
+			_draw_box(slot, Color("101a20"), Color(RARITY_COLORS.get(art_rarity, GOLD), 0.85 if _hovered(slot) else 0.55))
+			draw_texture_rect(RELIC_ICONS.get(str(art["id"]), ICONS["forge"]), Rect2(slot.position + Vector2(8, 6), Vector2(80, 80)), false)
+			var lvl := int(game.upgrades.get(str(art["id"]), 0))
+			if lvl > 0:
+				draw_rect(Rect2(slot.position + Vector2(58, 4), Vector2(34, 18)), Color(0.04, 0.07, 0.08, 0.92))
+				_text(SANS, "+%d" % lvl, Rect2(slot.position.x + 58, slot.position.y + 5, 34, 16), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, str(art.get("name", "")).to_upper(), Rect2(slot.position.x + 2, slot.position.y + 94, 92, 16), 8, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_draw_box(slot, Color("0a1216"), Color(GOLD, 0.5 if _hovered(slot) else 0.22))
+			_text(SANS, "+", Rect2(slot.position.x, slot.position.y + 22, 96, 34), 26, Color(GOLD, 0.45), HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "EMPTY", Rect2(slot.position.x, slot.position.y + 64, 96, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "CLICK A RELIC FOR INFO, EQUIP AND UPGRADE", Rect2(776, 664, 700, 16), 10, MUTED)
+	_draw_box(Rect2(760, 716, 790, 164), Color("0b161b"), Color(GOLD, 0.4))
+	if not owned:
+		_text(SANS, "SEALED \u2014 ANSWERED ONLY AT THE SUMMON RITE", Rect2(776, 738, 758, 18), 12, MUTED)
+		_draw_button(_ci_lineup_summon(), "OPEN SUMMON RITE", true)
+	elif selected:
+		_text(SANS, "IN LINEUP AS #%d OF 8" % (game.selected.find(id) + 1), Rect2(776, 738, 758, 18), 13, GOLD)
+		_draw_button(_ci_lineup_earlier(), "\u2039 EARLIER", false)
+		_draw_button(_ci_lineup_later(), "LATER \u203a", false)
+		_draw_button(_ci_lineup_remove(), "REMOVE FROM LINEUP", false)
+	else:
+		_text(SANS, "NOT IN LINEUP  \u00b7  %d / 8 SELECTED" % game.selected.size(), Rect2(776, 742, 758, 18), 13, MUTED)
+		_draw_button(_ci_lineup_add(), "ADD TO LINEUP", true)
+	if notice != "":
+		_text(SANS, notice, Rect2(760, 894, 790, 20), 12, Color("e6ad94"))
+	if card_info_skill:
+		_draw_card_info_skill()
+	if card_info_artifact != "":
+		_draw_card_info_artifact()
+
+
+func _draw_card_info_skill() -> void:
+	var unit := game.unit_by_id(card_info_id)
+	if unit.is_empty():
+		card_info_skill = false
+		return
+	var rarity := str(unit.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var skill: Dictionary = game.skill_for(unit)
+	var sname := str(skill["name"])
+	var box := _ci_skill_popup()
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.01, 0.02, 0.03, 0.5))
+	_draw_box(box, Color("12242b"), Color(GOLD, 0.9))
+	_text(SANS, "SKILL DETAIL", Rect2(box.position.x + 28, box.position.y + 22, 320, 18), 12, GOLD)
+	var close_rect := _ci_pop_close(box)
+	_text(SERIF_BOLD, "\u00d7", Rect2(close_rect.position.x, close_rect.position.y - 4, close_rect.size.x, 40), 28, GOLD if _hovered(close_rect) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var icon_plate := Rect2(box.position.x + 40, box.position.y + 70, 128, 128)
+	_draw_box(icon_plate, Color("0a1419"), Color(glow, 0.7))
+	if SKILL_ICONS.has(sname):
+		draw_texture_rect(SKILL_ICONS[sname], Rect2(icon_plate.position + Vector2(14, 14), Vector2(100, 100)), false)
+	elif str(skill.get("element", "")) != "" and ICONS.has(str(skill["element"])):
+		draw_texture_rect(ICONS[str(skill["element"])], Rect2(icon_plate.position + Vector2(14, 14), Vector2(100, 100)), false)
+	else:
+		_text(SANS, "?", Rect2(icon_plate.position.x, icon_plate.position.y + 26, 128, 70), 48, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, sname, Rect2(box.position.x + 196, box.position.y + 78, 580, 36), 28, INK)
+	var chip := str(skill.get("element", "")).to_upper()
+	if chip == "":
+		chip = "PASSIVE"
+	else:
+		chip += " SKILL"
+	_text(SANS, chip, Rect2(box.position.x + 196, box.position.y + 126, 580, 20), 13, glow)
+	_text(SANS, "INNATE  \u00b7  %s CARD" % rarity.to_upper(), Rect2(box.position.x + 196, box.position.y + 156, 580, 18), 11, MUTED)
+	_text_wrap(SANS, str(skill["text"]), Rect2(box.position.x + 40, box.position.y + 240, 760, 120), 17, INK, 4)
+	draw_rect(Rect2(box.position.x + 40, box.position.y + 350, 760, 1), Color(GOLD, 0.3))
+	_text(SANS, "LEARNED WITH THE CARD  \u00b7  CANNOT BE LEVELED", Rect2(box.position.x + 40, box.position.y + 372, 760, 18), 12, MUTED)
+	var pips := ""
+	for p in range(game.passive_slots(rarity)):
+		pips += "\u25cf"
+	for p in range(3 - game.passive_slots(rarity)):
+		pips += "\u25cb"
+	_text(SANS, "PASSIVE SLOTS  " + pips + "   \u00b7   EQUIPMENT FILLS THEM", Rect2(box.position.x + 40, box.position.y + 404, 760, 18), 12, TEAL)
+	if sname == "NONE":
+		_text(SANS, "This card relies on relics for extra power.", Rect2(box.position.x + 40, box.position.y + 448, 760, 18), 12, MUTED)
+
+
+func _draw_card_info_artifact() -> void:
+	var aid := card_info_artifact
+	var art: Dictionary = game.artifact_by_id(aid)
+	var unit := game.unit_by_id(card_info_id)
+	if art.is_empty() or unit.is_empty():
+		card_info_artifact = ""
+		return
+	var box := _ci_art_popup()
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.01, 0.02, 0.03, 0.5))
+	_draw_box(box, Color("12242b"), Color(GOLD, 0.9))
+	_text(SANS, "RELIC DETAIL", Rect2(box.position.x + 28, box.position.y + 22, 320, 18), 12, GOLD)
+	var close_rect := _ci_pop_close(box)
+	_text(SERIF_BOLD, "\u00d7", Rect2(close_rect.position.x, close_rect.position.y - 4, close_rect.size.x, 40), 28, GOLD if _hovered(close_rect) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var art_rarity := str(art.get("rarity", "common"))
+	var glow: Color = RARITY_COLORS.get(art_rarity, RARITY_COLORS["common"])
+	var on_card: bool = str(game.equipment.get(aid, "")) == card_info_id
+	var level := int(game.upgrades.get(aid, 0))
+	var cost := game.upgrade_cost(aid)
+	var icon_plate := Rect2(box.position.x + 40, box.position.y + 64, 140, 140)
+	_draw_box(icon_plate, Color("0a1419"), Color(glow, 0.7))
+	draw_texture_rect(RELIC_ICONS.get(aid, ICONS["forge"]), Rect2(icon_plate.position + Vector2(15, 15), Vector2(110, 110)), false)
+	_text(SERIF_BOLD, str(art["name"]), Rect2(box.position.x + 210, box.position.y + 70, 580, 34), 26, INK)
+	_text(SANS, art_rarity.to_upper() + " RELIC  \u00b7  SET " + str(art.get("set", "")).to_upper(), Rect2(box.position.x + 210, box.position.y + 112, 580, 18), 12, glow)
+	_text_wrap(SANS, game.artifact_effect_label(art, level), Rect2(box.position.x + 210, box.position.y + 144, 580, 60), 15, TEAL, 3)
+	_text(SANS, "UPGRADE LEVEL", Rect2(box.position.x + 40, box.position.y + 236, 300, 16), 11, MUTED)
+	_text(SERIF_BOLD, "+%d" % level, Rect2(box.position.x + 40, box.position.y + 258, 90, 40), 32, GOLD)
+	for p in range(game.MAX_UPGRADE):
+		var pip := Rect2(box.position.x + 140.0 + float(p) * 34.0, box.position.y + 268, 26, 26)
+		draw_rect(pip, GOLD if p < level else Color(0.16, 0.2, 0.22))
+		draw_rect(pip, Color(GOLD, 0.6), false, 1)
+	_text(SANS, "MAX +%d" % game.MAX_UPGRADE, Rect2(box.position.x + 260, box.position.y + 268, 300, 20), 12, MUTED)
+	draw_rect(Rect2(box.position.x + 40, box.position.y + 320, 760, 1), Color(GOLD, 0.3))
+	var set_name := str(art.get("set", ""))
+	var pieces := _ci_set_pieces(card_info_id, set_name)
+	_text(SANS, "SET  \u00b7  %s  \u00b7  %d WORN ON THIS CARD" % [set_name.to_upper(), pieces], Rect2(box.position.x + 40, box.position.y + 340, 760, 18), 13, glow)
+	var set_label := game.set_ability_label(set_name, pieces)
+	if set_label != "":
+		_text(SANS, set_label, Rect2(box.position.x + 40, box.position.y + 368, 760, 18), 13, TEAL)
+	else:
+		_text(SANS, "Wear two pieces of this set on one card to activate its bonus.", Rect2(box.position.x + 40, box.position.y + 368, 760, 18), 12, MUTED)
+	if on_card:
+		_text(SANS, "EQUIPPED ON THIS CARD", Rect2(box.position.x + 40, box.position.y + 410, 760, 18), 13, GOLD)
+	elif str(game.equipment.get(aid, "")) != "":
+		var owner: Dictionary = game.unit_by_id(str(game.equipment.get(aid, "")))
+		_text(SANS, "EQUIPPED ON  %s" % str(owner.get("name", "another card")).to_upper(), Rect2(box.position.x + 40, box.position.y + 410, 760, 18), 13, MUTED)
+	else:
+		_text(SANS, "IN COLLECTION  \u00b7  NOT EQUIPPED", Rect2(box.position.x + 40, box.position.y + 410, 760, 18), 13, MUTED)
+	var afford: bool = cost >= 0 and game.coins >= cost
+	_draw_button(_ci_art_upgrade(), ("UPGRADE  \u00b7  %d COINS" % cost) if cost >= 0 else "MAX LEVEL", cost >= 0 and afford)
+	_draw_button(_ci_art_equip(), "UNEQUIP" if on_card else "EQUIP", true)
+	if cost >= 0:
+		_text(SANS, "COST %d COINS  \u00b7  YOU HOLD %d" % [cost, game.coins], Rect2(box.position.x + 40, box.position.y + 528, 760, 18), 12, GOLD if afford else Color("e6ad94"))
+	else:
+		_text(SANS, "THIS RELIC IS AT MAXIMUM LEVEL", Rect2(box.position.x + 40, box.position.y + 528, 760, 18), 12, MUTED)
+
+
+func _desktop_card_info_click(pos: Vector2) -> void:
+	# Sub-popup: relic detail (topmost layer).
+	if card_info_artifact != "":
+		var box := _ci_art_popup()
+		if _ci_pop_close(box).has_point(pos) or not box.has_point(pos):
+			card_info_artifact = ""
+			return
+		var aid := card_info_artifact
+		if _ci_art_upgrade().has_point(pos):
+			var cost := game.upgrade_cost(aid)
+			if cost < 0:
+				notice = "This relic is at maximum level."
+			elif game.upgrade_artifact(aid):
+				notice = "Relic upgraded to +%d." % int(game.upgrades.get(aid, 0))
+			elif not game.last_save_ok:
+				notice = "Could not save; upgrade unchanged."
+			else:
+				notice = "Not enough coins. Win battles to earn more."
+			return
+		if _ci_art_equip().has_point(pos):
+			if game.toggle_artifact(aid, card_info_id):
+				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
+			elif not game.last_save_ok:
+				notice = "Could not save; equipment unchanged."
+			else:
+				notice = "This card has no free relic slots."
+			return
+		return
+	# Sub-popup: skill detail.
+	if card_info_skill:
+		var sbox := _ci_skill_popup()
+		if _ci_pop_close(sbox).has_point(pos) or not sbox.has_point(pos):
+			card_info_skill = false
+		return
+	# Base window: close on X or outside; everything else stays inside.
+	if _ci_close().has_point(pos) or not _ci_window().has_point(pos):
+		card_info_open = false
+		return
+	if _ci_skill_box().has_point(pos):
+		card_info_skill = true
+		notice = ""
+		return
+	var relics := _ci_card_relics(card_info_id)
+	for i in range(game.MAX_ARTIFACTS_PER_CARD):
+		if _ci_slot(i).has_point(pos):
+			if i < relics.size():
+				card_info_artifact = relics[i]
+				notice = ""
+			else:
+				notice = "Empty slot \u2014 equip relics from Artifacts or the Market."
+			return
+	if not game.owned.has(card_info_id):
+		if _ci_lineup_summon().has_point(pos):
+			card_info_open = false
+			_navigate("summon")
+			notice = "Seek sealed units at the Summon rite."
+		return
+	var id := card_info_id
+	if game.selected.has(id):
+		if _ci_lineup_earlier().has_point(pos):
+			if game.move_unit(id, -1):
+				notice = "Lineup order saved."
+			else:
+				notice = "Already at the front of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+			return
+		if _ci_lineup_later().has_point(pos):
+			if game.move_unit(id, 1):
+				notice = "Lineup order saved."
+			else:
+				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
+			return
+		if _ci_lineup_remove().has_point(pos):
+			if game.toggle_unit(id):
+				notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+			else:
+				notice = "Could not save; lineup unchanged."
+			return
+	elif _ci_lineup_add().has_point(pos):
+		if game.toggle_unit(id):
+			notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+		else:
+			notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
+		return
 
 
 func _deck_focus_id(units: Array, start: int) -> String:
@@ -2694,6 +3091,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			battle_guide_open = false
 		get_viewport().set_input_as_handled()
 		return
+	if card_info_open and modal == "deck":
+		if event.keycode == KEY_ESCAPE:
+			card_info_open = false
+			card_info_skill = false
+			card_info_artifact = ""
+		get_viewport().set_input_as_handled()
+		return
 	if results_open:
 		get_viewport().set_input_as_handled()
 		return
@@ -2797,6 +3201,9 @@ func _desktop_click(pos: Vector2) -> void:
 			confirm_retreat = false
 			_transition_to(pending_route)
 			notice = ""
+		return
+	if card_info_open and modal == "deck":
+		_desktop_card_info_click(pos)
 		return
 	if MOTION_TOGGLE.has_point(pos):
 		var saved: bool = game.set_reduced_motion(not game.reduced_motion)
@@ -2926,7 +3333,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 	if Rect2(1374, 810, 64, 30).has_point(pos):
 		deck_page = mini(_deck_page_count(coll) - 1, deck_page + 1)
 		return
-	# Collection strip: tap toggles the lineup; sealed cards open the rite.
+	# Collection strip: any card opens the info window (hero stays focus-only).
 	for slot in range(mini(COLL_PAGE, coll.size() - start)):
 		var rect := _deck_coll_rect(slot)
 		if not rect.has_point(pos):
@@ -2936,16 +3343,9 @@ func _desktop_deck_click(pos: Vector2) -> void:
 		deck_focus = id
 		if id == str(GAME_STATE.HERO["id"]):
 			return
-		if not game.owned.has(id):
-			_navigate("summon")
-			notice = "This unit is sealed. Seek it at the Summon rite."
-			return
-		if game.toggle_unit(id):
-			notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
-		else:
-			notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
+		_open_card_info(id)
 		return
-	# Lineup grid: arrows set battle order, the card body only sets focus.
+	# Lineup grid: arrows set battle order, the card body opens the info window.
 	var lineup := _deck_lineup()
 	for slot in range(mini(8, lineup.size())):
 		var grid_rect := _deck_grid_rect(slot)
@@ -2965,6 +3365,9 @@ func _desktop_deck_click(pos: Vector2) -> void:
 			else:
 				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
+		if grid_id == str(GAME_STATE.HERO["id"]):
+			return
+		_open_card_info(grid_id)
 		return
 	if Rect2(1150, 994, 295, 46).has_point(pos):
 		_navigate("campaign")
@@ -3061,6 +3464,17 @@ func _hovered(rect: Rect2) -> bool:
 		return false
 	if confirm_retreat and rect != Rect2(655, 553, 285, 68) and rect != Rect2(980, 553, 285, 68):
 		return false
+	if card_info_open and modal == "deck":
+		# Only the topmost open layer reacts while the veil is up.
+		var inside: bool
+		if card_info_artifact != "":
+			inside = _ci_art_popup().encloses(rect)
+		elif card_info_skill:
+			inside = _ci_skill_popup().encloses(rect)
+		else:
+			inside = _ci_window().encloses(rect)
+		if not inside:
+			return false
 	var mouse := get_local_mouse_position()
 	return rect.has_point(mouse - PAGE_CENTER_OFFSET if page_draw_active else mouse)
 
@@ -3090,6 +3504,14 @@ func _is_interactive(pos: Vector2) -> bool:
 		return Rect2(1175, 250, 85, 60).has_point(pos) or Rect2(660, 815, 600, 55).has_point(pos)
 	if confirm_retreat:
 		return Rect2(655, 553, 285, 68).has_point(pos) or Rect2(980, 553, 285, 68).has_point(pos)
+	if card_info_open and modal == "deck":
+		if _ci_window().has_point(pos):
+			return true
+		if card_info_skill and _ci_skill_popup().has_point(pos):
+			return true
+		if card_info_artifact != "" and _ci_art_popup().has_point(pos):
+			return true
+		return false
 	if MOTION_TOGGLE.has_point(pos):
 		return true
 	for i in range(NAV_ITEMS.size()):
