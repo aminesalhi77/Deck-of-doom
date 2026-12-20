@@ -154,3 +154,20 @@ Black Deck concepts applied to the remaining navigation surfaces, all on the 192
   `_is_interactive`, and `_hovered` path follows the functions.
 - **Hover fix**: sparring popup/picker guards added to `_hovered` — buttons inside the
   overlays no longer leak hover through the veil to the page underneath (phase-2 gap).
+
+## 13. Phase 4b — Layout details (summon fit, Scroll_line, tabs, color-coded tops)
+
+- **Summon reveal overflow fixed**: content in `_draw_summon_result` is laid out for a
+  168×232 card, but slots shrink to `row_h - 34` when several rarity rows share the
+  board — text spilled past the frame. The caller now composes a `fit` scale into the
+  fly-in transform and always draws the fixed 168×232 virtual card, so squeezed slots
+  scale the whole card (frame, portrait, labels) instead of cropping it.
+- **History `Scroll_line`** (BDe scroll concept): slim gold thumb on a dark track at the
+  list's right edge whenever the log exceeds 14 entries; position follows
+  `history_offset`, height shows the visible fraction.
+- **Shared `_draw_tab()`** for town (SERVICES/RECORDS/FACTIONS) and market
+  (RELICS/TOKENS) strips: identical plate/border/hover styling plus a BDe `TabsBG`-style
+  gold underline seating the active tab on its panel.
+- **Color-coded window top**: `_draw_window_chrome` takes `bar_tint`; the retreat/reward
+  confirm dialog draws a red `Window_top` (BDe's color-coded title bars) to signal
+  danger — all other overlays keep gold.

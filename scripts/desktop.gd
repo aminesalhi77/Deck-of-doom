@@ -1052,7 +1052,7 @@ func _hg_close() -> Rect2:
 	return Rect2(1127, 236, 44, 40)
 
 
-func _draw_window_chrome(box: Rect2, title: String, close_rect: Rect2, ornate: bool = true) -> void:
+func _draw_window_chrome(box: Rect2, title: String, close_rect: Rect2, ornate: bool = true, bar_tint: Color = Color.WHITE) -> void:
 	# BDe window kit: plate body, gold Window_top title bar, filigree frame,
 	# CloseButton texture (instead of a plain typed cross).
 	_draw_box(box, Color("0f1e24"), Color(GOLD, 0.6))
@@ -1061,7 +1061,7 @@ func _draw_window_chrome(box: Rect2, title: String, close_rect: Rect2, ornate: b
 		_nine_slice(TEX_FRAME_ORNATE, box, 132.0)
 	var bar := Rect2(box.position + Vector2(inset, 8.0), Vector2(box.size.x - inset * 2.0, 56.0))
 	draw_texture_rect_region(TEX_WINDOW_TOP, bar,
-			Rect2(0, 0, TEX_WINDOW_TOP.get_width(), TEX_WINDOW_TOP.get_height()))
+			Rect2(0, 0, TEX_WINDOW_TOP.get_width(), TEX_WINDOW_TOP.get_height()), bar_tint)
 	if title != "":
 		# Dark nameplate keeps the gold title legible on the gold bar.
 		var plate_w := clampf(float(title.length()) * 9.5 + 44.0, 170.0, 380.0)
@@ -2120,13 +2120,7 @@ func _draw_desktop_town() -> void:
 	# BDe TownHallWindow: SwapStateButton tab strip with one panel per tab.
 	var tabs := ["SERVICES", "RECORDS", "FACTIONS"]
 	for t in range(3):
-		var tab := _town_tab_rect(t)
-		var active: bool = town_tab == t
-		var tab_hover: bool = not active and _hovered(tab)
-		_draw_box(tab, Color("1c3138") if active else Color("15272d" if tab_hover else "101d23", 0.9),
-				Color(GOLD, 0.85 if active else (0.6 if tab_hover else 0.35)))
-		_text(SERIF_BOLD, tabs[t], Rect2(tab.position.x, tab.position.y + 10, tab.size.x, 26), 15,
-				GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_tab(_town_tab_rect(t), tabs[t], town_tab == t)
 	if town_tab == 0:
 		_draw_town_services()
 	elif town_tab == 1:
@@ -2209,6 +2203,17 @@ func _faction_rect(index: int) -> Rect2:
 	var col := index % 2
 	var row := int(index / 2)
 	return Rect2(305.0 + float(col) * 805.0, 390.0 + float(row) * 270.0, 760.0, 250.0)
+
+
+func _draw_tab(tab: Rect2, label: String, active: bool) -> void:
+	var tab_hover: bool = not active and _hovered(tab)
+	_draw_box(tab, Color("1c3138") if active else Color("15272d" if tab_hover else "101d23", 0.9),
+			Color(GOLD, 0.85 if active else (0.6 if tab_hover else 0.35)))
+	_text(SERIF_BOLD, label, Rect2(tab.position.x, tab.position.y + 10, tab.size.x, 26), 15,
+			GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if active:
+		# BDe TabsBG marker: gold underline seating the tab on its panel.
+		draw_rect(Rect2(tab.position.x + 6, tab.end.y - 4, tab.size.x - 12, 4), Color(GOLD, 0.95))
 
 
 func _town_tab_rect(i: int) -> Rect2:
@@ -3152,7 +3157,8 @@ func _draw_desktop_unavailable() -> void:
 
 func _draw_retreat_confirmation() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.8))
-	_draw_window_chrome(Rect2(605, 335, 710, 340), "", Rect2(), false)
+	# BDe color-coded tops: danger context gets Window_top_red.
+	_draw_window_chrome(Rect2(605, 335, 710, 340), "", Rect2(), false, Color(1.0, 0.5, 0.45))
 	_text(SERIF_BOLD, "LEAVE WITHOUT REWARD?" if battle_reward_pending else "RETREAT FROM BATTLE?", Rect2(635, 412, 650, 40), 25, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "The reward could not be saved and will be lost." if battle_reward_pending else "Your current battle will be lost. No coins are awarded.", Rect2(640, 460, 640, 25), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_button(Rect2(655, 553, 285, 68), "STAY" if battle_reward_pending else "KEEP FIGHTING", false)
@@ -3848,6 +3854,14 @@ func _draw_history() -> void:
 		var y := 365.0 + (i - first) * 29.0
 		_text(SANS, str(battle.history[i]), Rect2(650, y, 620, 22), 13, INK)
 	_text(SANS, "%d–%d / %d  ·  WHEEL OR ARROWS TO SCROLL" % [first + 1 if last > 0 else 0, last, battle.history.size()], Rect2(650, 776, 620, 20), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	# BDe Scroll_line: slim gold thumb on a dark track along the list.
+	if battle.history.size() > 14:
+		var track := Rect2(1286, 365, 6, 400)
+		draw_rect(track, Color(0, 0, 0, 0.55))
+		var thumb_h := maxf(36.0, track.size.y * 14.0 / float(battle.history.size()))
+		var denom := float(maxi(1, battle.history.size() - 14))
+		var thumb_y := track.position.y + (track.size.y - thumb_h) * clampf(float(history_offset) / denom, 0.0, 1.0)
+		draw_rect(Rect2(track.position.x - 2, thumb_y, 10, thumb_h), Color(GOLD, 0.85))
 	_draw_button(Rect2(660, 815, 180, 55), "OLDER", false)
 	_draw_button(Rect2(870, 815, 180, 55), "NEWER", false)
 	_draw_button(Rect2(1080, 815, 180, 55), "CLOSE", false)
@@ -4345,8 +4359,11 @@ func _draw_summon_overlay() -> void:
 			var card_scale := 0.35 + 0.65 * eased
 			var tilt := (1.0 - eased) * 0.7
 			_draw_summon_rarity_vfx(rarity, center, age, float(idx))
-			draw_set_transform(PAGE_CENTER_OFFSET + center, tilt, Vector2.ONE * card_scale)
-			_draw_summon_result(Rect2(-slot.size.x * 0.5, -slot.size.y * 0.5, slot.size.x, slot.size.y), results[idx])
+			# Content is laid out for 168x232; shrink the whole card into
+			# squeezed slots (row_h - 34) so text never spills past the frame.
+			var fit := minf(slot.size.x / 168.0, slot.size.y / 232.0)
+			draw_set_transform(PAGE_CENTER_OFFSET + center, tilt, Vector2.ONE * card_scale * fit)
+			_draw_summon_result(Rect2(-84.0, -116.0, 168.0, 232.0), results[idx])
 			draw_set_transform(PAGE_CENTER_OFFSET)
 	if summon_reveal_i < results.size():
 		_draw_button(Rect2(1440, 866, 190, 50), "SKIP REVEAL", false)
@@ -4443,12 +4460,7 @@ func _draw_desktop_shop() -> void:
 	# BDe ShopWindow-style tab strip.
 	var tabs := ["RELICS", "TOKENS"]
 	for t in range(2):
-		var tab := _shop_tab_rect(t)
-		var active: bool = (t == 0 and shop_tab == "relics") or (t == 1 and shop_tab == "tokens")
-		var tab_hover: bool = not active and _hovered(tab)
-		_draw_box(tab, Color("1c3138") if active else Color("15272d" if tab_hover else "101d23", 0.9), Color(GOLD, 0.85 if active else (0.6 if tab_hover else 0.35)))
-		_text(SERIF_BOLD, tabs[t], Rect2(tab.position.x, tab.position.y + 10, tab.size.x, 26), 15,
-				GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_tab(_shop_tab_rect(t), tabs[t], (t == 0 and shop_tab == "relics") or (t == 1 and shop_tab == "tokens"))
 	if shop_tab == "tokens":
 		_draw_market_crates()
 		if notice != "":
