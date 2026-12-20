@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deck of Doom — Summon Rite (Dark Fantasy reveal)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0c11; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { width: 100vw; height: 100vh; object-fit: cover; display: block; }
+  #flash { position: fixed; inset: 0; background: radial-gradient(circle at 50% 62%, rgba(255,232,170,0.95), rgba(242,199,117,0.55) 45%, rgba(20,22,29,0) 80%); opacity: 0; pointer-events: none; }
+  #vign { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(6,7,10,0.72) 100%); }
+  #spec { position: fixed; left: 12px; bottom: 8px; color: #5A6478; font: 11px/1.4 monospace; opacity: .8; pointer-events: none; }
+</style>
+</head>
+<body>
+<!--
+  PRO 3D ANIMATOR — spec receipt (intake defaults; user absent):
+  subject = Deck of Doom summon rite reveal · duration = 8 s @ 30 fps ·
+  resolution = 1600x900 capture (GIF 720w) · style = bible #13 Dark Fantasy ·
+  sound = none (GIF delivery, no ffmpeg in env) · output = GIF + live HTML.
+
+  TIMING SHEET (seconds):
+  | # | action                                     | t        | ease          |
+  | 1 | ambient mist + embers (linear allowed)     | 0.0-8.0  | linear        |
+  | 2 | camera slow push-in + drift (never whip)   | 0.0-8.0  | easeInOutSine |
+  | 3 | rune circle ignites, cold moonlight        | 0.6-1.5  | easeOutCubic  |
+  | 4 | portal vortex blooms                       | 1.0-2.0  | easeOutCubic  |
+  | 5 | ten card backs rise, ladder stagger        | 1.5-3.2  | easeOutCubic + anticipation dip, ~0 overshoot |
+  | 6 | reveal ladder common->epic, VFX per tier   | 3.2-6.6  | easeInOutCubic |
+  | 7 | legendary finale: gold flash + beam        | 6.6-7.6  | easeOutExpo   |
+  | 8 | settle hold                               | 7.6-8.0  | —             |
+
+  All motion is a pure function of t (window.__seek) — deterministic still
+  mode per skill pipeline (no realtime races).
+-->
+<div id="stage"></div>
+<div id="flash"></div>
+<div id="vign"></div>
+<div id="spec">dark fantasy · summon reveal · 8s · deterministic</div>
+
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+const DUR = 8.0;
+const RARITY = {
+  common:    { hex: 0xa9b9c5, css: '#a9b9c5' },
+  uncommon:  { hex: 0x78ce9b, css: '#78ce9b' },
+  rare:      { hex: 0x66c9e8, css: '#66c9e8' },
+  epic:      { hex: 0xc28fea, css: '#c28fea' },
+  legendary: { hex: 0xf2c775, css: '#f2c775' },
+};
+const ROW_Z = { common: -4.0, uncommon: -2.0, rare: 0.0, epic: 2.0, legendary: 4.0 };
+
+// ---------- easing (skill easing library, dark-fantasy weights) ----------
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeInOutCubic = x => x < 0.5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const easeInOutSine = x => -(Math.cos(Math.PI * x) - 1) / 2;
+const easeOutExpo = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const span = (t, a, b) => clamp01((t - a) / (b - a));
+
+// ---------- renderer / scene ----------
+const W = 1600, H = 900;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.getElementById('stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14161D);
+scene.fog = new THREE.FogExp2(0x14161D, 0.052);
+
+const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 80);
+
+// Dark Fantasy lighting: one cold rim + motivated ember pools, near-darkness.
+const rim = new THREE.DirectionalLight(0x7FD8FF, 1.5);
+rim.position.set(-6, 9, -5);
+scene.add(rim);
+const emberL = new THREE.PointLight(0xD08770, 14, 16, 1.8); emberL.position.set(-4.2, 1.6, 2.4); scene.add(emberL);
+const emberR = new THREE.PointLight(0xD08770, 12, 16, 1.8); emberR.position.set(4.2, 1.6, 1.2); scene.add(emberR);
+const goldL = new THREE.PointLight(0xFFE3A6, 0, 22, 1.6); goldL.position.set(0, 2.4, 1.0); scene.add(goldL);
+scene.add(new THREE.AmbientLight(0x14161D, 2.2));
+scene.add(new THREE.HemisphereLight(0x2E3440, 0x14161D, 0.5));
+
+// ---------- helpers ----------
+const loadTex = (url) => new Promise((res, rej) => {
+  new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej);
+});
+const loadImage = (url) => new Promise((res, rej) => {
+  const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url;
+});
+function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function stoneTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#232833'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4200; i++) {
+    const v = 30 + Math.random() * 26;
+    g.fillStyle = `rgba(${v},${v + 4},${v + 10},0.5)`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 3);
+  }
+  g.strokeStyle = 'rgba(12,14,18,0.75)'; g.lineWidth = 2;
+  for (let i = 0; i < 14; i++) {
+    g.beginPath();
+    let x = Math.random() * 512, y = Math.random() * 512;
+    g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 130; y += (Math.random() - 0.5) * 130; g.lineTo(x, y); }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
+}
+
+// ---------- card face composition (real portrait + real frame + band) ----------
+async function makeFaceTexture(card) {
+  const [portrait, frame] = await Promise.all([
+    loadImage(`../assets/production/units/${card.id}.png`),
+    loadImage(`../assets/cards/frames/unit-${card.rarity}.png`),
+  ]);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 704;
+  const g = c.getContext('2d');
+  g.fillStyle = '#15262c'; g.fillRect(0, 0, 512, 704);
+  // portrait cover (biased top, like _draw_art_cover)
+  const pw = 512, ph = 470;
+  const ir = portrait.width / portrait.height, tr = pw / ph;
+  let sw = portrait.width, sh = portrait.height, sx = 0, sy = 0;
+  if (ir > tr) { sw = portrait.height * tr; sx = (portrait.width - sw) / 2; }
+  else { sh = portrait.width / tr; sy = Math.min((portrait.height - sh) * 0.32, portrait.height - sh); }
+  g.drawImage(portrait, sx, sy, sw, sh, 0, 0, pw, ph);
+  // rarity inner glow line
+  g.strokeStyle = RARITY[card.rarity].css; g.lineWidth = 4; g.strokeRect(10, 10, pw - 20, ph - 20);
+  // name band
+  g.fillStyle = 'rgba(13,26,32,0.92)'; g.fillRect(0, 470, 512, 234);
+  g.fillStyle = '#e9dfcb'; g.font = 'bold 44px "DejaVu Serif", serif'; g.textAlign = 'center';
+  g.fillText(card.name, 256, 536, 470);
+  g.fillStyle = RARITY[card.rarity].css; g.font = '28px "DejaVu Sans", sans-serif';
+  g.fillText(card.rarity.toUpperCase(), 256, 586);
+  g.fillStyle = '#d9b978'; g.font = 'bold 46px "DejaVu Serif", serif';
+  g.fillText(String(card.strength), 256, 654);
+  // real frame on top, stretched
+  g.drawImage(frame, 0, 0, 512, 704);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- build ----------
+let cards = [], backs = [], faces = [], shadows = [], mistSprites = [], embers = null;
+let runeRing, vortex, portalGlow, sparkGroup, beamSprites = {}, flareSprites = {}, ringSprites = {};
+
+async function build() {
+  const cardData = await (await fetch('./cards.json')).json();
+  const [backTex, runeTex, beamTex, shockTex, flareU, flareR, flareE, flareL] = await Promise.all([
+    loadTex('../assets/production/fx/fx-card-back.png'),
+    loadTex('../assets/production/summon/summon-circle.png'),
+    loadTex('../assets/production/fx/fx-beam.png'),
+    loadTex('../assets/production/fx/fx-shockwave.png'),
+    loadTex('../assets/production/fx/fx-flare-uncommon.png'),
+    loadTex('../assets/production/fx/fx-flare-rare.png'),
+    loadTex('../assets/production/fx/fx-flare-epic.png'),
+    loadTex('../assets/production/fx/fx-flare-legendary.png'),
+  ]);
+  const flareByRar = { uncommon: flareU, rare: flareR, epic: flareE, legendary: flareL };
+
+  // ground
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(34, 48),
+    new THREE.MeshStandardMaterial({ map: stoneTexture(), color: 0x2E3440, roughness: 0.92, metalness: 0.05 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  // real rune circle asset on the floor
+  runeRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 5.6),
+    new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  runeRing.rotation.x = -Math.PI / 2; runeRing.position.y = 0.02;
+  scene.add(runeRing);
+
+  // portal vortex bloom (procedural swirl canvas)
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.translate(128, 128);
+    for (let i = 0; i < 90; i++) {
+      const a = i * 0.35, r = 6 + i * 1.35;
+      g.strokeStyle = `rgba(127,216,255,${0.55 - i * 0.005})`;
+      g.lineWidth = 3;
+      g.beginPath(); g.arc(0, 0, r, a, a + 1.1); g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    vortex = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 4.4),
+      new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    vortex.rotation.x = -Math.PI / 2; vortex.position.y = 0.06;
+    scene.add(vortex);
+  }
+  portalGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: radialTex('rgba(150,230,255,0.9)', 'rgba(127,216,255,0)'),
+    blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+  }));
+  portalGlow.scale.set(5, 5, 1); portalGlow.position.set(0, 0.6, 0);
+  scene.add(portalGlow);
+
+  // mist planes (ambient, linear drift — allowed for ambience)
+  const mistTex = radialTex('rgba(120,140,160,0.24)', 'rgba(120,140,160,0)');
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.5 }));
+    s.scale.set(14 + i * 3, 5.5, 1);
+    s.position.set(-10 + i * 5, 1.2 + (i % 2), -6 - (i % 3) * 2.5);
+    scene.add(s); mistSprites.push(s);
+  }
+
+  // embers (points rising, deterministic in t)
+  {
+    const N = 240, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) { pos[i*3] = (Math.random()-0.5)*22; pos[i*3+1] = Math.random()*7; pos[i*3+2] = (Math.random()-0.5)*16; seed[i] = Math.random(); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uT: { value: 0 } },
+      vertexShader: `
+        attribute float aSeed; uniform float uT; varying float vA;
+        void main() {
+          vec3 p = position;
+          p.y = mod(p.y + uT * (0.35 + aSeed * 0.5), 7.0);
+          p.x += sin(uT * 0.6 + aSeed * 40.0) * 0.35;
+          vA = 0.35 + 0.65 * fract(aSeed * 7.31 + uT * 0.2);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = (1.5 + aSeed * 2.0) * (170.0 / -mv.z);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main() {
+          vec2 uv = gl_PointCoord - 0.5;
+          float d = smoothstep(0.5, 0.0, length(uv));
+          gl_FragColor = vec4(1.0, 0.66, 0.45, d * vA * 0.85);
+        }`,
+    });
+    embers = new THREE.Points(geo, mat); scene.add(embers);
+  }
+
+  // cards: rows per rarity (common far -> legendary near), ladder order inside row
+  const rows = {};
+  for (const cd of cardData) (rows[cd.rarity] ??= []).push(cd);
+  const faceTexs = await Promise.all(cardData.map(makeFaceTexture));
+  const shadowTex = radialTex('rgba(0,0,0,0.65)', 'rgba(0,0,0,0)');
+
+  let idx = 0;
+  for (const [rarity, list] of Object.entries(rows)) {
+    for (let j = 0; j < list.length; j++) {
+      const cd = list[j];
+      const slot = new THREE.Vector3((j - (list.length - 1) / 2) * 2.15, 1.62, ROW_Z[rarity]);
+      const grp = new THREE.Group();
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07),
+        new THREE.MeshBasicMaterial({ map: faceTexs[idx], transparent: false }));
+      front.position.z = 0.006;
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07),
+        new THREE.MeshBasicMaterial({ map: backTex }));
+      back.rotation.y = Math.PI; back.position.z = -0.006;
+      grp.add(front, back);
+      grp.position.copy(slot); grp.rotation.y = 0;
+      scene.add(grp);
+
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0 }));
+      sh.rotation.x = -Math.PI / 2; sh.position.set(slot.x, 0.03, slot.z);
+      scene.add(sh);
+
+      cards.push({ cd, slot, grp, back, front, order: idx, shadow: sh, phase: idx * 0.7 });
+      backs.push(back); shadows.push(sh);
+      idx++;
+    }
+  }
+
+  // VFX sprites (per card, world-scale mirrors of the game's draw VFX)
+  for (const c of cards) {
+    if (c.cd.rarity === 'common') {
+      const dots = [];
+      for (let k = 0; k < 3; k++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('rgba(255,255,255,0.95)','rgba(255,255,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+        s.scale.set(0.22, 0.22, 1); scene.add(s); dots.push(s);
+      }
+      c.dots = dots;
+    } else if (c.cd.rarity === 'uncommon' || c.cd.rarity === 'rare' || c.cd.rarity === 'epic' || c.cd.rarity === 'legendary') {
+      const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareByRar[c.cd.rarity], blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+      scene.add(fl); c.flare = fl;
+      if (c.cd.rarity === 'rare' || c.cd.rarity === 'legendary') {
+        const bm = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.4),
+          new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, color: RARITY[c.cd.rarity].hex }));
+        scene.add(bm); c.beam = bm;
+      }
+      if (c.cd.rarity === 'epic' || c.cd.rarity === 'legendary') {
+        const rg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+          new THREE.MeshBasicMaterial({ map: shockTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, color: RARITY[c.cd.rarity].hex }));
+        rg.rotation.x = -Math.PI / 2; scene.add(rg); c.ring = rg;
+      }
+    }
+  }
+}
+
+// ---------- timeline ----------
+const flashEl = document.getElementById('flash');
+function seek(t) {
+  t = Math.max(0, Math.min(DUR, t));
+
+  // camera: slow push-in + subtle drift (dark fantasy: never whip)
+  const camU = easeInOutSine(span(t, 0, DUR));
+  camera.position.set(
+    Math.sin(t * 0.35) * 0.24,
+    8.2 - camU * 1.9,
+    13.0 - camU * 3.2
+  );
+  camera.lookAt(0, 1.25, 0.4);
+
+  // rune ignite + vortex bloom
+  const ignite = easeOutCubic(span(t, 0.35, 1.4));
+  runeRing.material.opacity = 0.34 + 0.6 * ignite + 0.06 * Math.sin(t * 3.1);
+  runeRing.rotation.z = -t * 0.12;
+  const vort = easeOutCubic(span(t, 1.0, 2.0));
+  vortex.material.opacity = vort * 0.85;
+  vortex.rotation.z = t * (0.8 + vort * 1.6);
+  portalGlow.material.opacity = vort * 0.75 * (1 - 0.35 * span(t, 3.4, 7.0));
+  emberL.intensity = 14 + Math.sin(t * 5.1) * 1.6 + ignite * 3;
+  emberR.intensity = 12 + Math.sin(t * 4.3 + 2) * 1.4;
+
+  // gold finale light
+  const legStart = revealStart(9); // legendary is last (order9)
+  const gold = span(t, legStart, legStart + 0.55);
+  goldL.intensity = easeOutExpo(gold) * 46 * (1 - span(t, legStart + 0.9, DUR) * 0.55);
+
+  // mist + embers (ambient, linear)
+  mistSprites.forEach((s, i) => {
+    s.position.x += 0; // positions deterministic below
+    s.position.x = ((-10 + i * 5) + t * (0.22 + i * 0.04) + 14) % 28 - 14;
+    s.material.opacity = 0.4 + 0.14 * Math.sin(t * 0.5 + i);
+  });
+  if (embers) embers.material.uniforms.uT.value = t;
+
+  // card choreography
+  for (const c of cards) {
+    const i = c.order;
+    const riseA = 1.5 + i * 0.16;              // backs rise, ladder stagger
+    const flipT = revealStart(i);              // reveal ladder moment
+    const uRise = span(t, riseA, riseA + 0.9);
+    const uFly = span(t, flipT, flipT + (i === 9 ? 0.85 : 0.55));
+
+    // visibility: before rise hidden at portal; back shows until flip; face flies after
+    const hidden = t < riseA;
+    c.grp.visible = !hidden;
+
+    if (t < flipT) {
+      // ---- back in slot (after rise) ----
+      c.back.visible = true; c.front.visible = false;
+      if (uRise > 0 && uRise < 1) {
+        // anticipation dip then weighted rise (near-zero overshoot)
+        const dip = uRise < 0.18 ? -(uRise / 0.18) * 0.14 : 0;
+        const e = easeOutCubic(Math.max(0, (uRise - 0.18) / 0.82));
+        const from = new THREE.Vector3(0, 0.25, 0);
+        c.grp.position.lerpVectors(from, c.slot, e);
+        c.grp.position.y += dip;
+        const sc = 0.35 + 0.65 * e;
+        c.grp.scale.setScalar(sc);
+        c.grp.rotation.y = Math.PI * (1 - e);
+      } else if (uRise >= 1) {
+        c.grp.position.copy(c.slot);
+        c.grp.position.y += Math.sin(t * 1.3 + c.phase) * 0.045;
+        c.grp.scale.setScalar(1);
+        c.grp.rotation.y = Math.PI;
+      } else {
+        c.grp.position.set(0, 0.25, 0); c.grp.scale.setScalar(0.35); c.grp.rotation.y = Math.PI;
+      }
+      c.shadow.material.opacity = uRise >= 1 ? 0.55 : 0;
+    } else {
+      // ---- revealed card flies from portal, face to camera ----
+      c.back.visible = false; c.front.visible = true;
+      const e = easeInOutCubic(uFly);
+      const from = new THREE.Vector3(0, 0.55, 0);
+      c.grp.position.lerpVectors(from, c.slot, e);
+      c.grp.position.y += Math.sin(Math.PI * uFly) * (i === 9 ? 1.5 : 1.05);
+      c.grp.scale.setScalar(0.55 + 0.45 * easeOutCubic(uFly));
+      // settle: tiny squash then rest (landing has weight)
+      const land = span(t, flipT + (i === 9 ? 0.85 : 0.55), flipT + (i === 9 ? 1.05 : 0.72));
+      const squash = land < 1 ? 1 - Math.sin(Math.PI * land) * 0.05 : 1;
+      c.grp.scale.y *= squash;
+      c.grp.rotation.y = Math.sin(Math.PI * uFly) * 0.16;
+      c.grp.position.y += uFly >= 1 ? Math.sin(t * 1.3 + c.phase) * 0.045 : 0;
+      c.shadow.material.opacity = 0.55 * easeOutCubic(uFly);
+
+      // rarity VFX anchored on the flying card (game parity)
+      const age = t - flipT;
+      const pos = c.grp.position;
+      if (c.cd.rarity === 'common') {
+        c.dots?.forEach((s, k) => {
+          const a = Math.PI * 2 * (k / 3 + i * 0.37);
+          const r = 0.45 + age * 2.4;
+          s.position.set(pos.x + Math.cos(a) * r, pos.y + Math.sin(a) * r, pos.z);
+          s.material.opacity = age < 0.35 ? 0.9 * (1 - age / 0.35) : 0;
+        });
+      }
+      if (c.flare) {
+        const dur = i === 9 ? 1.15 : 0.9;
+        const fa = clamp01(age / dur);
+        const base = i === 9 ? 4.6 : (c.cd.rarity === 'epic' ? 3.2 : 2.6);
+        const s = (0.8 + fa * (i === 9 ? 4.6 : 2.4)) * (base / 3);
+        c.flare.scale.set(s, s, 1);
+        c.flare.position.copy(pos);
+        c.flare.material.opacity = age < dur ? (1 - fa) * 0.95 : 0;
+      }
+      if (c.beam) {
+        const bd = i === 9 ? 1.15 : 0.9;
+        const ba = clamp01(age / bd);
+        c.beam.position.set(pos.x, pos.y + 1.2, pos.z - 0.1);
+        c.beam.material.opacity = age < bd ? 0.85 * (1 - ba) : 0;
+      }
+      if (c.ring) {
+        const rd = i === 9 ? 1.1 : 0.7;
+        const ra = clamp01(age / rd);
+        const rs = 1.6 + ra * (i === 9 ? 7.5 : 4.6);
+        c.ring.scale.set(rs, rs, 1);
+        c.ring.position.set(pos.x, 0.1, pos.z);
+        c.ring.material.opacity = age < rd ? 0.8 * (1 - ra) : 0;
+      }
+    }
+  }
+
+  // legendary full-room gold flash (DOM overlay, deterministic)
+  const flA = span(t, legStart + 0.15, legStart + 0.45);
+  const flB = span(t, legStart + 0.45, legStart + 1.25);
+  flashEl.style.opacity = String(flA < 1 ? flA * 0.95 : 0.95 * (1 - flB));
+
+  renderer.render(scene, camera);
+}
+function revealStart(order) { return order === 9 ? 6.4 : 3.2 + order * 0.30; }
+
+// ---------- modes ----------
+const params = new URLSearchParams(location.search);
+await build();
+window.__ready = true;
+if (params.get('still') === '1') {
+  const t = parseFloat(params.get('t') || '0');
+  seek(t);
+  window.__seek = (tt) => seek(tt);
+} else {
+  const t0 = performance.now();
+  const loop = () => { seek(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); };
+  loop();
+  window.__seek = seek;
+}
+</script>
+</body>
+</html>
