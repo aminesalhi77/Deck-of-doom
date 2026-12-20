@@ -1043,7 +1043,35 @@ func _ci_window() -> Rect2:
 
 
 func _ci_close() -> Rect2:
-	return Rect2(1526, 162, 44, 40)
+	# Inside the ornate window's title bar (between the frame corners).
+	return Rect2(_ci_window().end.x - 184, _ci_window().position.y + 16, 44, 40)
+
+
+func _hg_close() -> Rect2:
+	# Shared close button for the history and guide overlays.
+	return Rect2(1127, 236, 44, 40)
+
+
+func _draw_window_chrome(box: Rect2, title: String, close_rect: Rect2, ornate: bool = true) -> void:
+	# BDe window kit: plate body, gold Window_top title bar, filigree frame,
+	# CloseButton texture (instead of a plain typed cross).
+	_draw_box(box, Color("0f1e24"), Color(GOLD, 0.6))
+	var inset := 132.0 if ornate else 16.0
+	if ornate:
+		_nine_slice(TEX_FRAME_ORNATE, box, 132.0)
+	var bar := Rect2(box.position + Vector2(inset, 8.0), Vector2(box.size.x - inset * 2.0, 56.0))
+	draw_texture_rect_region(TEX_WINDOW_TOP, bar,
+			Rect2(0, 0, TEX_WINDOW_TOP.get_width(), TEX_WINDOW_TOP.get_height()))
+	if title != "":
+		# Dark nameplate keeps the gold title legible on the gold bar.
+		var plate_w := clampf(float(title.length()) * 9.5 + 44.0, 170.0, 380.0)
+		var plate := Rect2(bar.position + Vector2(10, 8), Vector2(plate_w, 40))
+		_nine_slice(TEX_INSET, plate, 12.0)
+		_text(SERIF_BOLD, title, Rect2(plate.position.x + 16, plate.position.y + 6, plate.size.x - 32, 28), 18, GOLD)
+	if close_rect.size.x >= 8.0:
+		if _hovered(close_rect):
+			draw_texture_rect(TEX_GLOW_GOLD, close_rect.grow(9), false, Color(1, 0.9, 0.6, 0.4))
+		draw_texture_rect(TEX_CLOSE_BUTTON, close_rect, false)
 
 
 func _ci_skill_box() -> Rect2:
@@ -1063,7 +1091,7 @@ func _ci_art_popup() -> Rect2:
 
 
 func _ci_pop_close(box: Rect2) -> Rect2:
-	return Rect2(box.end.x - 52, box.position.y + 14, 40, 36)
+	return Rect2(box.end.x - 184, box.position.y + 14, 40, 36)
 
 
 func _ci_lineup_earlier() -> Rect2:
@@ -1152,10 +1180,7 @@ func _draw_card_info_window() -> void:
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.02, 0.04, 0.05, 0.74))
 	var win := _ci_window()
-	_draw_box(win, Color("0f1e24"), Color(GOLD, 0.85))
-	_text(SANS, "CARD DETAIL", Rect2(364, 166, 320, 18), 12, GOLD)
-	var close_rect := _ci_close()
-	_text(SERIF_BOLD, "\u00d7", Rect2(close_rect.position.x, close_rect.position.y - 4, close_rect.size.x, 40), 30, GOLD if _hovered(close_rect) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_window_chrome(win, "CARD DETAIL", _ci_close())
 	# Left: the card itself.
 	var frame := Rect2(400, 230, 320, 440)
 	var portrait := Rect2(410, 240, 300, 420)
@@ -1249,10 +1274,7 @@ func _draw_card_info_skill() -> void:
 	var sname := str(skill["name"])
 	var box := _ci_skill_popup()
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.01, 0.02, 0.03, 0.5))
-	_draw_box(box, Color("12242b"), Color(GOLD, 0.9))
-	_text(SANS, "SKILL DETAIL", Rect2(box.position.x + 28, box.position.y + 22, 320, 18), 12, GOLD)
-	var close_rect := _ci_pop_close(box)
-	_text(SERIF_BOLD, "\u00d7", Rect2(close_rect.position.x, close_rect.position.y - 4, close_rect.size.x, 40), 28, GOLD if _hovered(close_rect) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_window_chrome(box, "SKILL DETAIL", _ci_pop_close(box))
 	var icon_plate := Rect2(box.position.x + 40, box.position.y + 70, 128, 128)
 	_draw_box(icon_plate, Color("0a1419"), Color(glow, 0.7))
 	if SKILL_ICONS.has(sname):
@@ -1291,10 +1313,7 @@ func _draw_card_info_artifact() -> void:
 		return
 	var box := _ci_art_popup()
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.01, 0.02, 0.03, 0.5))
-	_draw_box(box, Color("12242b"), Color(GOLD, 0.9))
-	_text(SANS, "RELIC DETAIL", Rect2(box.position.x + 28, box.position.y + 22, 320, 18), 12, GOLD)
-	var close_rect := _ci_pop_close(box)
-	_text(SERIF_BOLD, "\u00d7", Rect2(close_rect.position.x, close_rect.position.y - 4, close_rect.size.x, 40), 28, GOLD if _hovered(close_rect) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_window_chrome(box, "RELIC DETAIL", _ci_pop_close(box))
 	var art_rarity := str(art.get("rarity", "common"))
 	var glow: Color = RARITY_COLORS.get(art_rarity, RARITY_COLORS["common"])
 	var on_card: bool = str(game.equipment.get(aid, "")) == card_info_id
@@ -3133,8 +3152,8 @@ func _draw_desktop_unavailable() -> void:
 
 func _draw_retreat_confirmation() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.8))
-	_draw_box(Rect2(605, 335, 710, 340), Color("172a30"), GOLD)
-	_text(SERIF_BOLD, "LEAVE WITHOUT REWARD?" if battle_reward_pending else "RETREAT FROM BATTLE?", Rect2(635, 390, 650, 40), 25, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_window_chrome(Rect2(605, 335, 710, 340), "", Rect2(), false)
+	_text(SERIF_BOLD, "LEAVE WITHOUT REWARD?" if battle_reward_pending else "RETREAT FROM BATTLE?", Rect2(635, 412, 650, 40), 25, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "The reward could not be saved and will be lost." if battle_reward_pending else "Your current battle will be lost. No coins are awarded.", Rect2(640, 460, 640, 25), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_button(Rect2(655, 553, 285, 68), "STAY" if battle_reward_pending else "KEEP FIGHTING", false)
 	_draw_button(Rect2(980, 553, 285, 68), "LEAVE" if battle_reward_pending else "RETREAT", true)
@@ -3294,11 +3313,11 @@ func _desktop_up(pos: Vector2) -> void:
 
 func _desktop_click(pos: Vector2) -> void:
 	if battle_guide_open:
-		if Rect2(790, 825, 340, 55).has_point(pos) or Rect2(1215, 235, 55, 55).has_point(pos):
+		if Rect2(790, 825, 340, 55).has_point(pos) or _hg_close().has_point(pos):
 			battle_guide_open = false
 		return
 	if history_open:
-		if Rect2(1175, 250, 85, 60).has_point(pos) or Rect2(1080, 815, 180, 55).has_point(pos):
+		if _hg_close().has_point(pos) or Rect2(1080, 815, 180, 55).has_point(pos):
 			history_open = false
 		elif Rect2(660, 815, 180, 55).has_point(pos):
 			_history_scroll(12)
@@ -3586,9 +3605,9 @@ func _desktop_battle_click(pos: Vector2) -> void:
 func _hovered(rect: Rect2) -> bool:
 	if transition_active:
 		return false
-	if battle_guide_open and rect != Rect2(790, 825, 340, 55):
+	if battle_guide_open and rect != Rect2(790, 825, 340, 55) and rect != _hg_close():
 		return false
-	if history_open and rect not in [Rect2(660, 815, 180, 55), Rect2(870, 815, 180, 55), Rect2(1080, 815, 180, 55)]:
+	if history_open and rect not in [Rect2(660, 815, 180, 55), Rect2(870, 815, 180, 55), Rect2(1080, 815, 180, 55), _hg_close()]:
 		return false
 	if confirm_retreat and rect != Rect2(655, 553, 285, 68) and rect != Rect2(980, 553, 285, 68):
 		return false
@@ -3602,6 +3621,12 @@ func _hovered(rect: Rect2) -> bool:
 		else:
 			inside = _ci_window().encloses(rect)
 		if not inside:
+			return false
+	if sparring_info >= 0 and modal == "sparring":
+		if not _sp_info_box().encloses(rect):
+			return false
+	if sparring_pick >= 0 and modal == "sparring":
+		if not Rect2(620, 300, 880, 560).encloses(rect):
 			return false
 	var mouse := get_local_mouse_position()
 	return rect.has_point(mouse - PAGE_CENTER_OFFSET if page_draw_active else mouse)
@@ -3625,11 +3650,11 @@ func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 
 func _is_interactive(pos: Vector2) -> bool:
 	if battle_guide_open:
-		return Rect2(790, 825, 340, 55).has_point(pos) or Rect2(1215, 235, 55, 55).has_point(pos)
+		return Rect2(790, 825, 340, 55).has_point(pos) or _hg_close().has_point(pos)
 	if transition_active:
 		return false
 	if history_open:
-		return Rect2(1175, 250, 85, 60).has_point(pos) or Rect2(660, 815, 600, 55).has_point(pos)
+		return _hg_close().has_point(pos) or Rect2(660, 815, 600, 55).has_point(pos)
 	if confirm_retreat:
 		return Rect2(655, 553, 285, 68).has_point(pos) or Rect2(980, 553, 285, 68).has_point(pos)
 	if card_info_open and modal == "deck":
@@ -3814,10 +3839,8 @@ func _history_scroll(steps: int) -> void:
 
 func _draw_history() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.86))
-	_draw_box(Rect2(605, 220, 710, 680), Color("15272d"), GOLD)
-	_text(SANS, "BATTLE  /  EVENTS", Rect2(650, 258, 470, 20), 12, GOLD)
+	_draw_window_chrome(Rect2(605, 220, 710, 680), "BATTLE  /  EVENTS", _hg_close())
 	_text(SERIF_BOLD, "Battle history", Rect2(650, 295, 540, 35), 24, INK)
-	_text(SANS, "×", Rect2(1195, 257, 50, 35), 27, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_line(Vector2(650, 348), Vector2(1270, 348), Color(GOLD, 0.35), 1)
 	var last := maxi(0, battle.history.size() - history_offset)
 	var first := maxi(0, last - 14)
@@ -3831,10 +3854,8 @@ func _draw_history() -> void:
 
 func _draw_battle_guide() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.86))
-	_draw_box(Rect2(605, 220, 710, 680), Color("15272d"), GOLD)
-	_text(SANS, "BATTLE  /  FIELD GUIDE", Rect2(650, 255, 500, 20), 12, GOLD)
+	_draw_window_chrome(Rect2(605, 220, 710, 680), "BATTLE  /  FIELD GUIDE", _hg_close())
 	_text(SERIF_BOLD, "How battle works", Rect2(650, 292, 560, 35), 24, INK)
-	_text(SANS, "×", Rect2(1215, 250, 45, 35), 27, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_line(Vector2(650, 345), Vector2(1270, 345), Color(GOLD, 0.35), 1)
 	var lines := [
 		"HP is the only stat: it is both damage and health.",
@@ -4586,7 +4607,7 @@ func _sp_info_box() -> Rect2:
 
 
 func _sp_info_close() -> Rect2:
-	return Rect2(1308, 264, 40, 36)
+	return Rect2(_sp_info_box().end.x - 184, _sp_info_box().position.y + 14, 40, 36)
 
 
 func _sp_info_action() -> Rect2:
@@ -4606,10 +4627,7 @@ func _draw_sparring_info() -> void:
 	game._ensure_sparring()
 	var box := _sp_info_box()
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.86))
-	_draw_box(box, Color("101d23", 0.98), Color(GOLD, 0.75))
-	_text(SERIF_BOLD, "SLOT %d" % (i + 1), Rect2(box.position.x + 32, box.position.y + 24, 400, 34), 24, GOLD)
-	var close := _sp_info_close()
-	_text(SERIF_BOLD, "\u00d7", Rect2(close.position.x, close.position.y - 4, close.size.x, 40), 28, GOLD if _hovered(close) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_window_chrome(box, "SLOT %d" % (i + 1), _sp_info_close())
 	var state := _sp_state(i)
 	if state == "locked":
 		_text(SANS, "LOCKED", Rect2(box.position.x + 40, box.position.y + 110, 720, 44), 34, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
