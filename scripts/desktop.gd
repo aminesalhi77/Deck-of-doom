@@ -236,6 +236,7 @@ var summon_phase := "idle"
 var summon_phase_t := 0.0
 var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
+var sparring_info := -1                  # slot info popup open (BDe UpgradeSlotPopUp)
 
 const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
 # Batch-1 starter portraits (ART_DIRECTION.md): BDe-style busts, wired with
@@ -483,6 +484,7 @@ var arena_totem_spin: Node3D = null
 # Market showcase pedestals and the purchase celebration.
 var shop_showcases: Array = []
 var shop_page := 0
+var shop_tab := "relics"  # Black Deck MarketWindow tabs: relics grid | token packs
 var shop_fx_index := -1
 var shop_fx_t := 0.0
 # Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
@@ -3039,6 +3041,8 @@ func _navigate(destination: String) -> void:
 	history_open = false
 	battle_guide_open = false
 	results_open = false
+	sparring_info = -1
+	sparring_pick = -1
 	if modal == "battle" and (battle.result == "" or battle_reward_pending) and destination != "battle":
 		pending_route = destination
 		confirm_retreat = true
@@ -3096,6 +3100,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			card_info_open = false
 			card_info_skill = false
 			card_info_artifact = ""
+		get_viewport().set_input_as_handled()
+		return
+	if sparring_info >= 0 and modal == "sparring":
+		if event.keycode == KEY_ESCAPE:
+			sparring_info = -1
 		get_viewport().set_input_as_handled()
 		return
 	if results_open:
@@ -3570,9 +3579,57 @@ func _is_interactive(pos: Vector2) -> bool:
 				return false
 			return Rect2(820, 830, 220, 60).has_point(pos) or Rect2(1060, 830, 220, 60).has_point(pos)
 		"shop":
-			for i in range(3):
-				if Rect2(305 + i * 526, 330, 496, 430).has_point(pos):
+			for t in range(2):
+				if _shop_tab_rect(t).has_point(pos):
 					return true
+			if shop_tab == "tokens":
+				for i in range(GAME_STATE.TOKEN_PACKS.size()):
+					if _market_pack_rect(i).has_point(pos):
+						return true
+				return _market_store_rect().has_point(pos)
+			var sale := _shop_page_items()
+			for i in range(sale.size()):
+				if _market_buy_rect(i).has_point(pos):
+					return true
+			if Rect2(860, 866, 56, 40).has_point(pos) or Rect2(1244, 866, 56, 40).has_point(pos):
+				return true
+			return false
+		"sparring":
+			if sparring_info >= 0:
+				return _sp_info_close().has_point(pos) \
+					or _sp_info_closebtn().has_point(pos) \
+					or _sp_info_action().has_point(pos)
+			if sparring_pick >= 0:
+				if Rect2(860, 806, 400, 44).has_point(pos):
+					return true
+				var row := 0
+				for unit in game.all_units():
+					var uid := str(unit["id"])
+					if not game.owned.has(uid):
+						continue
+					var busy := false
+					for slot in game.sparring_slots:
+						if str(slot.get("unit", "")) == uid:
+							busy = true
+					if not busy and _sparring_picker_rect(row).has_point(pos):
+						return true
+					row += 1
+					if row >= 10:
+						break
+				return false
+			for i in range(GAME_STATE.SPARRING_SLOT_COSTS.size()):
+				if _sparring_slot_rect(i).has_point(pos):
+					return true
+			return false
+		"store":
+			if Rect2(329, 530, 472, 56).has_point(pos) \
+					or Rect2(884, 530, 472, 56).has_point(pos) \
+					or Rect2(860, 700, 400, 56).has_point(pos):
+				return true
+			for i in range(GAME_STATE.SUPPLY_PACKS.size()):
+				if Rect2(1891, 396 + i * 76, 90, 42).has_point(pos):
+					return true
+			return false
 		"inventory":
 			if Rect2(305, 267, 100, 86).has_point(pos) or Rect2(1760, 267, 110, 86).has_point(pos):
 				return true
@@ -4189,51 +4246,81 @@ func _desktop_summon_click(pos: Vector2) -> void:
 
 # --- Market -------------------------------------------------------------------
 
+func _shop_tab_rect(i: int) -> Rect2:
+	return Rect2(305.0 + float(i) * 186.0, 296.0, 170.0, 44.0)
+
+
+func _market_slot_rect(i: int) -> Rect2:
+	var col := i % 4
+	var row := int(i / 4)
+	return Rect2(305.0 + float(col) * 396.0, 356.0 + float(row) * 172.0, 372.0, 156.0)
+
+
+func _market_buy_rect(i: int) -> Rect2:
+	var rect := _market_slot_rect(i)
+	return Rect2(rect.position + Vector2(250, 94), Vector2(106, 44))
+
+
+func _market_pack_rect(i: int) -> Rect2:
+	return Rect2(305.0 + float(i) * 508.0, 356.0, 480.0, 300.0)
+
+
+func _market_store_rect() -> Rect2:
+	return Rect2(1321, 356, 549, 300)
+
+
+func _market_pack_buy(i: int) -> Rect2:
+	var rect := _market_pack_rect(i)
+	return Rect2(rect.position + Vector2(24, 236), Vector2(432, 52))
+
+
 func _draw_desktop_shop() -> void:
 	_draw_page_backdrop(SHOP_FRONT)
 	_section_header("THE MARKET", "Tokens and equipment", "Summon tokens by the crate, plus permanent equipment sorted by rarity. Each relic can be owned once.")
 	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# BDe ShopWindow-style tab strip.
+	var tabs := ["RELICS", "TOKENS"]
+	for t in range(2):
+		var tab := _shop_tab_rect(t)
+		var active: bool = (t == 0 and shop_tab == "relics") or (t == 1 and shop_tab == "tokens")
+		var tab_hover: bool = not active and _hovered(tab)
+		_draw_box(tab, Color("1c3138") if active else Color("15272d" if tab_hover else "101d23", 0.9), Color(GOLD, 0.85 if active else (0.6 if tab_hover else 0.35)))
+		_text(SERIF_BOLD, tabs[t], Rect2(tab.position.x, tab.position.y + 10, tab.size.x, 26), 15,
+				GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if shop_tab == "tokens":
+		_draw_market_crates()
+		if notice != "":
+			_text(SANS, notice, Rect2(305, 952, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	# Relic slot grid (BDe MarketSlotElement: rarity strip, icon, name,
+	# effect, price row, buy button).
 	var sale := _shop_page_items()
 	var all_sale := _shop_sale_items()
-	var all_owned := true
+	var owned_count := 0
 	for owned_check in all_sale:
-		all_owned = all_owned and game.artifacts_owned.has(str(owned_check["id"]))
+		if game.artifacts_owned.has(str(owned_check["id"])):
+			owned_count += 1
+	var all_owned: bool = owned_count == all_sale.size()
 	for i in range(sale.size()):
 		var item: Dictionary = sale[i]
 		var id: String = item["id"]
 		var owned: bool = game.artifacts_owned.has(id)
-		all_owned = all_owned and owned
-		var rect := Rect2(305 + i * 526, 330, 496, 430)
-		# Equipment is grouped by rarity: each column wears its tier label.
+		var rect := _market_slot_rect(i)
 		var relic_rarity := str(item.get("rarity", "common"))
-		_text(SANS, relic_rarity.to_upper() + " EQUIPMENT", Rect2(rect.position.x, 302, 496, 22),
-				12, RARITY_COLORS.get(relic_rarity, GOLD), HORIZONTAL_ALIGNMENT_CENTER)
-		# Soft drop shadow grounds each relic card on the table.
-		draw_rect(rect.grow(7), Color(0, 0, 0, 0.5))
+		var tier: Color = RARITY_COLORS.get(relic_rarity, GOLD)
+		draw_rect(rect.grow(5), Color(0, 0, 0, 0.45))
+		_draw_box(rect, Color("15241f") if owned else Color("182b30"), Color(tier, 0.7 if not owned else 0.38))
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 24)), Color(tier, 0.92))
+		_text(SANS, relic_rarity.to_upper(), Rect2(rect.position.x + 10, rect.position.y + 5, 160, 16), 11, Color("0d1a20"))
+		_text(SANS, str(item.get("set", "")).to_upper(), Rect2(rect.position.x + 172, rect.position.y + 5, 190, 16), 10, Color("0d1a20"), HORIZONTAL_ALIGNMENT_RIGHT)
+		var icon_rect := Rect2(rect.position + Vector2(14, 34), Vector2(104, 104))
 		if TEX_GLOW_GOLD != null:
-			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-20, -14), rect.size + Vector2(40, 28)), false, Color(1, 0.86, 0.55, 0.16))
-		_draw_box(rect, Color("182b30") if not owned else Color("15241f"), Color(GOLD, 0.7) if not owned else Color("4a5b50"))
-		if TEX_GLOW_GOLD != null:
-			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position.x + 143, 321, 210, 210), false, Color(1, 0.9, 0.62, 0.24))
+			draw_texture_rect(TEX_GLOW_GOLD, icon_rect.grow(8), false, Color(1, 0.9, 0.62, 0.2))
 		if i < shop_showcases.size() and shop_showcases[i] != null:
-			var showcase: Dictionary = shop_showcases[i]
-			draw_texture_rect((showcase["view"] as SubViewport).get_texture(), Rect2(rect.position.x + 178, 356, 140, 140), false)
+			draw_texture_rect((shop_showcases[i]["view"] as SubViewport).get_texture(), icon_rect, false)
 		else:
-			draw_texture_rect(RELIC_ICONS.get(id, ICONS["shop"]), Rect2(rect.position.x + 178, 356, 140, 140), false)
-		# Purchase celebration: shockwave, rising coins and a card flash.
-		if shop_fx_index == i:
-			var fx := clampf(shop_fx_t / 0.9, 0.0, 1.0)
-			var shock := 160.0 + fx * 640.0
-			draw_texture_rect(FX_SHOCKWAVE, Rect2(Vector2(rect.position.x + 248, 426) - Vector2.ONE * shock * 0.5, Vector2.ONE * shock), false, Color(1, 0.92, 0.7, 0.85 * (1.0 - fx)))
-			for coin_i in range(3):
-				var rise := clampf((fx - float(coin_i) * 0.12) / 0.6, 0.0, 1.0)
-				if rise <= 0.0 or rise >= 1.0:
-					continue
-				var coin_x := rect.position.x + 148.0 + float(coin_i) * 90.0
-				var coin_y := 560.0 - rise * 190.0
-				draw_texture_rect(FX_COINS, Rect2(coin_x, coin_y, 74, 74), false, Color(1, 1, 1, 1.0 - rise * 0.85))
-			draw_rect(rect, Color(1, 0.95, 0.8, 0.35 * (1.0 - fx)))
-		_text(SERIF_BOLD, item["name"], Rect2(rect.position.x + 20, 516, 456, 32), 23, INK, HORIZONTAL_ALIGNMENT_CENTER)
+			draw_texture_rect(RELIC_ICONS.get(id, ICONS["shop"]), icon_rect, false)
+		_text(SERIF_BOLD, str(item["name"]), Rect2(rect.position.x + 132, rect.position.y + 34, 228, 24), 17, MUTED if owned else INK)
 		var bonus := ""
 		if int(item["flat"]) > 0:
 			bonus = "+%d STRENGTH" % int(item["flat"])
@@ -4241,25 +4328,39 @@ func _draw_desktop_shop() -> void:
 			bonus = "+%d%% BASE STRENGTH" % int(item["percent"])
 		else:
 			bonus = game.artifact_effect_label(item)
-		_text(SANS, bonus, Rect2(rect.position.x + 20, 556, 456, 22), 14, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, bonus, Rect2(rect.position.x + 132, rect.position.y + 62, 228, 18), 11, TEAL)
 		if owned:
-			_text(SANS, "IN COLLECTION", Rect2(rect.position.x + 20, 604, 456, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-			_draw_button(Rect2(rect.position.x + 73, 660, 350, 56), "OWNED", false)
+			_text(SANS, "IN COLLECTION", Rect2(rect.position.x + 132, rect.position.y + 100, 228, 18), 12, GOLD)
 		else:
-			draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 168, 598, 30, 30), false)
-			_text(SANS, "%d COINS" % int(item["price"]), Rect2(rect.position.x + 208, 603, 140, 24), 15, GOLD)
-			_draw_button(Rect2(rect.position.x + 73, 660, 350, 56), "BUY RELIC", true)
-	var page_total := ceili(float(all_sale.size()) / 3.0)
+			draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 132, rect.position.y + 96, 24, 24), false)
+			_text(SERIF_BOLD, str(int(item["price"])), Rect2(rect.position.x + 162, rect.position.y + 96, 70, 24), 16, GOLD)
+			_text(SANS, "COINS", Rect2(rect.position.x + 164, rect.position.y + 120, 70, 14), 9, MUTED)
+		_draw_button(_market_buy_rect(i), "OWNED" if owned else "BUY", not owned)
+		if shop_fx_index == i:
+			var fx := clampf(shop_fx_t / 0.9, 0.0, 1.0)
+			var center := rect.position + Vector2(186, 78)
+			var shock := 120.0 + fx * 420.0
+			draw_texture_rect(FX_SHOCKWAVE, Rect2(center - Vector2.ONE * shock * 0.5, Vector2.ONE * shock), false, Color(1, 0.92, 0.7, 0.85 * (1.0 - fx)))
+			for coin_i in range(3):
+				var rise := clampf((fx - float(coin_i) * 0.12) / 0.6, 0.0, 1.0)
+				if rise <= 0.0 or rise >= 1.0:
+					continue
+				var coin_x := rect.position.x + 96.0 + float(coin_i) * 80.0
+				var coin_y := rect.position.y + 130.0 - rise * 150.0
+				draw_texture_rect(FX_COINS, Rect2(coin_x, coin_y, 56, 56), false, Color(1, 1, 1, 1.0 - rise * 0.85))
+			draw_rect(rect, Color(1, 0.95, 0.8, 0.3 * (1.0 - fx)))
+	var page_total := ceili(float(all_sale.size()) / 12.0)
+	_text(SANS, "%d RELICS  ·  %d OWNED" % [all_sale.size(), owned_count], Rect2(305, 874, 420, 24), 13, GOLD)
 	if page_total > 1:
-		_text(SANS, "RELICS  ·  PAGE %d / %d" % [shop_page + 1, page_total], Rect2(305, 274, 420, 26), 14, GOLD)
-		_text(SANS, "\u2039", Rect2(175, 470, 70, 100), 46, GOLD if shop_page > 0 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "\u203a", Rect2(1850, 470, 70, 100), 46, GOLD if shop_page < page_total - 1 else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(860, 866, 56, 40), "\u2039", shop_page > 0)
+		_text(SANS, "PAGE %d / %d" % [shop_page + 1, page_total], Rect2(930, 874, 300, 24), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1244, 866, 56, 40), "\u203a", shop_page < page_total - 1)
 	if all_owned:
-		_text(SANS, "Every relic has been claimed. Win battles to fund the next expedition.", Rect2(305, 800, 1565, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "Every relic has been claimed. Win battles to fund the next expedition.", Rect2(305, 916, 1565, 24), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		_text(SANS, "Relics are permanent, account-wide and saved with your progress.", Rect2(305, 800, 1565, 24), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "Relics are permanent, account-wide and saved with your progress.", Rect2(305, 916, 1565, 24), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if notice != "":
-		_text(SANS, notice, Rect2(305, 846, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, notice, Rect2(305, 952, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 
 # --- Sparring Pit (pass-10 F) ----------------------------------------------
 
@@ -4278,41 +4379,143 @@ func _draw_desktop_sparring() -> void:
 		var rect := _sparring_slot_rect(i)
 		var open_slot: bool = i < game.sparring_unlocked
 		var unit_id := str(game.sparring_slots[i].get("unit", ""))
-		_draw_box(rect, Color("101d23", 0.95), Color(GOLD, 0.6 if open_slot else 0.28))
+		var state := _sp_state(i)
+		var border: Color = GOLD
+		if state == "drilling" or state == "ready":
+			border = RARITY_COLORS.get(str(game.unit_by_id(unit_id).get("rarity", "common")), GOLD)
+		_draw_box(rect, Color("101d23", 0.95), Color(border, 0.65 if open_slot else 0.3))
 		_text(SERIF_BOLD, "SLOT %d" % (i + 1), Rect2(rect.position.x + 20, rect.position.y + 14, 200, 24), 15, GOLD if open_slot else MUTED)
-		if not open_slot:
-			var cost: int = game.sparring_unlock_cost(i)
-			var reachable: bool = cost >= 0 and i == game.sparring_unlocked and game.coins >= cost
-			_text(SANS, "LOCKED", Rect2(rect.position.x + 20, rect.position.y + 70, 456, 30), 24, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-			if cost >= 0:
-				_draw_button(Rect2(rect.position.x + 68, rect.position.y + 150, 360, 56),
-						"UNLOCK  ·  %d COINS" % cost, reachable)
+		if state == "locked":
+			_text(SANS, "LOCKED", Rect2(rect.position.x + 20, rect.position.y + 76, 456, 32), 26, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			if i == game.sparring_unlocked:
+				_text(SANS, "UNLOCK  ·  %d COINS" % int(GAME_STATE.SPARRING_SLOT_COSTS[i]), Rect2(rect.position.x + 20, rect.position.y + 124, 456, 24), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			else:
-				_text(SANS, "Open the previous slot first.", Rect2(rect.position.x + 20, rect.position.y + 170, 456, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+				_text(SANS, "Open the previous slot first.", Rect2(rect.position.x + 20, rect.position.y + 124, 456, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "TAP FOR DETAILS \u203a", Rect2(rect.position.x + 20, rect.position.y + 214, 456, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 			continue
-		if unit_id == "":
-			_text(SANS, "EMPTY", Rect2(rect.position.x + 20, rect.position.y + 76, 456, 30), 22, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-			_draw_button(Rect2(rect.position.x + 68, rect.position.y + 150, 360, 56), "CHOOSE UNIT", true)
+		if state == "empty":
+			_text(SANS, "EMPTY STAND", Rect2(rect.position.x + 20, rect.position.y + 76, 456, 32), 24, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "TAP TO ASSIGN A UNIT \u203a", Rect2(rect.position.x + 20, rect.position.y + 130, 456, 22), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "Trains on a clock \u00b7 levels up on claim", Rect2(rect.position.x + 20, rect.position.y + 172, 456, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 			continue
 		var unit: Dictionary = game.unit_by_id(unit_id)
-		var level := game.unit_level(unit_id)
-		_text(SERIF_BOLD, str(unit.get("name", unit_id)), Rect2(rect.position.x + 20, rect.position.y + 48, 456, 28), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "LEVEL %d  ·  %d STRENGTH" % [level + 1, int(unit.get("strength", 0))], Rect2(rect.position.x + 20, rect.position.y + 80, 456, 20), 13, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-		if game.sparring_ready(i):
-			_draw_button(Rect2(rect.position.x + 68, rect.position.y + 150, 360, 56), "LEVEL UP", true)
+		var rarity := str(unit.get("rarity", "common"))
+		# Portrait thumbnail in deck-card language (art + frame).
+		var art := Rect2(rect.position.x + 18, rect.position.y + 46, 92, 128)
+		draw_rect(art, Color("17282d"))
+		_draw_art_cover(_unit_portrait(unit_id), art)
+		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(art.position - Vector2(5, 5), art.size + Vector2(10, 10)), false)
+		var tx := rect.position.x + 128
+		_text(SERIF_BOLD, str(unit.get("name", unit_id)), Rect2(tx, rect.position.y + 50, 348, 28), 19, INK)
+		_text(SANS, "LEVEL %d  ·  %d STRENGTH" % [game.unit_level(unit_id) + 1, int(unit.get("strength", 0))], Rect2(tx, rect.position.y + 82, 348, 20), 13, TEAL)
+		if state == "ready":
+			_text(SERIF_BOLD, "DRILL COMPLETE \u2014 TAP TO LEVEL UP \u203a", Rect2(tx, rect.position.y + 126, 348, 24), 13, GOLD)
 		else:
 			var left := game.sparring_time_left(i)
 			var ratio := 1.0 - left / GAME_STATE.SPARRING_DURATION
-			var bar := Rect2(rect.position.x + 48, rect.position.y + 126, 400, 16)
+			var bar := Rect2(tx, rect.position.y + 122, 344, 16)
 			draw_rect(bar, Color(0.02, 0.03, 0.035, 0.9))
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), GOLD)
 			draw_rect(bar, Color(GOLD, 0.5), false, 1)
-			_text(SANS, "DRILLING  ·  %d S LEFT" % int(ceil(left)), Rect2(rect.position.x + 20, rect.position.y + 156, 456, 22), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-			_text(SANS, "LEVEL UP when the clock runs out.", Rect2(rect.position.x + 20, rect.position.y + 190, 456, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "DRILLING  ·  %d S LEFT" % int(ceil(left)), Rect2(tx, rect.position.y + 146, 348, 20), 13, GOLD)
+		_text(SANS, "TAP FOR DETAILS \u203a", Rect2(rect.position.x + 18, rect.position.y + 216, 460, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if sparring_pick >= 0:
 		_draw_sparring_picker()
+	if sparring_info >= 0:
+		_draw_sparring_info()
 	if notice != "":
 		_text(SANS, notice, Rect2(500, 900, 1100, 24), 14, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _sp_state(i: int) -> String:
+	game._ensure_sparring()
+	if i < 0 or i >= GAME_STATE.SPARRING_SLOT_COSTS.size():
+		return "locked"
+	if i >= game.sparring_unlocked:
+		return "locked"
+	if str(game.sparring_slots[i].get("unit", "")) == "":
+		return "empty"
+	if game.sparring_ready(i):
+		return "ready"
+	return "drilling"
+
+
+func _sp_info_box() -> Rect2:
+	return Rect2(560, 250, 800, 550)
+
+
+func _sp_info_close() -> Rect2:
+	return Rect2(1308, 264, 40, 36)
+
+
+func _sp_info_action() -> Rect2:
+	return Rect2(600, 640, 720, 56)
+
+
+func _sp_info_closebtn() -> Rect2:
+	return Rect2(600, 712, 720, 44)
+
+
+func _draw_sparring_info() -> void:
+	# BDe UpgradeSlotPopUp: slot state, unit portrait, drill stats, action.
+	var i := sparring_info
+	if i < 0 or i >= GAME_STATE.SPARRING_SLOT_COSTS.size():
+		sparring_info = -1
+		return
+	game._ensure_sparring()
+	var box := _sp_info_box()
+	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.86))
+	_draw_box(box, Color("101d23", 0.98), Color(GOLD, 0.75))
+	_text(SERIF_BOLD, "SLOT %d" % (i + 1), Rect2(box.position.x + 32, box.position.y + 24, 400, 34), 24, GOLD)
+	var close := _sp_info_close()
+	_text(SERIF_BOLD, "\u00d7", Rect2(close.position.x, close.position.y - 4, close.size.x, 40), 28, GOLD if _hovered(close) else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var state := _sp_state(i)
+	if state == "locked":
+		_text(SANS, "LOCKED", Rect2(box.position.x + 40, box.position.y + 110, 720, 44), 34, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "A drill stand waits behind the lock. Unlock it to train one more unit at a time.", Rect2(box.position.x + 80, box.position.y + 174, 640, 46), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		var gate: int = game.sparring_unlock_cost(i) # -1 = chain not ready or cannot afford
+		var reachable: bool = gate >= 0 and i == game.sparring_unlocked
+		if i == game.sparring_unlocked:
+			var price := int(GAME_STATE.SPARRING_SLOT_COSTS[i])
+			draw_texture_rect(ICONS["gold"], Rect2(box.position.x + 300, box.position.y + 254, 34, 34), false)
+			_text(SERIF_BOLD, "%d COINS" % price, Rect2(box.position.x + 346, box.position.y + 252, 300, 38), 24, GOLD)
+			_draw_button(_sp_info_action(), "UNLOCK SLOT", reachable)
+		else:
+			_text(SANS, "Open the previous slot first.", Rect2(box.position.x + 40, box.position.y + 262, 720, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_draw_button(_sp_info_action(), "UNLOCK SLOT", false)
+	elif state == "empty":
+		_text(SANS, "NO UNIT ASSIGNED", Rect2(box.position.x + 40, box.position.y + 110, 720, 40), 28, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		_text_wrap(SANS, "Pick a unit to drill. It trains on a clock and levels up the moment the clock runs out \u2014 come back to collect.", Rect2(box.position.x + 80, box.position.y + 180, 640, 90), 15, INK, 4)
+		_draw_button(_sp_info_action(), "CHOOSE A UNIT", true)
+	else:
+		var unit_id := str(game.sparring_slots[i].get("unit", ""))
+		var unit: Dictionary = game.unit_by_id(unit_id)
+		var rarity := str(unit.get("rarity", "common"))
+		var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+		var art := Rect2(box.position.x + 44, box.position.y + 96, 170, 234)
+		draw_rect(art, Color("17282d"))
+		_draw_art_cover(_unit_portrait(unit_id), art)
+		var art_frame := Rect2(art.position - Vector2(8, 8), art.size + Vector2(16, 16))
+		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), art_frame, false)
+		_draw_frame_beam(art_frame, glow, _rarity_tier(rarity))
+		var tx := box.position.x + 250
+		_text(SERIF_BOLD, str(unit.get("name", unit_id)), Rect2(tx, box.position.y + 104, 500, 38), 26, INK)
+		_text(SANS, "%s  \u00b7  LEVEL %d  \u00b7  %d STRENGTH" % [rarity.to_upper(), game.unit_level(unit_id) + 1, int(unit.get("strength", 0))], Rect2(tx, box.position.y + 152, 500, 22), 13, glow)
+		if state == "ready":
+			_text(SERIF_BOLD, "DRILL COMPLETE", Rect2(tx, box.position.y + 210, 500, 32), 22, GOLD)
+			_text(SANS, "Claim the level-up now.", Rect2(tx, box.position.y + 248, 500, 20), 13, MUTED)
+			_draw_button(_sp_info_action(), "LEVEL UP", true)
+		else:
+			var left := game.sparring_time_left(i)
+			var ratio := 1.0 - left / GAME_STATE.SPARRING_DURATION
+			_text(SANS, "DRILLING", Rect2(tx, box.position.y + 206, 500, 24), 15, GOLD)
+			var bar := Rect2(tx, box.position.y + 238, 470, 18)
+			draw_rect(bar, Color(0.02, 0.03, 0.035, 0.9))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), GOLD)
+			draw_rect(bar, Color(GOLD, 0.5), false, 1)
+			_text(SANS, "%d S LEFT  \u00b7  DRILLS TAKE %d S" % [int(ceil(left)), int(GAME_STATE.SPARRING_DURATION)], Rect2(tx, box.position.y + 266, 470, 22), 13, GOLD)
+			_draw_button(_sp_info_action(), "STILL DRILLING", false)
+	_draw_button(_sp_info_closebtn(), "CLOSE", true)
 
 
 func _sparring_picker_rect(row: int) -> Rect2:
@@ -4369,54 +4572,70 @@ func _desktop_sparring_click(pos: Vector2) -> void:
 			if row >= 10:
 				break
 		return
+	# Slot info popup (BDe UpgradeSlotPopUp) owns its own actions.
+	if sparring_info >= 0:
+		if _sp_info_close().has_point(pos) or _sp_info_closebtn().has_point(pos) \
+				or not _sp_info_box().has_point(pos):
+			sparring_info = -1
+			notice = ""
+			return
+		if _sp_info_action().has_point(pos):
+			var i := sparring_info
+			var state := _sp_state(i)
+			if state == "locked":
+				var outcome: Dictionary = game.unlock_sparring(i)
+				notice = ("Slot %d unlocked." % (i + 1)) if outcome["ok"] else str(outcome["error"])
+				if outcome["ok"]:
+					sparring_info = -1
+			elif state == "empty":
+				sparring_pick = i
+				sparring_info = -1
+				notice = ""
+			elif state == "ready":
+				var claim: Dictionary = game.claim_training(i)
+				if claim["ok"]:
+					notice = "%s LEVELD UP." % str(game.unit_by_id(str(claim["unit"])).get("name", "?"))
+					sparring_info = -1
+				else:
+					notice = str(claim["error"])
+			else:
+				notice = "The drill is still running."
+		return
 	game._ensure_sparring()
 	for i in range(GAME_STATE.SPARRING_SLOT_COSTS.size()):
 		var rect := _sparring_slot_rect(i)
 		if not rect.has_point(pos):
 			continue
-		if i >= game.sparring_unlocked:
-			var outcome: Dictionary = game.unlock_sparring(i)
-			notice = ("Slot %d unlocked." % (i + 1)) if outcome["ok"] else str(outcome["error"])
-			return
-		if str(game.sparring_slots[i].get("unit", "")) == "":
-			sparring_pick = i
-			notice = ""
-			return
-		if game.sparring_ready(i):
-			var outcome: Dictionary = game.claim_training(i)
-			if outcome["ok"]:
-				notice = "%s LEVELD UP." % str(game.unit_by_id(str(outcome["unit"])).get("name", "?"))
-			else:
-				notice = str(outcome["error"])
-			return
-		notice = "The drill is still running."
+		sparring_info = i
+		notice = ""
 		return
 
 
 # --- Market: token crates (pass-10 D) ---------------------------------------
 
-func _market_pack_rect(i: int) -> Rect2:
-	return Rect2(305 + i * 526, 790, 496, 66)
-
-
-func _market_store_rect() -> Rect2:
-	return Rect2(1415, 790, 460, 66)
-
-
 func _draw_market_crates() -> void:
+	# Tokens tab: token packs (BDe ShopPackElement anatomy) + the Shop door.
 	for i in range(GAME_STATE.TOKEN_PACKS.size()):
 		var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
 		var rect := _market_pack_rect(i)
 		var afford: bool = game.coins >= int(pack["price"])
-		_draw_box(rect, Color("16272d"), Color(GOLD, 0.55 if afford else 0.3))
-		_text(SERIF_BOLD, str(pack["name"]), Rect2(rect.position.x + 18, rect.position.y + 10, 300, 24), 16, GOLD)
-		_text(SANS, "%d SUMMON TOKENS" % int(pack["tokens"]), Rect2(rect.position.x + 18, rect.position.y + 38, 300, 18), 12, TEAL)
-		_text(SERIF_BOLD, "%d" % int(pack["price"]), Rect2(rect.position.x + 380, rect.position.y + 12, 96, 30), 20, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-		_text(SANS, "COINS", Rect2(rect.position.x + 380, rect.position.y + 42, 96, 14), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+		draw_rect(rect.grow(5), Color(0, 0, 0, 0.45))
+		_draw_box(rect, Color("16272d"), Color(TEAL, 0.7 if afford else 0.4))
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 26)), Color(TEAL, 0.85))
+		_text(SANS, "TOKEN PACK", Rect2(rect.position.x + 12, rect.position.y + 5, 300, 16), 11, Color("08131a"))
+		_text(SERIF_BOLD, str(pack["name"]), Rect2(rect.position.x + 24, rect.position.y + 48, 432, 34), 24, INK)
+		_text(SERIF_BOLD, "%d" % int(pack["tokens"]), Rect2(rect.position.x + 24, rect.position.y + 94, 240, 52), 40, TEAL)
+		_text(SANS, "SUMMON TOKENS", Rect2(rect.position.x + 24, rect.position.y + 150, 432, 20), 13, MUTED)
+		draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 24, rect.position.y + 176, 30, 30), false)
+		_text(SERIF_BOLD, str(int(pack["price"])), Rect2(rect.position.x + 64, rect.position.y + 174, 160, 34), 22, GOLD)
+		_text(SANS, "COINS", Rect2(rect.position.x + 66, rect.position.y + 206, 160, 16), 10, MUTED)
+		_draw_button(_market_pack_buy(i), "BUY TOKENS", afford)
 	var store := _market_store_rect()
-	_draw_box(store, Color("15262c"), Color(TEAL, 0.7))
-	_text(SERIF_BOLD, "VISIT THE SHOP", Rect2(store.position.x + 20, store.position.y + 10, 420, 24), 17, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Daily gift · weekly bundle · supplies", Rect2(store.position.x + 20, store.position.y + 38, 420, 16), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(store.grow(5), Color(0, 0, 0, 0.45))
+	_draw_box(store, Color("15262c"), Color(TEAL, 0.75 if _hovered(store) else 0.5))
+	_text(SERIF_BOLD, "VISIT THE SHOP", Rect2(store.position.x + 40, store.position.y + 96, store.size.x - 130, 44), 30, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "Daily gift · weekly bundle · road supplies", Rect2(store.position.x + 40, store.position.y + 152, store.size.x - 130, 22), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "\u203a", Rect2(store.end.x - 80, store.position.y + 118, 50, 60), 42, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_desktop_store() -> void:
@@ -4496,50 +4715,62 @@ func _desktop_store_click(pos: Vector2) -> void:
 
 
 func _desktop_shop_click(pos: Vector2) -> void:
-	# Token crates and the shop door come first: they sit below the relics.
-	for i in range(GAME_STATE.TOKEN_PACKS.size()):
-		if _market_pack_rect(i).has_point(pos):
-			var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
-			var outcome: Dictionary = game.buy_token_pack(str(pack["id"]))
-			notice = ("%s: %d tokens acquired." % [str(pack["name"]), int(pack["tokens"])]) if outcome["ok"] else str(outcome["error"])
+	# Tab strip first (BDe TabsPanel).
+	for t in range(2):
+		if _shop_tab_rect(t).has_point(pos):
+			shop_tab = "relics" if t == 0 else "tokens"
+			shop_fx_index = -1
+			notice = ""
 			return
-	if _market_store_rect().has_point(pos):
-		notice = ""
-		modal = "store"
+	if shop_tab == "tokens":
+		for i in range(GAME_STATE.TOKEN_PACKS.size()):
+			if _market_pack_buy(i).has_point(pos):
+				var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
+				var outcome: Dictionary = game.buy_token_pack(str(pack["id"]))
+				notice = ("%s: %d tokens acquired." % [str(pack["name"]), int(pack["tokens"])]) if outcome["ok"] else str(outcome["error"])
+				return
+		if _market_store_rect().has_point(pos):
+			notice = ""
+			modal = "store"
+			return
 		return
 	var all_sale := _shop_sale_items()
-	var page_total := ceili(float(all_sale.size()) / 3.0)
-	if page_total > 1 and Rect2(175, 470, 70, 100).has_point(pos) and shop_page > 0:
+	var page_total := ceili(float(all_sale.size()) / 12.0)
+	if Rect2(860, 866, 56, 40).has_point(pos) and shop_page > 0:
 		shop_page -= 1
+		shop_fx_index = -1
 		_build_shop_showcases()
 		notice = ""
 		return
-	if page_total > 1 and Rect2(1850, 470, 70, 100).has_point(pos) and shop_page < page_total - 1:
+	if Rect2(1244, 866, 56, 40).has_point(pos) and shop_page < page_total - 1:
 		shop_page += 1
+		shop_fx_index = -1
 		_build_shop_showcases()
 		notice = ""
 		return
 	var sale := _shop_page_items()
 	for i in range(sale.size()):
-		var rect := Rect2(305 + i * 526, 330, 496, 430)
-		if Rect2(rect.position.x + 73, 660, 350, 56).has_point(pos):
-			var id: String = sale[i]["id"]
-			if game.artifacts_owned.has(id):
-				notice = "You already own this relic."
-				return
-			var outcome: Dictionary = game.purchase_artifact(id)
-			if outcome["ok"]:
-				notice = "%s acquired and saved." % str(outcome["item"]["name"])
-				shop_fx_index = i
-				shop_fx_t = 0.0
-				if fx != null:
-					fx.coins(Vector2(rect.position.x + 248, 688) + PAGE_CENTER_OFFSET,
-							Vector2(1560, 46), 6)
-					fx.float_text(Vector2(rect.position.x + 248, 636) + PAGE_CENTER_OFFSET,
-							"-%d" % int(outcome["item"].get("price", 0)), Color("df9d8b"), 18)
-			else:
-				notice = str(outcome["error"])
+		if not _market_buy_rect(i).has_point(pos):
+			continue
+		var id: String = sale[i]["id"]
+		if game.artifacts_owned.has(id):
+			notice = "You already own this relic."
 			return
+		var outcome: Dictionary = game.purchase_artifact(id)
+		if outcome["ok"]:
+			notice = "%s acquired and saved." % str(outcome["item"]["name"])
+			shop_fx_index = i
+			shop_fx_t = 0.0
+			var rect := _market_slot_rect(i)
+			if fx != null:
+				fx.coins(Vector2(rect.position.x + 186, rect.position.y + 130) + PAGE_CENTER_OFFSET,
+						Vector2(1560, 46), 6)
+				fx.float_text(Vector2(rect.position.x + 186, rect.position.y + 70) + PAGE_CENTER_OFFSET,
+						"-%d" % int(outcome["item"].get("price", 0)), Color("df9d8b"), 18)
+		else:
+			notice = str(outcome["error"])
+		return
+
 
 # --- Market showcase --------------------------------------------------------
 
@@ -4559,9 +4790,10 @@ func _shop_sale_items() -> Array:
 
 
 func _shop_page_items() -> Array:
+	# BDe market slot grid: twelve slots per page (4 x 3).
 	var sale := _shop_sale_items()
-	var start := shop_page * 3
-	return sale.slice(start, mini(start + 3, sale.size()))
+	var start := shop_page * 12
+	return sale.slice(start, mini(start + 12, sale.size()))
 
 
 func _build_shop_showcases() -> void:
