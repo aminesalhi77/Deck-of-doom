@@ -64,7 +64,10 @@ const DESCRIPTIONS = {
 	"shop": ["Supplies for the road ahead.", "The shop and its economy are not implemented yet."],
 	"quests": ["Every journey begins with a task.", "Quests and rewards are not implemented yet."],
 	"treasure": ["Climb higher into the unknown.", "Treasure Tower is not implemented yet."],
-	"dungeon": ["The depths keep their own secrets.", "Dungeons are not implemented yet."],
+	"dungeon": [
+		"Four elemental wings. Three rooms each. A relic waits beyond the final seal.",
+		"Clear rooms to unlock the next descent; replay cleared rooms for coins.",
+	],
 	"arena": ["Test your deck against rivals.", "Arena battles are not implemented yet."],
 	"town": ["A sanctuary among the ruins.", "Town Hall is not implemented yet."],
 	"guild": ["No one faces the darkness alone.", "Guilds are not implemented yet."],
@@ -97,8 +100,13 @@ var inventory_card_index := 0
 var battle_reward := 0
 var battle_reward_claimed := false
 var battle_reward_pending := false
-# >= 0 while an Ashen Circuit exhibition bout is the active battle (-1 = campaign).
+var battle_reward_gems := 0
+# >= 0 while an Ashen Circuit exhibition bout is the active battle (-1 = campaign/dungeon).
 var battle_arena_tier := -1
+# Dungeon battle context is kept beside the shared reward transaction state.
+var battle_dungeon_id := ""
+var battle_dungeon_floor := -1
+var battle_dungeon_artifact := ""
 var notice := ""
 var native_atmosphere: Object
 
@@ -213,7 +221,8 @@ func _draw_header() -> void:
 		draw_rect(Rect2(x, 34, 104, 42), Color(0.025, 0.04, 0.05, 0.85))
 		draw_rect(Rect2(x, 34, 104, 42), Color(0.54, 0.49, 0.37, 0.45), false, 1)
 		draw_texture_rect(ICONS[resources[i]], Rect2(x + 5, 39, 32, 32), false)
-		_text(SANS, str(game.coins) if i == 0 else "—", Rect2(x + 37, 43, 62, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		var resource_value := str(game.coins) if i == 0 else (str(game.gems) if i == 1 else "—")
+		_text(SANS, resource_value, Rect2(x + 37, 43, 62, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_bottom() -> void:
 	draw_rect(Rect2(0, 1102, 720, 178), Color("101a20"))
@@ -261,6 +270,7 @@ func _title_for(id: String) -> String:
 		"deck": return "YOUR DECK"
 		"inventory": return "INVENTORY"
 		"town": return "TOWN HALL"
+		"dungeon": return "THE DEEP ROADS"
 		"treasure": return "TREASURE TOWER"
 		_: return id.to_upper()
 
@@ -634,35 +644,58 @@ func _reset_battle_reward() -> void:
 	battle_reward = 0
 	battle_reward_claimed = false
 	battle_reward_pending = false
+	battle_reward_gems = 0
+	battle_dungeon_artifact = ""
 
 func _claim_battle_reward() -> bool:
 	if battle.result != "victory":
 		return false
 	if battle_reward_claimed:
 		return true
-	if battle_arena_tier >= 0:
-		# Exhibition purses pay in coins only; stage progress and stars stay untouched.
-		var purse: int = int(GAME_STATE.ARENA_BOUTS[battle_arena_tier]["purse"])
-		if not game.award_coins(purse):
-			battle_reward_pending = true
-			notice = "Reward not saved. Retry or restore your save."
-			return false
-		battle_reward = purse
-		battle_reward_claimed = true
-		battle_reward_pending = false
-		notice = ""
-		return true
+	if battle_dungeon_id != "":
+		_claim_dungeon_reward()
+	elif battle_arena_tier >= 0:
+		_claim_arena_reward()
+	else:
+		_claim_campaign_reward()
+	return battle_reward_claimed
+
+func _claim_dungeon_reward() -> void:
+	var receipt: Dictionary = game.claim_dungeon_victory(battle_dungeon_id, battle_dungeon_floor)
+	if not bool(receipt.get("ok", false)):
+		battle_reward_pending = true
+		notice = str(receipt.get("error", "Dungeon reward could not be saved."))
+		return
+	battle_reward = int(receipt.get("coins", 0))
+	battle_reward_gems = int(receipt.get("gems", 0))
+	battle_dungeon_artifact = str(receipt.get("artifact", ""))
+	battle_reward_claimed = true
+	battle_reward_pending = false
+	notice = ""
+
+func _claim_arena_reward() -> void:
+	# Exhibition purses pay in coins only; stage progress and stars stay untouched.
+	var purse: int = int(GAME_STATE.ARENA_BOUTS[battle_arena_tier]["purse"])
+	if not game.award_coins(purse):
+		battle_reward_pending = true
+		notice = "Reward not saved. Retry or restore your save."
+		return
+	battle_reward = purse
+	battle_reward_claimed = true
+	battle_reward_pending = false
+	notice = ""
+
+func _claim_campaign_reward() -> void:
 	var survivors: int = battle.player_alive_total()
 	var reward: int = game.mark_stage_won(stage_index, survivors)
 	if not game.last_save_ok:
 		battle_reward_pending = true
 		notice = "Reward not saved. Retry or restore your save."
-		return false
+		return
 	battle_reward = reward
 	battle_reward_claimed = true
 	battle_reward_pending = false
 	notice = ""
-	return true
 
 func _inventory_cards() -> Array:
 	var cards: Array = [GAME_STATE.HERO]
