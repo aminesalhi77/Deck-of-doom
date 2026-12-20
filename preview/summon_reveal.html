@@ -9,6 +9,7 @@
   canvas { width: 100vw; height: 100vh; object-fit: cover; display: block; }
   #flash { position: fixed; inset: 0; background: radial-gradient(circle at 50% 62%, rgba(255,232,170,0.95), rgba(242,199,117,0.55) 45%, rgba(20,22,29,0) 80%); opacity: 0; pointer-events: none; }
   #vign { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(6,7,10,0.72) 100%); }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
   #spec { position: fixed; left: 12px; bottom: 8px; color: #5A6478; font: 11px/1.4 monospace; opacity: .8; pointer-events: none; }
 </style>
 </head>
@@ -35,6 +36,7 @@
 -->
 <div id="stage"></div>
 <div id="flash"></div>
+<div id="fade"></div>
 <div id="vign"></div>
 <div id="spec">dark fantasy · summon reveal · 8s · deterministic · <span id="sigil">azure</span></div>
 
@@ -189,33 +191,82 @@ const FRAME_LIGHT_VERT = `
   void main() { v_uv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 // ---------- card face composition (real portrait + real frame + band) ----------
+// The frame PNG has an opaque silhouette with a transparent window; the game
+// (_draw_summon_result) draws art strictly inside that window. We measure the
+// window from the frame's alpha at runtime so art reaches every window edge
+// and never spills outside the frame.
+function measureFrameWindow(frame) {
+  const c = document.createElement('canvas');
+  c.width = frame.width; c.height = frame.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(frame, 0, 0);
+  const { data, width: w, height: h } = g.getImageData(0, 0, c.width, c.height);
+  const a = (x, y) => data[(y * w + x) * 4 + 3];
+  const cx = w >> 1, cy = h >> 1;
+  if (a(cx, cy) >= 40) return { x: 0, y: 0, w, h }; // no window: full frame
+  // flood fill the transparent hole around the centre
+  const seen = new Uint8Array(w * h);
+  const qx = [cx], qy = [cy];
+  seen[cy * w + cx] = 1;
+  let x0 = cx, x1 = cx, y0 = cy, y1 = cy, n = 0;
+  while (qx.length) {
+    const x = qx.pop(), y = qy.pop(); n++;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+    const push = (nx, ny) => {
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+      const k = ny * w + nx;
+      if (seen[k] || a(nx, ny) >= 40) return;
+      seen[k] = 1; qx.push(nx); qy.push(ny);
+    };
+    push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+  }
+  if (n < 64) return { x: 0, y: 0, w, h };
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+function drawCover(g, img, x, y, w, h, bias) {
+  const ir = img.width / img.height, tr = w / h;
+  let sw = img.width, sh = img.height, sx = 0, sy = 0;
+  if (ir > tr) { sw = img.height * tr; sx = (img.width - sw) / 2; }
+  else { sh = img.width / tr; sy = Math.min((img.height - sh) * bias, img.height - sh); }
+  g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
 async function makeFaceTexture(card) {
   const [portrait, frame] = await Promise.all([
     loadImage(`../assets/production/units/${card.id}.png`),
     loadImage(`../assets/cards/frames/unit-${card.rarity}.png`),
   ]);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 704;
+  const W = 512, H = 704;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  g.fillStyle = '#15262c'; g.fillRect(0, 0, 512, 704);
-  // portrait cover (biased top, like _draw_art_cover)
-  const pw = 512, ph = 470;
-  const ir = portrait.width / portrait.height, tr = pw / ph;
-  let sw = portrait.width, sh = portrait.height, sx = 0, sy = 0;
-  if (ir > tr) { sw = portrait.height * tr; sx = (portrait.width - sw) / 2; }
-  else { sh = portrait.width / tr; sy = Math.min((portrait.height - sh) * 0.32, portrait.height - sh); }
-  g.drawImage(portrait, sx, sy, sw, sh, 0, 0, pw, ph);
-  // rarity inner glow line
-  g.strokeStyle = RARITY[card.rarity].css; g.lineWidth = 4; g.strokeRect(10, 10, pw - 20, ph - 20);
-  // name band
-  g.fillStyle = 'rgba(13,26,32,0.92)'; g.fillRect(0, 470, 512, 234);
-  g.fillStyle = '#e9dfcb'; g.font = 'bold 44px "DejaVu Serif", serif'; g.textAlign = 'center';
-  g.fillText(card.name, 256, 536, 470);
-  g.fillStyle = RARITY[card.rarity].css; g.font = '28px "DejaVu Sans", sans-serif';
-  g.fillText(card.rarity.toUpperCase(), 256, 586);
-  g.fillStyle = '#d9b978'; g.font = 'bold 46px "DejaVu Serif", serif';
-  g.fillText(String(card.strength), 256, 654);
-  // real frame on top, stretched
-  g.drawImage(frame, 0, 0, 512, 704);
+  // card body (game draws the same dark rect under the frame)
+  g.fillStyle = '#15262c'; g.fillRect(0, 0, W, H);
+  // exact window of this rarity's frame, in canvas coordinates
+  const fw = frame.width / W, fh = frame.height / H;
+  const m = measureFrameWindow(frame);
+  const win = { x: m.x / (frame.width / W), y: m.y / (frame.height / H),
+                w: m.w / (frame.width / W), h: m.h / (frame.height / H) };
+  // art takes the upper ~66% of the window; the band sits inside the window
+  const artH = win.h * 0.66;
+  drawCover(g, portrait, win.x, win.y, win.w, artH, 0.30);
+  // rarity inner glow line aligned to the window's art edge
+  g.strokeStyle = RARITY[card.rarity].css; g.lineWidth = 3;
+  g.strokeRect(win.x + 1.5, win.y + 1.5, win.w - 3, artH - 3);
+  // name band inside the window (never under the frame border)
+  const bandY = win.y + artH, bandH = win.h - artH;
+  g.fillStyle = 'rgba(13,26,32,0.94)'; g.fillRect(win.x, bandY, win.w, bandH);
+  const cx = win.x + win.w / 2;
+  g.textAlign = 'center';
+  g.fillStyle = '#e9dfcb'; g.font = 'bold 36px "DejaVu Serif", serif';
+  g.fillText(card.name, cx, bandY + bandH * 0.34, win.w - 24);
+  g.fillStyle = RARITY[card.rarity].css; g.font = '22px "DejaVu Sans", sans-serif';
+  g.fillText(card.rarity.toUpperCase(), cx, bandY + bandH * 0.58);
+  g.fillStyle = '#d9b978'; g.font = 'bold 40px "DejaVu Serif", serif';
+  g.fillText(String(card.strength), cx, bandY + bandH * 0.92);
+  // real frame on top
+  g.drawImage(frame, 0, 0, W, H);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -330,7 +381,10 @@ async function build() {
   for (const [rarity, list] of Object.entries(rows)) {
     for (let j = 0; j < list.length; j++) {
       const cd = list[j];
-      const slot = new THREE.Vector3((j - (list.length - 1) / 2) * 2.15, 1.62, ROW_Z[rarity]);
+      // Staircase: far rows sit higher so every card's name band stays
+      // visible (flat rows made front cards cover the ones behind).
+      const slot = new THREE.Vector3((j - (list.length - 1) / 2) * 2.55,
+        1.62 - ROW_Z[rarity] * 0.36, ROW_Z[rarity]);
       const grp = new THREE.Group();
       const front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07),
         new THREE.MeshBasicMaterial({ map: faceTexs[idx], transparent: false }));
@@ -395,6 +449,7 @@ async function build() {
 
 // ---------- timeline ----------
 const flashEl = document.getElementById('flash');
+const fadeEl = document.getElementById('fade');
 function seek(t) {
   t = Math.max(0, Math.min(DUR, t));
 
@@ -402,10 +457,10 @@ function seek(t) {
   const camU = easeInOutSine(span(t, 0, DUR));
   camera.position.set(
     Math.sin(t * 0.35) * 0.24,
-    8.2 - camU * 1.9,
-    13.0 - camU * 3.2
+    9.1 - camU * 1.9,
+    14.0 - camU * 3.2
   );
-  camera.lookAt(0, 1.25, 0.4);
+  camera.lookAt(0, 1.75, 0.4);
   if (window.__camOverride) {
     camera.position.fromArray(window.__camOverride.p);
     camera.lookAt(window.__camOverride.t[0], window.__camOverride.t[1], window.__camOverride.t[2]);
@@ -533,6 +588,8 @@ function seek(t) {
   const flA = span(t, legStart + 0.15, legStart + 0.45);
   const flB = span(t, legStart + 0.45, legStart + 1.25);
   flashEl.style.opacity = String(flA < 1 ? flA * 0.95 : 0.95 * (1 - flB));
+  // settle-to-black at the tail: no hard cut, loops back to the dark open
+  fadeEl.style.opacity = String(span(t, 7.55, 8.0));
 
   renderer.render(scene, camera);
 }

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deck of Doom — Card Enhance (Dark Fantasy upgrade)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0c11; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { width: 100vw; height: 100vh; object-fit: cover; display: block; }
+  #flash { position: fixed; inset: 0; background: radial-gradient(circle at 50% 48%, rgba(255,240,200,0.96), rgba(242,199,117,0.6) 42%, rgba(20,22,29,0) 78%); opacity: 0; pointer-events: none; }
+  #vign { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(6,7,10,0.72) 100%); }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  #spec { position: fixed; left: 12px; bottom: 8px; color: #5A6478; font: 11px/1.4 monospace; opacity: .8; pointer-events: none; }
+</style>
+</head>
+<body>
+<!--
+  PRO 3D ANIMATOR — spec receipt:
+  subject = Deck of Doom card enhance (upgrade) · duration = 8 s @ 30 fps ·
+  style = bible #13 Dark Fantasy · sound = none · output = MP4 + live HTML.
+
+  TIMING SHEET (seconds):
+  | # | action                                    | t        | ease          |
+  | 1 | ambient mist + embers (linear allowed)    | 0.0-8.0  | linear        |
+  | 2 | camera slow push-in + drift (never whip)  | 0.0-8.0  | easeInOutSine |
+  | 3 | rune circle ignites                       | 0.35-1.4 | easeOutCubic  |
+  | 4 | card rises from the circle, settles       | 0.8-1.8  | easeOutCubic  |
+  | 5 | charge: motes spiral in, frame light ramps| 1.8-2.8  | easeInOutCubic|
+  | 6 | enhance flash + shockwave + scale pop     | 2.8-3.2  | easeOutExpo   |
+  | 7 | stat roll: strength +1 x3, gold floaters  | 3.2-5.6  | steps + ease  |
+  | 8 | shine sweep + full frame chase            | 5.6-7.0  | easeInOutSine |
+  | 9 | settle hold + fade to black               | 7.0-8.0  | linear tail   |
+
+  All motion is a pure function of t (window.__seek) — deterministic still
+  mode per skill pipeline (no realtime races).
+-->
+<div id="stage"></div>
+<div id="flash"></div>
+<div id="fade"></div>
+<div id="vign"></div>
+<div id="spec">dark fantasy · card enhance · 8s · deterministic · <span id="cardid">grimoire_wisp</span></div>
+
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+const DUR = 8.0;
+const params = new URLSearchParams(location.search);
+const RARITY = {
+  common:    { hex: 0xa9b9c5, css: '#a9b9c5' },
+  uncommon:  { hex: 0x78ce9b, css: '#78ce9b' },
+  rare:      { hex: 0x66c9e8, css: '#66c9e8' },
+  epic:      { hex: 0xc28fea, css: '#c28fea' },
+  legendary: { hex: 0xf2c775, css: '#f2c775' },
+};
+const FRAME_LIGHT = {
+  common:    { speed: 0.12, intensity: 0.34, trail: 0.10, pulse: 0.05, inner: 0.00, dbl: 0.0 },
+  uncommon:  { speed: 0.16, intensity: 0.50, trail: 0.14, pulse: 0.08, inner: 0.02, dbl: 0.0 },
+  rare:      { speed: 0.21, intensity: 0.68, trail: 0.19, pulse: 0.12, inner: 0.04, dbl: 0.0 },
+  epic:      { speed: 0.27, intensity: 0.92, trail: 0.25, pulse: 0.16, inner: 0.08, dbl: 0.0 },
+  legendary: { speed: 0.34, intensity: 1.25, trail: 0.32, pulse: 0.22, inner: 0.14, dbl: 1.0 },
+};
+
+// ---------- easing (dark-fantasy weights) ----------
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeInOutCubic = x => x < 0.5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const easeInOutSine = x => -(Math.cos(Math.PI * x) - 1) / 2;
+const easeOutExpo = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const span = (t, a, b) => clamp01((t - a) / (b - a));
+
+// ---------- renderer / scene ----------
+const _res = (params.get('res') || '1600x900').split('x');
+const W = parseInt(_res[0], 10) || 1600, H = parseInt(_res[1], 10) || 900;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.getElementById('stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14161D);
+scene.fog = new THREE.FogExp2(0x14161D, 0.052);
+
+const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 80);
+
+const rim = new THREE.DirectionalLight(0x7FD8FF, 1.5);
+rim.position.set(-6, 9, -5); scene.add(rim);
+const sigilL = new THREE.PointLight(0x66c9e8, 0, 18, 1.8); sigilL.position.set(0, 3.2, 0); scene.add(sigilL);
+const emberL = new THREE.PointLight(0xD08770, 14, 16, 1.8); emberL.position.set(-4.2, 1.6, 2.4); scene.add(emberL);
+const emberR = new THREE.PointLight(0xD08770, 12, 16, 1.8); emberR.position.set(4.2, 1.6, 1.2); scene.add(emberR);
+const goldL = new THREE.PointLight(0xFFE3A6, 0, 22, 1.6); goldL.position.set(0, 2.4, 1.4); scene.add(goldL);
+scene.add(new THREE.AmbientLight(0x14161D, 2.2));
+scene.add(new THREE.HemisphereLight(0x2E3440, 0x14161D, 0.5));
+
+// ---------- helpers ----------
+const loadTex = (url) => new Promise((res, rej) => {
+  new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej);
+});
+const loadImage = (url) => new Promise((res, rej) => {
+  const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url;
+});
+function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function stoneTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#232833'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4200; i++) {
+    const v = 30 + Math.random() * 26;
+    g.fillStyle = `rgba(${v},${v + 4},${v + 10},0.5)`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 3, 2 + Math.random() * 3);
+  }
+  g.strokeStyle = 'rgba(12,14,18,0.75)'; g.lineWidth = 2;
+  for (let i = 0; i < 14; i++) {
+    g.beginPath();
+    let x = Math.random() * 512, y = Math.random() * 512;
+    g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 130; y += (Math.random() - 0.5) * 130; g.lineTo(x, y); }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
+}
+
+// ---------- frame-chase light shader ----------
+const FRAME_LIGHT_FRAG = `
+  precision highp float;
+  uniform float u_time, u_speed, u_intensity, u_trail, u_pulse, u_inner, u_dbl, u_off;
+  uniform vec3 u_color;
+  varying vec2 v_uv;
+  float circ(float a, float b) { float d = abs(a - b); return min(d, 1.0 - d); }
+  // continuous perimeter param 0..1 (bottom -> right -> top -> left)
+  float perim(vec2 p) {
+    float dx = p.x, dy = p.y;
+    // pick nearest edge
+    float dl = p.x, dr = 1.0 - p.x, db = p.y, dt = 1.0 - p.y;
+    float m = min(min(dl, dr), min(db, dt));
+    if (m == db) return 0.0 + p.x * 0.25;
+    if (m == dr) return 0.25 + p.y * 0.25;
+    if (m == dt) return 0.50 + (1.0 - p.x) * 0.25;
+    return 0.75 + (1.0 - p.y) * 0.25;
+  }
+  void main() {
+    vec2 q = (v_uv - 0.5) * vec2(0.724, 1.0);   // aspect-corrected (1.5 x 2.07 card)
+    vec2 e = vec2(0.362, 0.5) - abs(q);          // distance to nearest edge per axis
+    float de = min(e.x, e.y);                    // physical border distance
+    float band = 1.0 - smoothstep(0.010, 0.045, de);   // the frame ring
+    band *= smoothstep(0.0, 0.10, e.x + e.y);          // kill corner hot-spots
+    float breath = 1.0 + u_pulse * sin(u_time * 3.4 + u_off * 6.0);
+    float s = perim(v_uv);
+    float hs = fract(u_time * u_speed + u_off);
+    float behind = fract(hs - s);                // how long ago the light passed
+    float head = exp(-pow(circ(s, hs), 2.0) / 0.00045);
+    float tail = exp(-behind / max(u_trail, 0.01)) * step(behind, 0.5) * 0.65;
+    float lum = head + tail;
+    if (u_dbl > 0.5) {
+      float hs2 = fract(hs + 0.5);
+      lum += exp(-pow(circ(s, hs2), 2.0) / 0.00045) * 0.85
+           + exp(-fract(hs2 - s) / max(u_trail, 0.01)) * step(fract(hs2 - s), 0.5) * 0.5;
+    }
+    float glow = band * lum * u_intensity * breath;
+    // white-hot core inside the colored halo
+    float core = band * head * u_intensity * 0.8;
+    vec3 col = u_color * glow + vec3(1.0) * core * 0.35;
+    // epic+ get a faint inner wash
+    float fill = (1.0 - smoothstep(0.0, 0.42, length(q))) * u_inner * breath;
+    col += u_color * fill;
+    float a = clamp(glow + core * 0.6 + fill, 0.0, 1.0);
+    gl_FragColor = vec4(col, a);
+  }`;
+const FRAME_LIGHT_VERT = `
+  varying vec2 v_uv;
+  void main() { v_uv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+
+// ---------- card face composition (window-measured, game parity) ----------
+function measureFrameWindow(frame) {
+  const c = document.createElement('canvas');
+  c.width = frame.width; c.height = frame.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(frame, 0, 0);
+  const { data, width: w, height: h } = g.getImageData(0, 0, c.width, c.height);
+  const a = (x, y) => data[(y * w + x) * 4 + 3];
+  const cx = w >> 1, cy = h >> 1;
+  if (a(cx, cy) >= 40) return { x: 0, y: 0, w, h };
+  const seen = new Uint8Array(w * h);
+  const qx = [cx], qy = [cy];
+  seen[cy * w + cx] = 1;
+  let x0 = cx, x1 = cx, y0 = cy, y1 = cy, n = 0;
+  while (qx.length) {
+    const x = qx.pop(), y = qy.pop(); n++;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+    const push = (nx, ny) => {
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+      const k = ny * w + nx;
+      if (seen[k] || a(nx, ny) >= 40) return;
+      seen[k] = 1; qx.push(nx); qy.push(ny);
+    };
+    push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+  }
+  if (n < 64) return { x: 0, y: 0, w, h };
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+function drawCover(g, img, x, y, w, h, bias) {
+  const ir = img.width / img.height, tr = w / h;
+  let sw = img.width, sh = img.height, sx = 0, sy = 0;
+  if (ir > tr) { sw = img.height * tr; sx = (img.width - sw) / 2; }
+  else { sh = img.width / tr; sy = Math.min((img.height - sh) * bias, img.height - sh); }
+  g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+async function makeFaceTexture(card, str) {
+  const [portrait, frame] = await Promise.all([
+    loadImage(`../assets/production/units/${card.id}.png`),
+    loadImage(`../assets/cards/frames/unit-${card.rarity}.png`),
+  ]);
+  const CW = 512, CH = 704;
+  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const g = c.getContext('2d');
+  g.fillStyle = '#15262c'; g.fillRect(0, 0, CW, CH);
+  const m = measureFrameWindow(frame);
+  const win = { x: m.x / (frame.width / CW), y: m.y / (frame.height / CH),
+                w: m.w / (frame.width / CW), h: m.h / (frame.height / CH) };
+  const artH = win.h * 0.66;
+  drawCover(g, portrait, win.x, win.y, win.w, artH, 0.30);
+  g.strokeStyle = RARITY[card.rarity].css; g.lineWidth = 3;
+  g.strokeRect(win.x + 1.5, win.y + 1.5, win.w - 3, artH - 3);
+  const bandY = win.y + artH, bandH = win.h - artH;
+  g.fillStyle = 'rgba(13,26,32,0.94)'; g.fillRect(win.x, bandY, win.w, bandH);
+  const cx = win.x + win.w / 2;
+  g.textAlign = 'center';
+  g.fillStyle = '#e9dfcb'; g.font = 'bold 36px "DejaVu Serif", serif';
+  g.fillText(card.name, cx, bandY + bandH * 0.34, win.w - 24);
+  g.fillStyle = RARITY[card.rarity].css; g.font = '22px "DejaVu Sans", sans-serif';
+  g.fillText(card.rarity.toUpperCase(), cx, bandY + bandH * 0.58);
+  g.fillStyle = '#d9b978'; g.font = 'bold 40px "DejaVu Serif", serif';
+  g.fillText(String(str ?? card.strength), cx, bandY + bandH * 0.92);
+  g.drawImage(frame, 0, 0, CW, CH);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- "+1" floater sprite ----------
+function makeFloater(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.font = 'bold 72px "DejaVu Serif", serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = 'rgba(255,227,166,0.9)'; g.shadowBlur = 18;
+  g.fillStyle = '#ffe3a6';
+  g.fillText(text, 128, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0 }));
+  s.scale.set(1.35, 0.68, 1);
+  return s;
+}
+
+// ---------- state ----------
+let card, grp, front, lightMesh, shineMesh, shockRing, shadow;
+let faceTexs = [];          // strength roll textures (str-3 .. str)
+const floaters = [];
+const motes = [];
+let runeRing, mistSprites = [], embers = null;
+let cardData = null;
+
+async function build() {
+  cardData = await (await fetch('./cards.json')).json();
+  const wanted = params.get('id');
+  card = cardData.find(c => c.id === wanted) || cardData.find(c => c.rarity === 'epic') || cardData[0];
+  document.getElementById('cardid').textContent = card.id;
+
+  const [backTex, runeTex, shockTex] = await Promise.all([
+    loadTex('../assets/production/fx/fx-card-back.png'),
+    loadTex('../assets/production/summon/summon-circle.png'),
+    loadTex('../assets/production/fx/fx-shockwave.png'),
+  ]);
+
+  // ground + rune circle
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(34, 48),
+    new THREE.MeshStandardMaterial({ map: stoneTexture(), color: 0x2E3440, roughness: 0.92, metalness: 0.05 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+  runeRing = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 5.6),
+    new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  runeRing.rotation.x = -Math.PI / 2; runeRing.position.y = 0.02;
+  scene.add(runeRing);
+
+  // mist
+  const mistTex = radialTex('rgba(120,140,160,0.24)', 'rgba(120,140,160,0)');
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.5 }));
+    s.scale.set(14 + i * 3, 5.5, 1);
+    s.position.set(-10 + i * 5, 1.2 + (i % 2), -6 - (i % 3) * 2.5);
+    scene.add(s); mistSprites.push(s);
+  }
+
+  // embers
+  {
+    const N = 240, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) { pos[i*3] = (Math.random()-0.5)*22; pos[i*3+1] = Math.random()*7; pos[i*3+2] = (Math.random()-0.5)*16; seed[i] = Math.random(); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uT: { value: 0 } },
+      vertexShader: `
+        attribute float aSeed; uniform float uT; varying float vA;
+        void main() {
+          vec3 p = position;
+          p.y = mod(p.y + uT * (0.35 + aSeed * 0.5), 7.0);
+          p.x += sin(uT * 0.6 + aSeed * 40.0) * 0.35;
+          vA = 0.35 + 0.65 * fract(aSeed * 7.31 + uT * 0.2);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = min((1.5 + aSeed * 2.0) * (140.0 / -mv.z), 22.0);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main() {
+          vec2 uv = gl_PointCoord - 0.5;
+          float d = smoothstep(0.5, 0.0, length(uv));
+          gl_FragColor = vec4(1.0, 0.66, 0.45, d * vA * 0.85);
+        }`,
+    });
+    embers = new THREE.Points(geo, mat); scene.add(embers);
+  }
+
+  // ---- the card ----
+  const str0 = Math.max(1, (card.strength || 10) - 3);   // roll str0 .. card.strength
+  faceTexs = await Promise.all([0, 1, 2, 3].map(k => makeFaceTexture(card, Math.min(str0 + k, card.strength))));
+
+  grp = new THREE.Group();
+  front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07),
+    new THREE.MeshBasicMaterial({ map: faceTexs[0] }));
+  front.position.z = 0.006;
+  const fl = FRAME_LIGHT[card.rarity];
+  lightMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07), new THREE.ShaderMaterial({
+    vertexShader: FRAME_LIGHT_VERT, fragmentShader: FRAME_LIGHT_FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      u_time: { value: 0 }, u_speed: { value: fl.speed }, u_intensity: { value: fl.intensity },
+      u_trail: { value: fl.trail }, u_pulse: { value: fl.pulse }, u_inner: { value: fl.inner },
+      u_dbl: { value: fl.dbl }, u_off: { value: 0.0 },
+      u_color: { value: new THREE.Color(RARITY[card.rarity].hex) },
+    },
+  }));
+  lightMesh.position.z = 0.014;
+  grp.add(front, lightMesh);
+
+  // shine sweep (BDe ShineAnimation: masked diagonal band, additive)
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 256, 0);
+    gr.addColorStop(0.00, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.40, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.50, 'rgba(255,246,224,0.85)');
+    gr.addColorStop(0.60, 'rgba(255,255,255,0)');
+    gr.addColorStop(1.00, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    shineMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.07),
+      new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+    shineMesh.rotation.z = 0.45;
+    shineMesh.position.z = 0.02;
+    grp.add(shineMesh);
+  }
+  grp.position.set(0, 1.55, 0);
+  scene.add(grp);
+
+  // shadow
+  const shadowTex = radialTex('rgba(0,0,0,0.65)', 'rgba(0,0,0,0)');
+  shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9),
+    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0 }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, 0.03, 0);
+  scene.add(shadow);
+
+  // shockwave ring (floor)
+  shockRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: shockTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, color: RARITY[card.rarity].hex }));
+  shockRing.rotation.x = -Math.PI / 2; shockRing.position.y = 0.08;
+  scene.add(shockRing);
+
+  // charge motes: deterministic spiral paths into the card
+  for (let i = 0; i < 28; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: radialTex('rgba(255,232,178,0.95)', 'rgba(255,232,178,0)'),
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    s.scale.set(0.16, 0.16, 1);
+    s.userData = { a0: (i / 28) * Math.PI * 2, r: 3.2 + (i % 5) * 0.4, h: 0.4 + (i % 7) * 0.42, ph: i * 0.37 };
+    scene.add(s); motes.push(s);
+  }
+
+  // +1 floaters (one per roll tick)
+  for (let k = 0; k < 3; k++) {
+    const f = makeFloater('+1');
+    f.position.set(0, 2.4, 0.3);
+    scene.add(f); floaters.push(f);
+  }
+}
+
+// ---------- timeline ----------
+const flashEl = document.getElementById('flash');
+const fadeEl = document.getElementById('fade');
+const TICKS = [3.4, 4.2, 5.0];
+function seek(t) {
+  t = Math.max(0, Math.min(DUR, t));
+
+  // camera: slow push-in + subtle drift
+  const camU = easeInOutSine(span(t, 0, DUR));
+  camera.position.set(
+    Math.sin(t * 0.35) * 0.14,
+    4.45 - camU * 0.5,
+    6.5 - camU * 0.9
+  );
+  camera.lookAt(0, 1.58, 0);
+  if (window.__camOverride) {
+    camera.position.fromArray(window.__camOverride.p);
+    camera.lookAt(window.__camOverride.t[0], window.__camOverride.t[1], window.__camOverride.t[2]);
+  }
+
+  // rune ignite
+  const ignite = easeOutCubic(span(t, 0.35, 1.4));
+  runeRing.material.opacity = 0.30 + 0.55 * ignite + 0.06 * Math.sin(t * 3.1);
+  runeRing.material.color.setHex(RARITY[card.rarity].hex);
+  runeRing.rotation.z = -t * 0.12;
+  sigilL.intensity = ignite * 7;
+  sigilL.color.setHex(RARITY[card.rarity].hex);
+  emberL.intensity = 14 + Math.sin(t * 5.1) * 1.6 + ignite * 3;
+  emberR.intensity = 12 + Math.sin(t * 4.3 + 2) * 1.4;
+
+  // charge window + tick pulses
+  const charge = easeInOutCubic(span(t, 1.8, 2.8));
+  let tickPulse = 0;
+  for (const tk of TICKS) tickPulse += Math.max(0, 1 - span(t, tk, tk + 0.45));
+  const flashA = span(t, 2.8, 3.05);
+  const flashB = span(t, 3.05, 3.75);
+  const flashNow = flashA < 1 ? flashA * 0.92 : 0.92 * (1 - flashB);
+  goldL.intensity = charge * 26 + tickPulse * 18 + flashNow * 40;
+
+  // mist + embers
+  mistSprites.forEach((s, i) => {
+    s.position.x = ((-10 + i * 5) + t * (0.22 + i * 0.04) + 14) % 28 - 14;
+    s.material.opacity = 0.4 + 0.14 * Math.sin(t * 0.5 + i);
+  });
+  if (embers) embers.material.uniforms.uT.value = t;
+
+  // ---- card ----
+  const rise = easeOutCubic(span(t, 0.8, 1.8));
+  const bob = t > 1.8 ? Math.sin(t * 1.3) * 0.035 : 0;
+  grp.position.y = -1.3 + rise * 2.85 + bob;
+  const pop = span(t, 2.9, 3.1), popBack = span(t, 3.1, 3.45);
+  const popS = pop < 1 ? 1 + easeOutExpo(pop) * 0.10 : 1.10 - easeOutCubic(popBack) * 0.10;
+  const breathe = 1 + charge * 0.02 * Math.sin(t * 4.0);
+  grp.scale.setScalar(rise < 1 ? 0.62 + 0.38 * rise : popS * breathe);
+  grp.rotation.y = Math.sin(t * 0.5) * 0.05;
+  grp.visible = t >= 0.8;
+  shadow.material.opacity = rise * 0.55;
+
+  // strength roll: swap pre-baked textures at each tick
+  const str0 = Math.max(1, (card.strength || 10) - 3);
+  let step = 0;
+  for (const tk of TICKS) if (t >= tk) step++;
+  front.material.map = faceTexs[Math.min(step, 3)];
+  front.material.needsUpdate = true;
+
+  // frame light: base + charge ramp + tick spikes
+  const fl = FRAME_LIGHT[card.rarity];
+  lightMesh.material.uniforms.u_time.value = t;
+  lightMesh.material.uniforms.u_intensity.value =
+    fl.intensity * (1 + charge * 0.40 + tickPulse * 0.60 + flashNow * 1.1);
+
+  // shine sweep 5.6 -> 7.0
+  const shine = span(t, 5.6, 7.0);
+  shineMesh.material.opacity = shine > 0 && shine < 1 ? Math.sin(Math.PI * shine) * 0.75 : 0;
+  shineMesh.material.map.offset.x = -1.2 + shine * 2.4;
+
+  // charge motes spiral inward (1.8 -> 3.0), settle drift after
+  motes.forEach((s, i) => {
+    const u = span(t, 1.7 + (i % 5) * 0.06, 2.85);
+    const d = s.userData;
+    const r = d.r * (1 - easeInOutCubic(u));
+    const a = d.a0 + t * 1.4 + d.ph;
+    s.position.set(Math.cos(a) * r, 1.55 + d.h * (1 - u) * Math.sin(t * 2 + d.ph), Math.sin(a) * r * 0.6 + 0.4);
+    const after = span(t, 3.2, 4.2);
+    s.material.opacity = u > 0 && u < 1 ? Math.sin(Math.PI * u) * 0.9
+      : (t >= 2.85 && t < 3.2 ? 0.9 * (1 - span(t, 2.85, 3.2)) : 0.25 * (1 - after) * (t > 3.2 ? 1 : 0));
+  });
+
+  // shockwave at the flash
+  const ra = span(t, 2.8, 3.9);
+  const rs = 1.4 + easeOutCubic(ra) * 6.5;
+  shockRing.scale.set(rs, rs, 1);
+  shockRing.material.opacity = ra > 0 && ra < 1 ? 0.85 * (1 - ra) : 0;
+
+  // +1 floaters at each tick
+  floaters.forEach((f, k) => {
+    const tk = TICKS[k];
+    const u = span(t, tk, tk + 0.8);
+    if (u > 0 && u < 1) {
+      f.position.set(0.75, 2.15 + easeOutCubic(u) * 0.9, 0.35);
+      f.material.opacity = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.95;
+      f.scale.setScalar(0.7 + easeOutCubic(Math.min(1, u * 2)) * 0.45);
+    } else f.material.opacity = 0;
+  });
+
+  // DOM overlays
+  flashEl.style.opacity = String(flashNow);
+  fadeEl.style.opacity = String(span(t, 7.55, 8.0));
+
+  renderer.render(scene, camera);
+}
+
+// ---------- modes ----------
+await build();
+window.__dbg = () => ({ id: card.id, rarity: card.rarity, strength: card.strength, steps: faceTexs.length });
+document.getElementById('cardid').textContent = card.id;
+window.__ready = true;
+if (params.get('still') === '1') {
+  const t = parseFloat(params.get('t') || '0');
+  seek(t);
+  window.__seek = (tt) => seek(tt);
+} else {
+  const t0 = performance.now();
+  const loop = () => { seek(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); };
+  loop();
+  window.__seek = seek;
+}
+</script>
+</body>
+</html>
