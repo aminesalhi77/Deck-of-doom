@@ -241,6 +241,7 @@ var sparring_info := -1                  # slot info popup open (BDe UpgradeSlot
 const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
 # Batch-1 starter portraits (ART_DIRECTION.md): BDe-style busts, wired with
 # an aspect-cover draw so vertical art never squashes in wide wells.
+const HOLLOW_PORTRAIT := preload("res://assets/cards/portraits/hollow.png")
 const UNIT_PORTRAITS := {
 	"wayfarer": preload("res://assets/production/units/wayfarer.png"),
 	"warden": preload("res://assets/production/units/warden.png"),
@@ -484,6 +485,8 @@ var arena_totem_spin: Node3D = null
 # Market showcase pedestals and the purchase celebration.
 var shop_showcases: Array = []
 var shop_page := 0
+var inventory_relic_page := 0            # relic grid page (6 per page, overflow fix)
+var town_tab := 0                        # TownHallWindow-style tabs: 0 services, 1 records, 2 factions
 var shop_tab := "relics"  # Black Deck MarketWindow tabs: relics grid | token packs
 var shop_fx_index := -1
 var shop_fx_t := 0.0
@@ -775,6 +778,20 @@ func _world_marker_position(place: Dictionary) -> Vector2:
 	var panel := _world_panel_rect(int(place["page"]))
 	return panel.position + Vector2(local.x / 1138.0 * panel.size.x, local.y)
 
+func _world_visible_places() -> Array:
+	# Places on the page currently under the viewport (matches the EXPLORE label).
+	var page_idx := 0 if world_offset < 360 else 1
+	var out: Array = []
+	for place in WORLD_PLACES:
+		if int(place["page"]) == page_idx:
+			out.append(place)
+	return out
+
+
+func _world_place_row_rect(i: int) -> Rect2:
+	return Rect2(1505.0, 762.0 + float(i) * 30.0, 348.0, 28.0)
+
+
 func _world_atmosphere_state() -> Vector3:
 	if native_atmosphere != null:
 		return native_atmosphere.sample(elapsed, world_offset, game.reduced_motion)
@@ -817,11 +834,22 @@ func _draw_desktop_world() -> void:
 	_text(SANS, "Drag the world or use the arrows.", Rect2(1505, 452, 335, 23), 13, MUTED)
 	_draw_button(Rect2(1505, 510, 160, 60), "‹  WILDS", false)
 	_draw_button(Rect2(1680, 510, 172, 60), "TOWN  ›", false)
-	draw_line(Vector2(1505, 628), Vector2(1853, 628), Color(GOLD, 0.3), 1)
-	_text(SANS, "NEXT OBJECTIVE", Rect2(1505, 660, 330, 20), 11, GOLD)
+	draw_line(Vector2(1505, 612), Vector2(1853, 612), Color(GOLD, 0.3), 1)
+	_text(SANS, "NEXT OBJECTIVE", Rect2(1505, 626, 330, 18), 11, GOLD)
 	var objective: String = "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else str(GAME_STATE.STAGES[game.completed]["name"])
-	_text(SERIF, objective, Rect2(1505, 690, 335, 30), 18, INK)
-	_text(SANS, "Open Campaign to continue.", Rect2(1505, 734, 335, 22), 13, MUTED)
+	_text(SERIF, objective, Rect2(1505, 652, 335, 30), 18, INK)
+	_text(SANS, "Open Campaign to continue.", Rect2(1505, 688, 335, 22), 13, MUTED)
+	# BDe MainMenuWindow button board: one row per place on this page.
+	draw_line(Vector2(1505, 724), Vector2(1853, 724), Color(GOLD, 0.3), 1)
+	_text(SANS, "PLACES", Rect2(1505, 738, 330, 18), 11, GOLD)
+	var places := _world_visible_places()
+	for i in range(places.size()):
+		var row := _world_place_row_rect(i)
+		var row_hover := _hovered(row)
+		draw_rect(row, Color(GOLD, 0.10) if row_hover else Color(0.02, 0.03, 0.035, 0.55))
+		draw_rect(row, Color(GOLD, 0.55 if row_hover else 0.22), false, 1)
+		_text(SERIF_BOLD, str(places[i]["label"]), Rect2(row.position.x + 12, row.position.y + 6, 270, 18), 12, GOLD if row_hover else INK)
+		_text(SANS, "\u203a", Rect2(row.position.x + 304, row.position.y + 3, 32, 20), 15, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _world_source_rect(texture: Texture2D, panel: Rect2) -> Rect2:
 	var texture_size := texture.get_size()
@@ -1816,8 +1844,11 @@ func _draw_desktop_inventory() -> void:
 	for artifact in GAME_STATE.ARTIFACTS:
 		if game.artifacts_owned.has(str(artifact["id"])):
 			relics.append(artifact)
-	for i in range(relics.size()):
-		var item: Dictionary = relics[i]
+	var relic_page_total := maxi(1, ceili(float(relics.size()) / 6.0))
+	inventory_relic_page = clampi(inventory_relic_page, 0, relic_page_total - 1)
+	var page_relics: Array = relics.slice(inventory_relic_page * 6, inventory_relic_page * 6 + 6)
+	for i in range(page_relics.size()):
+		var item: Dictionary = page_relics[i]
 		var id: String = item["id"]
 		var rect := Rect2(305 + i * 263, 391, 250, 375)
 		var level := int(game.upgrades.get(id, 0))
@@ -1865,6 +1896,10 @@ func _draw_desktop_inventory() -> void:
 		var cost: int = game.upgrade_cost(id)
 		_draw_button(Rect2(rect.position.x + 20, 700, 210, 48), "MAX LEVEL" if cost < 0 else "UPGRADE  ·  %d" % cost, false)
 	_text(SANS, "%d COINS" % game.coins, Rect2(305, 839, 450, 24), 15, GOLD)
+	if relic_page_total > 1:
+		_draw_button(Rect2(770, 832, 48, 40), "\u2039", inventory_relic_page > 0)
+		_text(SANS, "PAGE %d / %d" % [inventory_relic_page + 1, relic_page_total], Rect2(830, 840, 200, 24), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_button(Rect2(1040, 832, 48, 40), "\u203a", inventory_relic_page < relic_page_total - 1)
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 885, 1200, 24), 13, MUTED)
 	# Relic ledger: fills the open right side with collection bookkeeping.
@@ -2043,10 +2078,10 @@ func _update_town(delta: float) -> void:
 
 func _town_services() -> Array:
 	return [
-		[Rect2(830, 300, 500, 265), "campaign"],
-		[Rect2(1360, 300, 500, 265), "inventory"],
-		[Rect2(830, 585, 500, 265), "shop"],
-		[Rect2(1360, 585, 500, 265), "summon"],
+		[Rect2(305, 360, 760, 270), "campaign"],
+		[Rect2(1110, 360, 760, 270), "inventory"],
+		[Rect2(305, 650, 760, 270), "shop"],
+		[Rect2(1110, 650, 760, 270), "summon"],
 	]
 
 func _town_stats() -> Dictionary:
@@ -2062,30 +2097,33 @@ func _town_stats() -> Dictionary:
 func _draw_desktop_town() -> void:
 	_draw_page_backdrop(TOWN_HALL)
 	_section_header("THE TOWN HALL", "Shelter on the Ashen Road", "Records of your expedition and the services that keep it moving.")
-	# Records panel with the rotating 3D medallion trophy.
-	_draw_box(Rect2(305, 300, 470, 550), Color("101d23", 0.94), Color(GOLD, 0.45))
-	_text(SERIF_BOLD, "RECORDS OF THE ROAD", Rect2(325, 320, 430, 30), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	if town_viewport != null:
-		draw_texture_rect(town_viewport.get_texture(), Rect2(325, 356, 430, 250), false)
-	var stats := _town_stats()
-	var rows := [
-		["STARS EARNED", "%d / 18" % int(stats["stars"])],
-		["STAGES CLEARED", "%d / %d" % [int(stats["cleared"]), GAME_STATE.STAGES.size()]],
-		["COLLECTION", "%d / %d UNITS" % [int(stats["owned"]), game.all_units().size()]],
-		["RITES PERFORMED", str(int(stats["rites"]))],
-		["RELICS RECOVERED", "%d / %d" % [int(stats["relics"]), GAME_STATE.ARTIFACTS.size()]],
-	]
-	for i in range(rows.size()):
-		var y := 622 + i * 44
-		_text(SANS, str(rows[i][0]), Rect2(335, y, 250, 22), 12, MUTED)
-		_text(SERIF_BOLD, str(rows[i][1]), Rect2(575, y - 3, 180, 25), 15, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-		draw_line(Vector2(335, y + 30), Vector2(745, y + 30), Color(GOLD, 0.18), 1)
-	# Four service cards.
+	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# BDe TownHallWindow: SwapStateButton tab strip with one panel per tab.
+	var tabs := ["SERVICES", "RECORDS", "FACTIONS"]
+	for t in range(3):
+		var tab := _town_tab_rect(t)
+		var active: bool = town_tab == t
+		var tab_hover: bool = not active and _hovered(tab)
+		_draw_box(tab, Color("1c3138") if active else Color("15272d" if tab_hover else "101d23", 0.9),
+				Color(GOLD, 0.85 if active else (0.6 if tab_hover else 0.35)))
+		_text(SERIF_BOLD, tabs[t], Rect2(tab.position.x, tab.position.y + 10, tab.size.x, 26), 15,
+				GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if town_tab == 0:
+		_draw_town_services()
+	elif town_tab == 1:
+		_draw_town_records()
+	else:
+		_draw_town_factions()
+	if notice != "":
+		_text(SANS, notice, Rect2(305, 944, 1545, 22), 13, Color("e6ad94"))
+
+
+func _draw_town_services() -> void:
 	var services := [
-		["WAR TABLE", "Plan the next stage push.", "campaign", "campaign"],
-		["FORGE", "Equip and upgrade relics.", "forge", "inventory"],
-		["QUARTERMASTER", "Trade coins for relics.", "shop", "shop"],
-		["THE SIGIL SUMMONS", "Four banners, four pities.", "summon", "summon"],
+		["WAR TABLE", "Plan the next stage push.", "campaign"],
+		["FORGE", "Equip and upgrade relics.", "forge"],
+		["QUARTERMASTER", "Trade coins for relics.", "shop"],
+		["THE SIGIL SUMMONS", "Four banners, four pities.", "summon"],
 	]
 	for i in range(services.size()):
 		var entry: Array = services[i]
@@ -2095,49 +2133,93 @@ func _draw_desktop_town() -> void:
 			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-24, -18), rect.size + Vector2(48, 40)), false, Color(1, 0.86, 0.55, 0.16))
 		var hovered := _hovered(rect)
 		_draw_box(rect, Color("1e3439") if hovered else Color("16272d"), Color(GOLD, 0.85) if hovered else Color(GOLD, 0.5))
-		draw_texture_rect(ICONS.get(str(entry[2]), ICONS["town"]), Rect2(rect.position.x + 175, rect.position.y + 30, 150, 150), false, Color(1, 1, 1, 0.95))
-		_text(SERIF_BOLD, str(entry[0]), Rect2(rect.position.x + 20, rect.position.y + 190, rect.size.x - 40, 30), 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, str(entry[1]), Rect2(rect.position.x + 20, rect.position.y + 224, rect.size.x - 40, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "OPEN  ›", Rect2(rect.position.x + 20, rect.position.y + 12, rect.size.x - 40, 20), 11, TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Faction bindings (pass-10 G): a % Strength boost for every element.
-	_text(SANS, "FACTION BINDINGS  ·  each level grants +2%% Strength to that element", Rect2(830, 844, 1040, 18), 12, TEAL)
+		draw_texture_rect(ICONS.get(str(entry[2]), ICONS["town"]), Rect2(rect.position + Vector2(44, 60), Vector2(150, 150)), false, Color(1, 1, 1, 0.95))
+		_text(SERIF_BOLD, str(entry[0]), Rect2(rect.position.x + 234, rect.position.y + 64, 490, 34), 24, INK)
+		_text(SANS, str(entry[1]), Rect2(rect.position.x + 234, rect.position.y + 110, 490, 24), 14, MUTED)
+		draw_line(Vector2(rect.position.x + 234, rect.position.y + 156),
+				Vector2(rect.position.x + 716, rect.position.y + 156), Color(GOLD, 0.3), 1)
+		_text(SANS, "OPEN  \u203a", Rect2(rect.position.x + 234, rect.position.y + 186, 490, 22), 13, TEAL)
+
+
+func _draw_town_records() -> void:
+	_draw_box(Rect2(505, 360, 920, 460), Color("101d23", 0.94), Color(GOLD, 0.45))
+	_text(SERIF_BOLD, "RECORDS OF THE ROAD", Rect2(545, 388, 840, 34), 22, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	if town_viewport != null:
+		draw_texture_rect(town_viewport.get_texture(), Rect2(545, 444, 380, 300), false)
+	_text(SANS, "The road remembers.", Rect2(545, 756, 380, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var stats := _town_stats()
+	var rows := [
+		["STARS EARNED", "%d / 18" % int(stats["stars"])],
+		["STAGES CLEARED", "%d / %d" % [int(stats["cleared"]), GAME_STATE.STAGES.size()]],
+		["COLLECTION", "%d / %d UNITS" % [int(stats["owned"]), game.all_units().size()]],
+		["RITES PERFORMED", str(int(stats["rites"]))],
+		["RELICS RECOVERED", "%d / %d" % [int(stats["relics"]), GAME_STATE.ARTIFACTS.size()]],
+	]
+	for i in range(rows.size()):
+		var y := 456 + i * 52
+		_text(SANS, str(rows[i][0]), Rect2(975, y, 280, 22), 13, MUTED)
+		_text(SERIF_BOLD, str(rows[i][1]), Rect2(1235, y - 4, 150, 28), 17, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		draw_line(Vector2(975, y + 34), Vector2(1385, y + 34), Color(GOLD, 0.22), 1)
+
+
+func _draw_town_factions() -> void:
+	# Faction bindings: a % Strength boost for every element, two per row.
+	_text(SANS, "FACTION BINDINGS  ·  each level grants +2% Strength to that element", Rect2(305, 352, 1400, 20), 13, TEAL)
 	for i in range(GAME_STATE.FACTIONS.size()):
 		var element: String = GAME_STATE.FACTIONS[i]
 		var rect := _faction_rect(i)
 		var level := game.faction_level(element)
 		var maxed: bool = game.faction_cost(element) == -1
 		var afford: bool = not maxed and game.coins >= game.faction_cost(element)
-		_draw_box(rect, Color("16272d"), Color(ELEMENT_TINTS.get(element, GOLD), 0.7))
-		_text(SERIF_BOLD, str(GAME_STATE.FACTION_NAMES.get(element, element.to_upper())), Rect2(rect.position.x + 16, rect.position.y + 8, 200, 24), 16, Color(ELEMENT_TINTS.get(element, GOLD)))
-		_text(SANS, "LVL %d  ·  +%d%% STRENGTH" % [level, game.faction_boost(element)], Rect2(rect.position.x + 16, rect.position.y + 40, 240, 20), 13, TEAL)
+		var tint: Color = ELEMENT_TINTS.get(element, GOLD)
+		_draw_box(rect, Color("16272d"), Color(tint, 0.7))
+		_text(SERIF_BOLD, str(GAME_STATE.FACTION_NAMES.get(element, element.to_upper())), Rect2(rect.position.x + 28, rect.position.y + 26, 420, 32), 24, tint)
+		_text(SANS, "LVL %d  /  %d" % [level, GAME_STATE.FACTION_MAX_LEVEL], Rect2(rect.position.x + 28, rect.position.y + 70, 300, 24), 14, MUTED)
+		_text(SANS, "+%d%% STRENGTH TO EVERY %s UNIT" % [game.faction_boost(element), str(element).to_upper()], Rect2(rect.position.x + 28, rect.position.y + 108, 560, 24), 14, TEAL)
+		_text(SANS, "Bindings persist with your save and stack with relic bonuses.", Rect2(rect.position.x + 28, rect.position.y + 144, 560, 22), 12, MUTED)
+		# Big level anchor on the right (BDe stat block).
+		_text(SERIF_BOLD, str(level), Rect2(rect.position.x + 560, rect.position.y + 34, 170, 74), 52, tint, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "LEVEL", Rect2(rect.position.x + 560, rect.position.y + 110, 170, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		if maxed:
-			_text(SANS, "MAXIMUM", Rect2(rect.position.x + 250, rect.position.y + 24, 110, 24), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+			_text(SERIF_BOLD, "MAXIMUM BINDING", Rect2(rect.position.x + 28, rect.position.y + 188, 400, 30), 17, GOLD)
 		else:
-			_draw_button(Rect2(rect.position.x + 245, rect.position.y + 14, 115, 44), str(game.faction_cost(element)), afford)
-	if notice != "":
-		_text(SANS, notice, Rect2(305, 944, 1545, 22), 13, Color("e6ad94"))
+			_draw_button(Rect2(rect.position.x + 28, rect.position.y + 184, 240, 50), "%d COINS" % int(game.faction_cost(element)), afford)
+
 
 func _faction_rect(index: int) -> Rect2:
-	return Rect2(305 + index * 390, 864, 375, 72)
+	var col := index % 2
+	var row := int(index / 2)
+	return Rect2(305.0 + float(col) * 805.0, 390.0 + float(row) * 270.0, 760.0, 250.0)
+
+
+func _town_tab_rect(i: int) -> Rect2:
+	return Rect2(305.0 + float(i) * 186.0, 296.0, 170.0, 44.0)
 
 func _desktop_town_click(pos: Vector2) -> void:
-	for entry in _town_services():
-		if (entry[0] as Rect2).has_point(pos):
-			_navigate(str(entry[1]))
+	for t in range(3):
+		if _town_tab_rect(t).has_point(pos):
+			town_tab = t
+			notice = ""
 			return
-	for i in range(GAME_STATE.FACTIONS.size()):
-		if _faction_rect(i).has_point(pos):
-			var element: String = GAME_STATE.FACTIONS[i]
-			var outcome: Dictionary = game.level_faction(element)
-			notice = ("%s binding at +%d%% Strength." % [str(GAME_STATE.FACTION_NAMES.get(element, element)), game.faction_boost(element)]) if outcome["ok"] else str(outcome["error"])
-			return
+	if town_tab == 0:
+		for entry in _town_services():
+			if (entry[0] as Rect2).has_point(pos):
+				_navigate(str(entry[1]))
+				return
+	elif town_tab == 2:
+		for i in range(GAME_STATE.FACTIONS.size()):
+			if _faction_rect(i).has_point(pos):
+				var element: String = GAME_STATE.FACTIONS[i]
+				var outcome: Dictionary = game.level_faction(element)
+				notice = ("%s binding at +%d%% Strength." % [str(GAME_STATE.FACTION_NAMES.get(element, element)), game.faction_boost(element)]) if outcome["ok"] else str(outcome["error"])
+				return
+
 
 func _arena_bout_rects() -> Array:
 	return [
-		Rect2(830, 300, 1035, 160),
-		Rect2(830, 480, 1035, 160),
-		Rect2(830, 660, 1035, 160),
+		Rect2(830, 364, 1035, 156),
+		Rect2(830, 536, 1035, 156),
+		Rect2(830, 708, 1035, 156),
 	]
 
 func _build_arena_viewport() -> void:
@@ -2235,7 +2317,19 @@ func _draw_desktop_arena() -> void:
 		lamp_b = native_atmosphere.sample_lantern(7, elapsed, game.reduced_motion)
 	draw_texture_rect(WORLD_LIGHT, Rect2(1420, 140, 300, 160), true, Color(1.0, 0.6, 0.26, 0.20 * lamp_a))
 	draw_texture_rect(WORLD_LIGHT, Rect2(260, 120, 260, 140), true, Color(1.0, 0.6, 0.26, 0.14 * lamp_b))
-	# Three bout rows with ENTER buttons.
+	# BDe ArenaPanelPlayerInfo: fighter strip above the panels.
+	var strip := Rect2(830, 300, 1035, 48)
+	_draw_box(strip, Color("132229"), Color(GOLD, 0.4))
+	var hero_id := str(GAME_STATE.HERO["id"])
+	_draw_art_cover(_unit_portrait(hero_id), Rect2(strip.position.x + 8, strip.position.y + 6, 48, 36))
+	_text(SANS, "FIGHTER", Rect2(strip.position.x + 68, strip.position.y + 6, 140, 16), 10, GOLD)
+	_text(SERIF_BOLD, str(GAME_STATE.HERO["name"]), Rect2(strip.position.x + 68, strip.position.y + 21, 260, 22), 15, INK)
+	var deck_ok: bool = game.deck_ready()
+	_text(SANS, "DECK READY  ·  8 / 8" if deck_ok else "DECK NOT READY  ·  OPEN THE DECK",
+			Rect2(strip.position.x + 350, strip.position.y + 15, 360, 20), 13,
+			TEAL if deck_ok else Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "EXHIBITION  ·  NO STARS  ·  NO STAGE PROGRESS", Rect2(strip.position.x + 700, strip.position.y + 16, 315, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Three bout rows with rival portraits in deck-card language.
 	var rects := _arena_bout_rects()
 	var flavor := ["Clean scrap. No elements yet.", "Fire joins the circuit.", "Fire and frost both. Bring your best."]
 	for tier in range(rects.size()):
@@ -2243,10 +2337,15 @@ func _draw_desktop_arena() -> void:
 		var bout: Dictionary = GAME_STATE.ARENA_BOUTS[tier]
 		var hovered := _hovered(rect)
 		_draw_box(rect, Color("1e3439") if hovered else Color("16272d"), Color(GOLD, 0.85) if hovered else Color(GOLD, 0.5))
-		_text(SERIF_BOLD, str(bout["name"]), Rect2(rect.position.x + 30, rect.position.y + 22, 700, 34), 24, INK)
-		_text(SANS, "PURSE  %d COINS   ·   RIVAL %s   ·   +%d STRENGTH" % [int(bout["purse"]), str(bout["hero"]), int(bout["modifier"])], Rect2(rect.position.x + 30, rect.position.y + 64, 900, 22), 13, GOLD)
-		_text(SANS, flavor[tier], Rect2(rect.position.x + 30, rect.position.y + 96, 900, 22), 12, MUTED)
-		_draw_button(Rect2(1600, rect.position.y + 55, 230, 50), "ENTER BOUT", true)
+		var art := Rect2(rect.position.x + 22, rect.position.y + 12, 96, 132)
+		draw_rect(art, Color("17282d"))
+		_draw_art_cover(HOLLOW_PORTRAIT, art)
+		draw_texture_rect(CARD_FRAMES.get("unit-rare", UNIT_FRAME), Rect2(art.position - Vector2(5, 5), art.size + Vector2(10, 10)), false)
+		var tx := rect.position.x + 144
+		_text(SERIF_BOLD, str(bout["name"]), Rect2(tx, rect.position.y + 18, 700, 32), 23, INK)
+		_text(SANS, "RIVAL %s   ·   +%d STRENGTH" % [str(bout["hero"]).to_upper(), int(bout["modifier"])], Rect2(tx, rect.position.y + 56, 800, 22), 13, GOLD)
+		_text(SANS, "PURSE %d COINS   ·   %s" % [int(bout["purse"]), str(flavor[tier])], Rect2(tx, rect.position.y + 86, 800, 22), 12, MUTED)
+		_draw_button(Rect2(1600, rect.position.y + 53, 230, 50), "ENTER BOUT", true)
 	if notice != "":
 		_text(SANS, notice, Rect2(305, 872, 1565, 24), 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -3017,6 +3116,9 @@ func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
 		_draw_art_cover(UNIT_PORTRAITS.get("wayfarer", HERO_PORTRAIT), rect)
 	elif UNIT_PORTRAITS.has(id):
 		_draw_art_cover(UNIT_PORTRAITS[id], rect)
+	elif str(card.get("portrait", "")) == "hollow":
+		# Hollow enemies (portrait field set by battle.gd) get their face.
+		_draw_art_cover(HOLLOW_PORTRAIT, rect)
 	else:
 		draw_texture_rect(_unit_portrait(id), rect, true, Color(1, 1, 1, 0.9))
 
@@ -3248,6 +3350,11 @@ func _desktop_world_click(pos: Vector2) -> void:
 	if Rect2(1680, 510, 172, 60).has_point(pos):
 		target_offset = 720.0
 		return
+	var places := _world_visible_places()
+	for i in range(places.size()):
+		if _world_place_row_rect(i).has_point(pos):
+			_navigate(str(places[i]["id"]))
+			return
 	if not WORLD_VIEW.has_point(pos):
 		return
 	for place in WORLD_PLACES:
@@ -3395,9 +3502,21 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 	for artifact in GAME_STATE.ARTIFACTS:
 		if game.artifacts_owned.has(str(artifact["id"])):
 			relics.append(artifact)
-	for i in range(relics.size()):
+	var relic_page_total := maxi(1, ceili(float(relics.size()) / 6.0))
+	inventory_relic_page = clampi(inventory_relic_page, 0, relic_page_total - 1)
+	if relic_page_total > 1:
+		if Rect2(770, 832, 48, 40).has_point(pos):
+			inventory_relic_page = maxi(0, inventory_relic_page - 1)
+			notice = ""
+			return
+		if Rect2(1040, 832, 48, 40).has_point(pos):
+			inventory_relic_page = mini(relic_page_total - 1, inventory_relic_page + 1)
+			notice = ""
+			return
+	var page_relics: Array = relics.slice(inventory_relic_page * 6, inventory_relic_page * 6 + 6)
+	for i in range(page_relics.size()):
 		var x := 305.0 + i * 263.0
-		var id: String = relics[i]["id"]
+		var id: String = page_relics[i]["id"]
 		if Rect2(x + 20, 640, 210, 48).has_point(pos):
 			if game.toggle_artifact(id, cards[inventory_card_index]["id"]):
 				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
@@ -3532,6 +3651,10 @@ func _is_interactive(pos: Vector2) -> bool:
 		"":
 			if Rect2(1505, 510, 347, 60).has_point(pos):
 				return true
+			var board_places := _world_visible_places()
+			for i in range(board_places.size()):
+				if _world_place_row_rect(i).has_point(pos):
+					return true
 			for place in WORLD_PLACES:
 				var p: Vector2 = _world_marker_position(place)
 				if p.x >= WORLD_VIEW.position.x + 110 and p.x <= WORLD_VIEW.end.x - 110 and Rect2(p.x - 114, p.y - 72, 228, 186).has_point(pos):
@@ -3577,6 +3700,9 @@ func _is_interactive(pos: Vector2) -> bool:
 				return false
 			if summon_phase != "idle":
 				return false
+			for i in range(GAME_STATE.SUMMON_BANNERS.size()):
+				if _summon_banner_rect(i).has_point(pos):
+					return true
 			return Rect2(820, 830, 220, 60).has_point(pos) or Rect2(1060, 830, 220, 60).has_point(pos)
 		"shop":
 			for t in range(2):
@@ -3637,13 +3763,26 @@ func _is_interactive(pos: Vector2) -> bool:
 			for artifact in GAME_STATE.ARTIFACTS:
 				if game.artifacts_owned.has(str(artifact["id"])):
 					owned_relics += 1
-			for i in range(owned_relics):
+			var relic_page_total := maxi(1, ceili(float(owned_relics) / 6.0))
+			if relic_page_total > 1:
+				if Rect2(770, 832, 48, 40).has_point(pos) or Rect2(1040, 832, 48, 40).has_point(pos):
+					return true
+			var page_start := clampi(inventory_relic_page, 0, relic_page_total - 1) * 6
+			for i in range(mini(6, owned_relics - page_start)):
 				if Rect2(305 + i * 263, 391, 250, 375).has_point(pos):
 					return true
 		"town":
-			for entry in _town_services():
-				if (entry[0] as Rect2).has_point(pos - Vector2(PAGE_CENTER_OFFSET)):
+			for t in range(3):
+				if _town_tab_rect(t).has_point(pos):
 					return true
+			if town_tab == 0:
+				for entry in _town_services():
+					if (entry[0] as Rect2).has_point(pos):
+						return true
+			elif town_tab == 2:
+				for i in range(GAME_STATE.FACTIONS.size()):
+					if _faction_rect(i).has_point(pos):
+						return true
 			return false
 		"arena":
 			for rect in _arena_bout_rects():
@@ -4049,10 +4188,12 @@ func _draw_summon_banner(banner: Dictionary, rect: Rect2) -> void:
 	var chosen := summon_banner == bid
 	var pity_now := int(game.banner_pity.get(bid, 0))
 	var pity_cap := int(banner.get("pity", 20))
+	var banner_hover := _hovered(rect)
 	draw_rect(rect, Color("0d1a20", 0.97))
-	if chosen and TEX_GLOW_TEAL != null:
-		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(16), false, Color(tint, 0.20))
-	draw_rect(rect, Color(tint, 0.95 if chosen else 0.45), false, 3 if chosen else 1)
+	if (chosen or banner_hover) and TEX_GLOW_TEAL != null:
+		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(16), false, Color(tint, 0.20 if chosen else 0.12))
+	draw_rect(rect, Color(tint, 0.95 if chosen else (0.8 if banner_hover else 0.45)), false,
+			3 if chosen else (2 if banner_hover else 1))
 	# Animated sigil emblem (left side); reduced motion keeps it static.
 	var emblem := Vector2(rect.position.x + 78, rect.position.y + 84)
 	var spin := elapsed * 0.5 if (chosen and not game.reduced_motion) else 0.0
