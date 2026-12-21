@@ -72,9 +72,9 @@ func campaign_enemy_sources(stage_index: int) -> Array:
 	var stage: Dictionary = DATA.STAGES[stage_index]
 	if str(stage.get("kind", "battle")) not in ["battle", "elite", "boss"]:
 		return []
-	var legacy_enemy_names := ["Road Hollow", "Keep Watcher", "Court Revenant",
+	var legacy_enemy_names: Array[String] = ["Road Hollow", "Keep Watcher", "Court Revenant",
 			"Drowned Shade", "Vault Ashling", "Cinder Sentinel"]
-	var fallback_name := legacy_enemy_names[mini(stage_index, legacy_enemy_names.size() - 1)]
+	var fallback_name: String = legacy_enemy_names[mini(stage_index, legacy_enemy_names.size() - 1)]
 	var enemy_prefix := str(stage.get("enemy_prefix", fallback_name))
 	var elite_bonus := int(stage.get("elite_bonus", 0))
 	var enemy_elements: Dictionary = stage.get("enemy_elements", {})
@@ -156,7 +156,7 @@ func start_dungeon(state, dungeon_id: String, room_index: int) -> bool:
 	player_hero = _make_card(state.modified_card(DATA.HERO))
 	player_roster = [player_hero]
 	for id in state.selected:
-		player_roster.append(_make_card(state.modified_card(DATA.unit_by_id(id))))
+		player_roster.append(_make_card(state.modified_card(state.unit_by_id(id))))
 	var hero_name := str(wing["boss"])
 	if room_index == 0:
 		hero_name = str(wing["guardian"])
