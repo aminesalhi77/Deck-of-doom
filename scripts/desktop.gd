@@ -2348,7 +2348,7 @@ func _draw_card_info_window() -> void:
 	var relics := _ci_owned_relics()
 	var relic_page_count := maxi(1, ceili(float(relics.size()) / float(game.MAX_ARTIFACTS_PER_CARD)))
 	card_info_artifact_page = clampi(card_info_artifact_page, 0, relic_page_count - 1)
-	var relic_page_start := card_info_artifact_page * game.MAX_ARTIFACTS_PER_CARD
+	var relic_page_start: int = card_info_artifact_page * int(game.MAX_ARTIFACTS_PER_CARD)
 	_text(SANS, "EQUIPPED %d / %d  ·  OWNED %d" % [game.equipped_count(id), game.MAX_ARTIFACTS_PER_CARD, relics.size()],
 			Rect2(1170, 500, 238, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	var can_relic_page_back := card_info_artifact_page > 0
@@ -2363,7 +2363,7 @@ func _draw_card_info_window() -> void:
 			Rect2(1500, 500, 36, 18), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in range(game.MAX_ARTIFACTS_PER_CARD):
 		var slot := _ci_slot(i)
-		var relic_index := relic_page_start + i
+		var relic_index: int = relic_page_start + i
 		if relic_index < relics.size():
 			var aid := str(relics[relic_index])
 			var art: Dictionary = game.artifact_by_id(aid)
@@ -2502,7 +2502,7 @@ func _draw_card_info_artifact() -> void:
 		_text(SANS, "IN COLLECTION  \u00b7  NOT EQUIPPED", Rect2(box.position.x + 40, box.position.y + 410, 760, 18), 13, MUTED)
 	var afford: bool = cost >= 0 and game.coins >= cost
 	_draw_button(_ci_art_upgrade(), ("UPGRADE  \u00b7  %d COINS" % cost) if cost >= 0 else "MAX LEVEL", cost >= 0 and afford)
-	var can_equip := game.owned.has(card_info_id) or on_card
+	var can_equip: bool = bool(game.owned.has(card_info_id)) or on_card
 	var equip_label := "UNEQUIP" if on_card else ("EQUIP" if can_equip else "OWN CARD FIRST")
 	_draw_button(_ci_art_equip(), equip_label, can_equip)
 	if cost >= 0:
@@ -2594,10 +2594,10 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 	if _ci_relic_page_next().has_point(pos):
 		card_info_artifact_page = mini(relic_page_count - 1, card_info_artifact_page + 1)
 		return
-	var relic_page_start := card_info_artifact_page * game.MAX_ARTIFACTS_PER_CARD
+	var relic_page_start: int = card_info_artifact_page * int(game.MAX_ARTIFACTS_PER_CARD)
 	for i in range(game.MAX_ARTIFACTS_PER_CARD):
 		if _ci_slot(i).has_point(pos):
-			var relic_index := relic_page_start + i
+			var relic_index: int = relic_page_start + i
 			if relic_index < relics.size():
 				card_info_artifact = str(relics[relic_index])
 				notice = ""
