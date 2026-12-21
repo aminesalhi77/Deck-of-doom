@@ -200,8 +200,16 @@ func _run() -> void:
 	_check(desktop.modal == "campaign", "campaign bottom button")
 	_check(desktop.campaign_selected_stage == 0, "campaign opens focused on its frontier")
 	_check(desktop._campaign_map_max_scroll() > 0.0, "ten biomes form one scrollable connected map")
-	_check(desktop._campaign_kind_label(9) == "TRAVEL EVENT" and desktop._campaign_kind_label(5) == "ELITE BATTLE",
-			"map nodes distinguish events and tougher battles")
+	_check(GAME.STAGES.size() == 100 and desktop._campaign_edges().size() == 109,
+			"desktop atlas draws the complete connected 100-node campaign graph")
+	_check(desktop._campaign_stage_center(9).y > desktop._campaign_stage_center(0).y
+			and desktop._campaign_stage_center(10).y > desktop._campaign_stage_center(9).y,
+			"guardian and next-biome route centers follow the vertical road")
+	_check(desktop.CAMPAIGN_ATLAS.get_width() == 1632 and desktop.CAMPAIGN_ATLAS.get_height() == 2360,
+			"the clean ten-biome scenic atlas is loaded behind the route UI")
+	_check(desktop._campaign_kind_label(21) == "TRAVEL EVENT" and desktop._campaign_kind_label(5) == "ELITE BATTLE"
+			and desktop._campaign_kind_label(9) == "BIOME GUARDIAN",
+			"map nodes distinguish events, elites and guardians")
 	var enemy_preview: Array = desktop.battle.campaign_enemy_sources(0)
 	_check(enemy_preview.size() == 9 and str(enemy_preview[0]["name"]) == "Road Hollow",
 			"selected map levels expose the complete enemy lineup before battle")
@@ -215,9 +223,9 @@ func _run() -> void:
 	desktop._desktop_up(drag_start + Vector2(0, -120))
 	_check(desktop.campaign_scroll > scroll_before, "dragging the map travels down the connected road")
 	desktop._campaign_focus_stage(0)
-	var sealed_guardian: Vector2 = desktop._campaign_stage_center(3) + desktop.PAGE_CENTER_OFFSET
+	var sealed_guardian: Vector2 = desktop._campaign_stage_center(9) + desktop.PAGE_CENTER_OFFSET
 	desktop._desktop_click(sealed_guardian)
-	_check(desktop.campaign_selected_stage == 3, "sealed map nodes can be inspected")
+	_check(desktop.campaign_selected_stage == 9, "sealed map nodes can be inspected")
 	_check(not desktop._is_interactive(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET), "sealed guardian keeps its action disabled")
 	desktop.fx.clear_all()
 	desktop._desktop_click(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
@@ -415,11 +423,59 @@ func _run() -> void:
 	_check(desktop.game.reduced_motion and not desktop.more_menu_open, "Motion settings remain available inside the menu")
 	desktop._navigate("deck")
 	_check(desktop.modal == "deck" and not desktop.transition_active, "reduced motion changes screen immediately")
+	var wayfarer_record: Dictionary = desktop._codex_record(GAME.HERO, "hero")
+	_check(str(wayfarer_record.get("id", "")) == "wayfarer" and bool(wayfarer_record.get("discovered", false)),
+			"the active Wayfarer hero has a discovered Codex record")
+	_check(desktop.game.rarity_stars("rare") == "★★★☆☆", "rarity star baselines are visible across the card roster")
+	desktop.game.coins = 400
+	desktop._open_card_info("warden")
+	_check(desktop.card_info_open and desktop._is_interactive(desktop._ci_slot(0).get_center()),
+			"card detail opens with a clickable relic collection")
+	_check(desktop._is_interactive(desktop._ci_rank_upgrade().get_center())
+			and desktop._is_interactive(desktop._ci_skill_upgrade().get_center()),
+			"owned cards expose separate rank and skill progression controls")
+	var strength_before_rank: int = desktop.game.modified_card(desktop.game.unit_by_id("warden"))["strength"]
+	desktop._desktop_click(desktop._ci_rank_upgrade().get_center())
+	_check(desktop.game.card_rank("warden") == 2 and desktop.game.coins == 300
+			and desktop.game.modified_card(desktop.game.unit_by_id("warden"))["strength"] == strength_before_rank + 1,
+			"card rank purchase saves and adds its explicit strength bonus")
+	desktop._desktop_click(desktop._ci_skill_upgrade().get_center())
+	_check(desktop.game.card_skill_level("warden") == 1 and desktop.game.coins == 100,
+			"card skill purchase is separate from rank and spends its own cost")
+	var owned_relics: Array = desktop._ci_owned_relics()
+	_check(owned_relics.size() >= 1, "starter relics are listed in card detail")
+	var relic_id := str(owned_relics[0])
+	desktop._desktop_click(desktop._ci_slot(0).get_center())
+	_check(desktop.card_info_artifact == relic_id, "selecting an owned relic opens its detail")
+	desktop._desktop_click(desktop._ci_art_equip().get_center())
+	_check(str(desktop.game.equipment.get(relic_id, "")) == "warden", "relic detail equips to the inspected card")
+	desktop._desktop_click(desktop._ci_pop_close(desktop._ci_art_popup()).get_center())
+	_check(desktop.card_info_artifact == "", "relic detail returns to the card equipment grid")
+	for artifact in GAME.ARTIFACTS:
+		var extra_relic := str(artifact.get("id", ""))
+		if not desktop.game.artifacts_owned.has(extra_relic):
+			desktop.game.artifacts_owned.append(extra_relic)
+		if desktop.game.artifacts_owned.size() >= 8:
+			break
+	desktop._desktop_click(desktop._ci_relic_page_next().get_center())
+	_check(desktop.card_info_artifact_page == 1, "card detail paginates a larger relic collection")
+	var next_page_relics: Array = desktop._ci_owned_relics()
+	desktop._desktop_click(desktop._ci_slot(0).get_center())
+	_check(desktop.card_info_artifact == str(next_page_relics[6]), "later relic pages open their selected item")
+	desktop._desktop_click(desktop._ci_pop_close(desktop._ci_art_popup()).get_center())
+	desktop._desktop_click(desktop._ci_skill_box().get_center())
+	_check(desktop.card_info_skill, "card skill detail opens from the card panel")
+	desktop._desktop_click(desktop._ci_pop_close(desktop._ci_skill_popup()).get_center())
+	_check(not desktop.card_info_skill, "skill detail returns to the card panel")
+	desktop._desktop_click(desktop._ci_close().get_center())
+	_check(not desktop.card_info_open, "card detail closes cleanly")
 	var reloaded = GAME.new()
 	reloaded.save_path = "user://deck_of_doom_desktop_test.json"
 	reloaded.load_save()
 	_check(reloaded.reduced_motion, "motion preference persists")
 	_check(reloaded.opening_seen, "skipped or begun opening persists")
+	_check(reloaded.card_rank("warden") == 2 and reloaded.card_skill_level("warden") == 1,
+			"separate per-card progression persists across reload")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(reloaded.save_path))
 	if failures == 0:
 		print("Desktop smoke tests passed")

@@ -11,24 +11,43 @@ func _initialize() -> void:
 	state.save_path = SAVE
 	state.rng.seed = 97531
 	_check(GAME.CAMPAIGN_BIOMES.size() == 10, "campaign spans ten category biomes")
-	_check(GAME.STAGES.size() == 40, "campaign contains four connected nodes per biome")
+	_check(GAME.CAMPAIGN_NODES_PER_BIOME == 10 and GAME.STAGES.size() == 100,
+			"campaign contains ten connected nodes in each biome")
 	var categories: Array = []
 	for biome in GAME.CAMPAIGN_BIOMES:
 		categories.append(str(biome["id"]))
 	_check(categories == ["CITY", "WASTELAND", "FOREST", "DESERT", "MOUNTAIN", "SWAMP", "TEMPLE", "CRYPT", "ISLAND", "ABYSS"], "each existing category has one biome")
+	for biome_index in range(GAME.CAMPAIGN_BIOMES.size()):
+		var first := biome_index * GAME.CAMPAIGN_NODES_PER_BIOME
+		for route_slot in range(GAME.CAMPAIGN_NODES_PER_BIOME):
+			_check(str(GAME.STAGES[first + route_slot]["biome"]) == str(GAME.CAMPAIGN_BIOMES[biome_index]["id"]),
+					"stage %d stays inside its biome block" % (first + route_slot + 1))
+		_check(str(GAME.STAGES[first + GAME.CAMPAIGN_GUARDIAN_SLOT]["kind"]) == "boss",
+				"biome %d ends with a guardian" % (biome_index + 1))
 	_check(state.campaign_next_stage() == 0 and state.campaign_stage_unlocked(0), "the trailhead is the first frontier")
-	_check(not state.campaign_stage_unlocked(1) and not state.campaign_stage_unlocked(4), "unconnected route and biome begin sealed")
+	_check(not state.campaign_stage_unlocked(1) and not state.campaign_stage_unlocked(10), "unconnected route and biome begin sealed")
 	_check(state.mark_stage_won(1) == 0, "a sealed route cannot award progress")
 	_check(_win(state, 0), "starter lineup can win the opening encounter")
 	_check(state.mark_stage_won(0) == 60, "first encounter rewards and unlocks routes")
 	_check(state.campaign_stage_unlocked(1) and state.campaign_stage_unlocked(2), "both forks open from the trailhead")
-	_check(not state.campaign_stage_unlocked(3), "guardian waits for a cleared route")
-	_check(state.mark_stage_won(1) == 90, "route encounter pays its first-clear reward")
-	_check(state.campaign_stage_unlocked(2) and state.campaign_stage_unlocked(3), "either fork opens the guardian while the other remains optional")
-	_check(state.campaign_next_stage() == 3, "the main-road guide points to the guardian after one route")
-	_check(state.mark_stage_won(3) == 150, "guardian victory opens the next biome")
-	_check(state.campaign_next_stage() == 2 and state.campaign_stage_unlocked(2), "the remaining side route stays discoverable after a guardian")
+	_check(not state.campaign_stage_unlocked(3) and not state.campaign_stage_unlocked(9), "the long road and guardian wait for a cleared fork")
+	_check(state.mark_stage_won(1) == 72, "route encounter pays its biome-level first-clear reward")
+	_check(state.campaign_stage_unlocked(2) and state.campaign_stage_unlocked(3), "either fork opens the long road while the other stays optional")
+	_check(state.campaign_next_stage() == 3, "the main-road guide points to the first middle stage")
+	for index in range(3, GAME.CAMPAIGN_NODES_PER_BIOME):
+		_check(state.campaign_stage_unlocked(index), "city road node %d unlocks in order" % (index + 1))
+		var kind := state.campaign_stage_kind(index)
+		if state.campaign_stage_is_battle(index):
+			_check(state.mark_stage_won(index) == state.campaign_battle_first_clear_reward(index),
+					"city battle node %d pays the reviewed reward curve" % (index + 1))
+		else:
+			var choice := "aid" if kind == "event" else ""
+			var resolution: Dictionary = state.resolve_campaign_node(index, choice)
+			_check(bool(resolution.get("ok", false)), "city %s node resolves once" % kind)
+	_check(state.campaign_next_stage() == 2, "the remaining side route is surfaced after the guardian")
 	_check(state.campaign_stage_is_optional_route(2), "the remaining route is labeled optional after guardian victory")
+	_check(state.mark_stage_won(2) == 84, "the optional opening route retains its own first-clear reward")
+	_check(state.campaign_next_stage() == 10 and state.campaign_stage_unlocked(10), "the next biome opens after its guardian and optional route")
 	_check(state.mark_stage_won(0) == GAME.REPLAY_REWARD, "a cleared encounter can be replayed")
 	# Replays fund upgrades without injecting currency or progression.
 	for replay in range(11):
@@ -57,7 +76,8 @@ func _initialize() -> void:
 		_check(state.campaign_stage_unlocked(index), "node %d unlocks from the connected path" % (index + 1))
 		var kind := state.campaign_stage_kind(index)
 		if state.campaign_stage_is_battle(index):
-			_check(state.mark_stage_won(index) == 60 + index * 30, "battle node %d first-clear reward" % (index + 1))
+			_check(state.mark_stage_won(index) == state.campaign_battle_first_clear_reward(index),
+					"battle node %d first-clear reward" % (index + 1))
 		elif kind == "event":
 			var before_coins: int = state.coins
 			var missing_choice: Dictionary = state.resolve_campaign_node(index)
