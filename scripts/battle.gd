@@ -41,6 +41,12 @@ var game_state = null          # set by start(): equipment fx source
 func start(state, stage_index: int) -> bool:
 	if not state.deck_ready() or stage_index < 0 or stage_index >= DATA.STAGES.size():
 		return false
+	var stage: Dictionary = DATA.STAGES[stage_index]
+	if str(stage.get("kind", "battle")) not in ["battle", "elite", "boss"]:
+		return false
+	var enemy_sources: Array = campaign_enemy_sources(stage_index)
+	if enemy_sources.size() != 9:
+		return false
 	rng = state.rng
 	game_state = state
 	# Player roster: hero leads the field, the last three units wait behind.
@@ -48,33 +54,58 @@ func start(state, stage_index: int) -> bool:
 	player_roster = [player_hero]
 	for id in state.selected:
 		player_roster.append(_make_card(state.modified_card(state.unit_by_id(id))))
-	# Enemy roster: the Hollow Lord leads, eight stage units follow.
+	# Pre-battle inspection and the playable encounter share this exact roster.
+	enemy_roster = []
+	for source in enemy_sources:
+		var enemy_source: Dictionary = source
+		enemy_roster.append(_make_card(enemy_source))
+	enemy_hero = enemy_roster[0]
+	_deploy(player_roster, enemy_roster)
+	log_lines = ["Your move: press one of your cards, then an enemy card."]
+	history.append_array(log_lines)
+	return true
+
+
+func campaign_enemy_sources(stage_index: int) -> Array:
+	if stage_index < 0 or stage_index >= DATA.STAGES.size():
+		return []
 	var stage: Dictionary = DATA.STAGES[stage_index]
-	var enemy_names := ["Road Hollow", "Keep Watcher", "Court Revenant",
+	if str(stage.get("kind", "battle")) not in ["battle", "elite", "boss"]:
+		return []
+	var legacy_enemy_names := ["Road Hollow", "Keep Watcher", "Court Revenant",
 			"Drowned Shade", "Vault Ashling", "Cinder Sentinel"]
-	enemy_hero = _make_card({"portrait": "hollow", "name": "Hollow Lord",
-			"strength": stage["hero"], "type": "melee", "rarity": "rare"})
-	enemy_roster = [enemy_hero]
+	var fallback_name := legacy_enemy_names[mini(stage_index, legacy_enemy_names.size() - 1)]
+	var enemy_prefix := str(stage.get("enemy_prefix", fallback_name))
+	var elite_bonus := int(stage.get("elite_bonus", 0))
+	var enemy_elements: Dictionary = stage.get("enemy_elements", {})
+	var leader := {"portrait": "hollow", "name": str(stage.get("enemy_hero", "Hollow Lord")),
+			"strength": int(stage["hero"]) + elite_bonus, "type": "melee",
+			"rarity": str(stage.get("rarity", "rare"))}
+	var hero_element := str(stage.get("hero_element", ""))
+	if hero_element != "":
+		leader["element"] = hero_element
+	if stage.has("biome"):
+		leader["category"] = str(stage["biome"])
+	var enemies: Array = [leader]
 	for i in range(8):
 		var enemy := {"portrait": "hollow",
-				"name": enemy_names[stage_index] + " " + str(i + 1),
-				"strength": stage["units"][i % stage["units"].size()],
+				"name": "%s %d" % [enemy_prefix, i + 1],
+				"strength": int(stage["units"][i % stage["units"].size()]) + elite_bonus,
 				"type": "ranged" if i % 3 == 1 else "melee"}
-		enemy["rarity"] = ["common", "uncommon", "rare"][mini(stage_index, 2)]
-		# Early opponents introduce elements gradually, with clear icons.
+		enemy["rarity"] = str(stage.get("rarity", ["common", "uncommon", "rare"][mini(stage_index, 2)]))
+		# Original elemental previews mirror the active campaign battle roster.
 		if stage_index >= 1 and i in [2, 5]:
 			enemy["element"] = "fire" if i == 2 else "frost"
 		if stage_index >= 2 and i in [3, 6]:
 			enemy["element"] = "poison" if i == 3 else "lightning"
 		if stage.has("enemy_elements"):
 			enemy.erase("element")
-			if stage["enemy_elements"].has(i):
-				enemy["element"] = stage["enemy_elements"][i]
-		enemy_roster.append(_make_card(enemy))
-	_deploy(player_roster, enemy_roster)
-	log_lines = ["Your move: press one of your cards, then an enemy card."]
-	history.append_array(log_lines)
-	return true
+			if enemy_elements.has(i):
+				enemy["element"] = enemy_elements[i]
+		if stage.has("biome"):
+			enemy["category"] = str(stage["biome"])
+		enemies.append(enemy)
+	return enemies
 
 
 func start_arena(state, tier: int) -> bool:

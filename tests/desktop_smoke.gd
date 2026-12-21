@@ -14,7 +14,111 @@ func _run() -> void:
 	# Test fresh state without writing to the player's regular save.
 	desktop.game = GAME.new()
 	desktop.game.save_path = "user://deck_of_doom_desktop_test.json"
+	desktop.fx.game = desktop.game
+	desktop.fx.ping(Vector2(512, 512), Color("78c6c6"), 104.0)
+	_check(desktop.fx._ping_life.size() == 1, "pooled UI ping starts a bounded confirmation echo")
+	desktop.fx._update_pings(1.0)
+	_check(desktop.fx._ping_life.is_empty(), "pooled UI ping expires and releases its slot")
+	for i in range(desktop.fx.POOL_PINGS + 4):
+		desktop.fx.ping(Vector2(512, 512), Color("78c6c6"), 104.0)
+	_check(desktop.fx._ping_life.size() == desktop.fx.POOL_PINGS,
+			"rapid confirmations cannot grow beyond the fixed ping pool")
+	desktop.fx._update_pings(1.0)
+	desktop.fx.ping(Vector2(512, 512), Color("78c6c6"), 104.0)
+	_check(desktop.fx._ping_life.size() == 1, "a live ping exists before reduced motion is enabled")
+	desktop.game.reduced_motion = true
+	desktop.fx._update_pings(0.01)
+	_check(desktop.fx._ping_life.is_empty(), "enabling reduced motion clears live UI pings")
+	desktop.fx.ping(Vector2(512, 512), Color("78c6c6"), 104.0)
+	_check(desktop.fx._ping_life.is_empty(), "reduced motion suppresses new travelling UI pings")
+	desktop.game._ensure_sparring()
+	desktop.game.sparring_slots[0] = {"unit": "warden", "ends_at": 0.0}
+	desktop.sparring_ready_seen[0] = false
+	desktop.modal = "sparring"
+	desktop._update_sparring_ready_fx()
+	var ready_text_static := false
+	for label in desktop.fx._texts:
+		if label.visible and label.text == "DRILL READY" and label.rise == 0.0 and not label.pop:
+			ready_text_static = true
+	_check(ready_text_static, "reduced motion retains a still drill-ready confirmation")
+	desktop.modal = ""
+	desktop.game.reduced_motion = false
+	# Result rewards reveal once at the chest boundary, then settle to one still pose
+	# under reduced motion.
+	desktop.fx.clear_all()
+	desktop.battle_reward = 60
+	desktop.battle_dungeon_artifact = ""
+	desktop._open_results(true)
+	_check(desktop.results_t == 0.0 and not desktop.results_reward_audio_played,
+			"ordinary victory begins with its reward reveal pending")
+	desktop._update_results(0.9)
+	_check(not desktop.results_reward_audio_played, "reward audio waits until the chest reveal")
+	desktop._update_results(0.11)
+	_check(desktop.results_t >= 1.0 and desktop.results_reward_audio_played,
+			"crossing the chest reveal plays reward audio once")
+	desktop._update_results(0.1)
+	_check(desktop.results_reward_audio_played, "later result frames do not replay reward audio")
+	desktop.fx.clear_all()
+	desktop.game.reduced_motion = true
+	desktop._open_results(true)
+	_check(desktop.results_t == 1.0 and desktop.results_reduced_settled
+			and desktop._results_time_for_presentation() == 1.0,
+			"reduced-motion victory opens fully settled")
+	_check(desktop.results_reward_audio_played and desktop.fx._flights.is_empty()
+			and desktop.fx._glow_life.is_empty(),
+			"reduced-motion result keeps its success sound without reward travel or glow")
+	desktop._update_results(0.5)
+	_check(desktop.results_t == 1.0 and desktop.results_reward_audio_played,
+			"reduced-motion result remains static and does not retrigger audio")
+	desktop.fx.clear_all()
+	desktop.game.reduced_motion = false
+	desktop._open_results(true)
+	desktop._update_results(0.4)
+	desktop.game.reduced_motion = true
+	desktop._update_results(0.016)
+	_check(desktop.results_t == 1.0 and desktop.results_reduced_settled
+			and desktop.results_reward_audio_played and desktop.fx._flights.is_empty(),
+			"enabling reduced motion mid-result settles visuals and preserves one success cue")
+	desktop._open_results(false)
+	_check(not desktop.results_reward_audio_played, "defeat does not play victory reward audio")
+	desktop.results_open = false
+	desktop.game.reduced_motion = false
 	desktop.transitions_enabled = false
+	# First-run intro is skippable without letting the underlying world react.
+	desktop.opening_intro_active = false
+	desktop.opening_intro_closing = false
+	desktop.game.reduced_motion = false
+	desktop.game.opening_seen = false
+	desktop._start_opening_intro()
+	_check(desktop.opening_intro_active, "first-run opening starts")
+	_check(not desktop._is_interactive(Vector2(180, 1010)), "intro blocks bottom navigation")
+	desktop._desktop_click(Vector2(180, 1010))
+	_check(desktop.opening_intro_active and desktop.modal == "", "world click cannot pass through the intro")
+	_check(desktop._is_interactive(desktop.OPENING_SKIP_RECT.get_center()), "intro skip control is interactive")
+	desktop._desktop_click(desktop.OPENING_SKIP_RECT.get_center())
+	_check(desktop.opening_intro_closing and desktop.game.opening_seen, "skip records the opening and starts its exit")
+	desktop._desktop_click(Vector2(500, 1010))
+	_check(desktop.modal == "", "normal navigation stays blocked during the intro fade")
+	desktop._process_opening_intro(desktop.OPENING_EXIT_TIME)
+	_check(not desktop.opening_intro_active, "intro exit returns to the world")
+	# Reduced motion presents a static begin prompt and a click dismisses it.
+	desktop.game.opening_seen = false
+	desktop.game.reduced_motion = true
+	desktop._start_opening_intro()
+	_check(desktop.opening_intro_time >= desktop.OPENING_BEGIN_START, "reduced motion opens on the static begin card")
+	_check(desktop._is_interactive(desktop.OPENING_BEGIN_RECT.get_center()), "static begin control is interactive")
+	desktop._desktop_click(desktop.OPENING_BEGIN_RECT.get_center())
+	_check(not desktop.opening_intro_active and desktop.game.opening_seen, "begin dismisses and persists the reduced-motion intro")
+	desktop.game.reduced_motion = false
+	desktop.game.opening_seen = false
+	desktop._start_opening_intro()
+	var intro_enter := InputEventKey.new()
+	intro_enter.pressed = true
+	intro_enter.keycode = KEY_ENTER
+	desktop._unhandled_key_input(intro_enter)
+	_check(desktop.opening_intro_closing and desktop.game.opening_seen, "Enter dismisses and persists the opening")
+	desktop._process_opening_intro(desktop.OPENING_EXIT_TIME)
+	_check(not desktop.opening_intro_active, "keyboard dismissal finishes the intro fade")
 	_check(desktop.modal == "", "desktop starts in the world")
 	var water_start: Vector2 = desktop._world_art_position(desktop.WORLD_WILDS, 0, desktop.WATER_GLINTS[0][3])
 	_check(desktop._world_panel_rect(0).has_point(water_start), "water anchor maps inside its image")
@@ -48,17 +152,31 @@ func _run() -> void:
 	var right_panel: Rect2 = desktop._world_panel_rect(1)
 	_check(is_equal_approx(left_panel.end.x - right_panel.position.x, desktop.WORLD_OVERLAP), "world panels overlap at the join")
 	_check(left_panel.has_point(Vector2(desktop.WORLD_VIEW.position.x, 200)) and right_panel.has_point(Vector2(desktop.WORLD_VIEW.end.x - 1, 200)), "both panels cover the viewport during a swipe")
-	if desktop.native_atmosphere != null:
-		desktop.elapsed = 0.0
-		var atmosphere_a: Vector3 = desktop._world_atmosphere_state()
-		desktop.elapsed = 5.0
-		_check(desktop._world_atmosphere_state() != atmosphere_a, "native atmosphere moves over time")
-		desktop.game.reduced_motion = true
-		var still: Vector3 = desktop._world_atmosphere_state()
-		desktop.elapsed = 30.0
-		_check(desktop._world_atmosphere_state() == still, "reduced-motion atmosphere stays still")
-		desktop.game.reduced_motion = false
-		desktop.elapsed = 0.0
+	desktop.game.reduced_motion = false
+	desktop.elapsed = 0.0
+	var native_atmosphere: Object = desktop.native_atmosphere
+	desktop.native_atmosphere = null
+	var atmosphere_a: Vector3 = desktop._world_atmosphere_state()
+	var lantern_a: float = desktop._world_lantern_intensity(0)
+	var water_a: Vector3 = desktop._world_water_glint_state(0, 0)
+	var ember_a: Vector3 = desktop._world_ember_state(0)
+	desktop.elapsed = 5.0
+	_check(desktop._world_atmosphere_state() != atmosphere_a, "cloud and ray motion works without native effects")
+	_check(not is_equal_approx(desktop._world_lantern_intensity(0), lantern_a), "settlement lights flicker over time")
+	_check(desktop._world_water_glint_state(0, 0) != water_a, "water glints travel across the painted world")
+	_check(desktop._world_ember_state(0) != ember_a, "world embers drift without native effects")
+	desktop.game.reduced_motion = true
+	var still: Vector3 = desktop._world_atmosphere_state()
+	var still_lantern := desktop._world_lantern_intensity(0)
+	var still_water := desktop._world_water_glint_state(0, 0)
+	desktop.elapsed = 30.0
+	_check(desktop._world_atmosphere_state() == still, "reduced-motion atmosphere stays still")
+	_check(desktop._world_lantern_intensity(0) == still_lantern, "reduced motion freezes village lights")
+	_check(desktop._world_water_glint_state(0, 0) == still_water, "reduced motion parks water glints")
+	_check(desktop._world_ember_state(0) == Vector3.ZERO, "reduced motion removes drifting embers")
+	desktop.native_atmosphere = native_atmosphere
+	desktop.game.reduced_motion = false
+	desktop.elapsed = 0.0
 	desktop.world_offset = 720.0
 	var town_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[5])
 	desktop._desktop_click(town_marker)
@@ -80,16 +198,35 @@ func _run() -> void:
 	_check(desktop.modal == "", "bottom world button returns to world")
 	desktop._desktop_click(Vector2(500, 1010))
 	_check(desktop.modal == "campaign", "campaign bottom button")
-	_check(desktop._is_interactive(Vector2(1160, 830)), "campaign next page control is interactive")
-	desktop._desktop_click(Vector2(1160, 830))
-	_check(desktop.campaign_page == 1, "campaign next page opens later stages")
-	desktop._desktop_click(Vector2(200, 500))
-	_check(desktop.modal == "campaign" and desktop.notice != "", "locked later stage cannot start")
-	desktop._desktop_click(Vector2(730, 830))
-	_check(desktop.campaign_page == 0, "campaign previous page returns to opening stages")
-	_check(desktop._is_interactive(Vector2(200, 500)), "centered campaign card is interactive")
-	desktop._desktop_click(Vector2(200, 500))
-	_check(desktop.modal == "battle", "first stage starts battle")
+	_check(desktop.campaign_selected_stage == 0, "campaign opens focused on its frontier")
+	_check(desktop._campaign_map_max_scroll() > 0.0, "ten biomes form one scrollable connected map")
+	_check(desktop._campaign_kind_label(9) == "TRAVEL EVENT" and desktop._campaign_kind_label(5) == "ELITE BATTLE",
+			"map nodes distinguish events and tougher battles")
+	var enemy_preview: Array = desktop.battle.campaign_enemy_sources(0)
+	_check(enemy_preview.size() == 9 and str(enemy_preview[0]["name"]) == "Road Hollow",
+			"selected map levels expose the complete enemy lineup before battle")
+	var opening_node: Vector2 = desktop._campaign_stage_center(0)
+	var opening_screen := opening_node + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(opening_screen), "opening map node is interactive")
+	var scroll_before: float = desktop.campaign_scroll
+	var drag_start := desktop.CAMPAIGN_MAP_VIEW.get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_down(drag_start)
+	desktop._desktop_move(drag_start + Vector2(0, -120))
+	desktop._desktop_up(drag_start + Vector2(0, -120))
+	_check(desktop.campaign_scroll > scroll_before, "dragging the map travels down the connected road")
+	desktop._campaign_focus_stage(0)
+	var sealed_guardian: Vector2 = desktop._campaign_stage_center(3) + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_click(sealed_guardian)
+	_check(desktop.campaign_selected_stage == 3, "sealed map nodes can be inspected")
+	_check(not desktop._is_interactive(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET), "sealed guardian keeps its action disabled")
+	desktop.fx.clear_all()
+	desktop._desktop_click(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.modal == "campaign" and desktop.notice != "", "locked guardian cannot start")
+	_check(desktop.fx._ping_life.is_empty(), "locked campaign entry emits no battle confirmation")
+	desktop._desktop_click(opening_screen)
+	desktop._desktop_click(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.modal == "battle", "opening map encounter starts battle")
+	_check(desktop.fx._ping_life.size() == 1, "successful campaign entry echoes onto the battle field")
 	_check(desktop.battle.player_card(0)["id"] == "warden", "battle retains player identity")
 	_check(desktop.battle.enemy_card(0)["portrait"] == "hollow", "enemy identity remains available in data")
 	_check(desktop.battle.player_field.size() == 6 and desktop.battle.player_reserve.size() == 3,
@@ -103,8 +240,10 @@ func _run() -> void:
 	desktop._desktop_click(Vector2(950, 850))
 	_check(not desktop.battle_guide_open, "field guide closes")
 	# Zero-button flow: press your card, then press an enemy card.
+	desktop.fx.clear_all()
 	desktop._desktop_click(Vector2(160, 340))
 	_check(desktop.battle.selected == 0, "pressing a field card readies it")
+	_check(desktop.fx._ping_life.size() == 1, "successful card selection gets a rarity-tinted echo")
 	desktop._desktop_click(Vector2(1240, 340))
 	_check(desktop.battle.selected == -1, "the strike clears the selection")
 	_check(desktop.battle.history.size() > guide_history, "attack events are kept in history")
@@ -121,6 +260,30 @@ func _run() -> void:
 	_check(desktop.modal == "inventory" and not desktop.confirm_retreat, "confirmed retreat navigates")
 	if desktop.native_impact != null:
 		_check(not desktop.native_impact.is_active(), "leaving battle clears native effect")
+	# The shared battle-entry stamp follows each route's successful start, not
+	# the button press. A locked room and an unready arena deck stay quiet.
+	desktop._navigate("dungeon")
+	desktop.fx.clear_all()
+	desktop._desktop_dungeon_click(desktop._dungeon_enter_rect(1).get_center())
+	_check(desktop.modal == "dungeon" and desktop.fx._ping_life.is_empty(),
+			"locked dungeon room emits no battle-entry confirmation")
+	desktop._desktop_dungeon_click(desktop._dungeon_enter_rect(0).get_center())
+	_check(desktop.modal == "battle" and desktop.battle_dungeon_id == "fire",
+			"first dungeon room starts from its unlocked entry")
+	_check(desktop.fx._ping_life.size() == 1, "successful dungeon entry stamps the new field")
+	desktop._transition_to("arena")
+	var ready_lineup: Array = desktop.game.selected.duplicate()
+	desktop.game.selected.clear()
+	desktop.fx.clear_all()
+	desktop._desktop_arena_click(Vector2(1715, 444))
+	_check(desktop.modal == "arena" and desktop.fx._ping_life.is_empty(),
+			"unready arena deck emits no battle-entry confirmation")
+	desktop.game.selected = ready_lineup
+	desktop._desktop_arena_click(Vector2(1715, 444))
+	_check(desktop.modal == "battle" and desktop.battle_arena_tier == 0,
+			"first arena bout starts after deck readiness")
+	_check(desktop.fx._ping_life.size() == 1, "successful arena entry stamps the new field")
+	desktop._transition_to("inventory")
 	_check(desktop.NAV_ITEMS.size() == 6, "bottom navigation has six destinations")
 	desktop._desktop_click(Vector2(700, 1010))
 	_check(desktop.modal == "deck", "deck bottom button")
@@ -170,14 +333,93 @@ func _run() -> void:
 	_check(desktop.modal == "campaign" and desktop.transition_active, "destination switches at midpoint")
 	desktop._process(0.17)
 	_check(not desktop.transition_active, "transition finishes")
-	desktop._desktop_click(Vector2(1700, 1010))
-	_check(desktop.game.reduced_motion, "reduced motion can be enabled")
+	desktop.transitions_enabled = false
+	# The overflow menu reuses existing destinations rather than duplicating them.
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	_check(desktop.more_menu_open, "hamburger menu opens")
+	_check(desktop._is_interactive(desktop._more_menu_item_rect(0).get_center()), "menu rows are interactive")
+	_check(desktop._is_interactive(desktop._nav_rect(1).get_center()), "visible primary navigation stays interactive beside the menu")
+	var menu_underlay_node: Vector2 = desktop._campaign_stage_center(3) + desktop.PAGE_CENTER_OFFSET
+	var selected_before_menu_dismissal: int = desktop.campaign_selected_stage
+	_check(not desktop._is_interactive(menu_underlay_node), "open menu gates the page beneath its popup")
+	desktop._desktop_click(menu_underlay_node)
+	_check(not desktop.more_menu_open and desktop.campaign_selected_stage == selected_before_menu_dismissal,
+			"outside click closes the menu without activating the obscured page")
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	desktop._desktop_click(desktop._more_menu_item_rect(0).get_center())
+	_check(desktop.modal == "store" and not desktop.more_menu_open, "daily rewards route to the existing Shop")
+	var tokens_before_daily: int = desktop.game.tokens
+	var daily_button := Rect2(329, 530, 472, 56)
+	desktop._desktop_click(daily_button.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(not desktop.game.can_claim_daily() and desktop.game.tokens > tokens_before_daily, "Shop daily reward remains claimable from its menu route")
+	desktop._navigate("")
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	desktop._desktop_click(desktop._more_menu_item_rect(1).get_center())
+	_check(desktop.modal == "codex", "menu opens the Field Codex")
+	var codex_all: Array = desktop._codex_visible_records()
+	var saw_hero := false
+	var saw_unit := false
+	for record in codex_all:
+		saw_hero = saw_hero or str(record["kind"]) == "hero"
+		saw_unit = saw_unit or str(record["kind"]) == "unit"
+	_check(saw_hero and saw_unit, "codex contains heroes and units")
+	desktop._desktop_click(desktop.CODEX_KIND_RECTS[2].get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.codex_kind == "units", "codex kind filter shows units")
+	desktop._desktop_click(desktop.CODEX_STATUS_RECTS[1].get_center() + desktop.PAGE_CENTER_OFFSET)
+	var discovered_units: Array = desktop._codex_visible_records()
+	_check(not discovered_units.is_empty(), "codex can filter to owned units")
+	for record in discovered_units:
+		_check(bool(record["discovered"]), "discovered status filter only shows owned units")
+	desktop._desktop_click(desktop.CODEX_STATUS_RECTS[2].get_center() + desktop.PAGE_CENTER_OFFSET)
+	var undiscovered_units: Array = desktop._codex_visible_records()
+	_check(not undiscovered_units.is_empty(), "codex can filter to undiscovered units")
+	_check(str(undiscovered_units[0]["kind"]) == "unit" and not bool(undiscovered_units[0]["discovered"]), "codex status filter is respected")
+	var wasteland_filter: Vector2 = desktop._codex_category_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(wasteland_filter), "biome index entries are interactive")
+	desktop._desktop_click(wasteland_filter)
+	_check(desktop.codex_category == "WASTELAND", "biome selection filters the Codex")
+	var wasteland_records: Array = desktop._codex_visible_records()
+	_check(not wasteland_records.is_empty(), "selected biome has matching unit records")
+	for record in wasteland_records:
+		_check(str(record["card"]["category"]) == "WASTELAND", "biome filter keeps records in the selected region")
+	desktop._desktop_click(desktop.CODEX_CATEGORY_ALL_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.codex_category == "ALL" and desktop._codex_visible_records().size() == undiscovered_units.size(),
+			"all-biomes control restores the full filtered ledger")
+	_check(desktop._is_interactive(desktop.CODEX_PAGE_NEXT.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"Codex pagination exposes the next page")
+	desktop._desktop_click(desktop.CODEX_PAGE_NEXT.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.codex_page == 1 and desktop.codex_selected_id == str(undiscovered_units[4]["id"]),
+			"Codex next-page selects the next four records")
+	_check(desktop._is_interactive(desktop.CODEX_PAGE_BACK.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"Codex pagination exposes the previous page")
+	desktop._desktop_click(desktop.CODEX_PAGE_BACK.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.codex_page == 0, "Codex previous-page returns to the first records")
+	var first_codex_unit := str(undiscovered_units[0]["id"])
+	desktop._desktop_click(desktop._codex_card_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.codex_selected_id == first_codex_unit, "codex card selection opens its field notes")
+	var codex_summon_button: Vector2 = desktop.CODEX_SUMMON_BUTTON.get_center() + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(codex_summon_button), "sealed codex unit offers a Summon route")
+	desktop._desktop_click(codex_summon_button)
+	_check(desktop.modal == "summon", "codex summon call-to-action reuses the existing rite")
+	desktop._navigate("")
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	desktop._desktop_click(desktop._more_menu_item_rect(2).get_center())
+	_check(desktop.modal == "inventory", "menu routes to existing Artifacts inventory")
+	desktop._desktop_click(desktop.AUDIO_SETTINGS_BUTTON.get_center())
+	_check(desktop.audio_settings_open, "audio settings remain accessible beside the menu")
+	_check(not desktop._is_interactive(desktop.AUDIO_SETTINGS_BUTTON.get_center()), "audio dialog blocks background controls")
+	desktop._desktop_click(desktop.AUDIO_CLOSE_BUTTON.get_center())
+	_check(not desktop.audio_settings_open, "audio settings close cleanly")
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	desktop._desktop_click(desktop._more_menu_item_rect(3).get_center())
+	_check(desktop.game.reduced_motion and not desktop.more_menu_open, "Motion settings remain available inside the menu")
 	desktop._navigate("deck")
 	_check(desktop.modal == "deck" and not desktop.transition_active, "reduced motion changes screen immediately")
 	var reloaded = GAME.new()
 	reloaded.save_path = "user://deck_of_doom_desktop_test.json"
 	reloaded.load_save()
 	_check(reloaded.reduced_motion, "motion preference persists")
+	_check(reloaded.opening_seen, "skipped or begun opening persists")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(reloaded.save_path))
 	if failures == 0:
 		print("Desktop smoke tests passed")

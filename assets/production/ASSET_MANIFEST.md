@@ -194,3 +194,11 @@ deleted after art review; the roster re-spec follows
 `reference-research/CHARACTER_PORTRAITS_AND_COMBAT_STATS.md` lessons
 (creatures/constructs/humanoids, distinct silhouettes, vivid color,
 vertical portrait ratio ~0.6–0.85).
+
+### Visual-production prototype — neutral melee cleave
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/fx/burst-cleave.png` | Neutral-melee impact strip (four 128×128 RGBA cells, 512×128 atlas) | Original Motion Canvas scene at `tools/visual-prototype/src/scenes/cleave.tsx`; exported as four 512×512 frames, then downsampled with Lanczos. Registered in `scripts/fx_director.gd` and used by desktop/hub neutral melee feedback. Godot import/render/readability remain unverified. |
+
+`tools/visual-prototype/promo/` reuses the same high-resolution frames and existing project backdrop/portraits to render a six-second HyperFrames MP4. Its 2048×512 promo strip and MP4 are ignored local outputs, not Godot runtime resources. The MP4 is a workflow proof, not an approved final trailer.

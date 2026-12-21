@@ -5,3 +5,12 @@
 *.gd.uid
 *.gdextension.uid
 backups/
+
+# Local visual-production prototype outputs (not runtime assets).
+**/node_modules/
+tools/visual-prototype/output/
+tools/visual-prototype/renders/
+tools/visual-prototype/promo/assets/
+tools/visual-prototype/promo/.hyperframes/
+__pycache__/
+*.pyc

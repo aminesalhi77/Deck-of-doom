@@ -166,6 +166,9 @@ const RELIC_ICONS = {
 }
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")
+const OPENING_SETTLEMENT = preload("res://assets/production/world/settlement-panel.png")
+const OPENING_WIND = preload("res://assets/production/intro/ash-wind.png")
+const OPENING_SIGIL = preload("res://assets/production/intro/road-sigil.png")
 # WORLD_CLOUDS, WORLD_RAYS, WORLD_LIGHT and native_atmosphere are inherited from hub.gd.
 const WORLD_OVERLAP := 120.0
 # Image coordinates selected from existing illuminated window clusters.
@@ -185,8 +188,28 @@ const WATER_GLINTS = [
 	[Vector2(963, 465), Vector2(894, 517), Vector2(853, 531), Vector2(885, 557), Vector2(949, 570), Vector2(960, 597), Vector2(922, 627), Vector2(826, 649), Vector2(688, 684), Vector2(523, 709)],
 	[Vector2(305, 464), Vector2(275, 482), Vector2(326, 501), Vector2(371, 523), Vector2(282, 544), Vector2(234, 570), Vector2(260, 596), Vector2(333, 619), Vector2(447, 644), Vector2(564, 660)],
 ]
-const MOTION_TOGGLE = Rect2(1600, 985, 130, 64)
+const MORE_MENU_BUTTON := Rect2(1600, 985, 130, 64)
+const MORE_MENU_PANEL := Rect2(1335, 544, 535, 398)
 const AUDIO_SETTINGS_BUTTON = Rect2(1738, 985, 132, 64)
+const OPENING_SKIP_RECT := Rect2(1722, 72, 158, 48)
+const OPENING_BEGIN_RECT := Rect2(770, 790, 380, 66)
+const OPENING_TITLE_START := 7.8
+const OPENING_BEGIN_START := 10.0
+const OPENING_TOTAL_TIME := 13.4
+const OPENING_EXIT_TIME := 0.42
+const CODEX_KIND_BUTTONS := ["ALL", "HEROES", "UNITS"]
+const CODEX_STATUS_BUTTONS := ["ALL RECORDS", "DISCOVERED", "UNDISCOVERED"]
+const CODEX_KIND_RECTS := [Rect2(320, 274, 120, 40), Rect2(448, 274, 120, 40), Rect2(576, 274, 120, 40)]
+const CODEX_STATUS_RECTS := [Rect2(945, 274, 170, 40), Rect2(1123, 274, 170, 40), Rect2(1301, 274, 170, 40)]
+const CODEX_SIDEBAR := Rect2(305, 333, 250, 530)
+const CODEX_CATEGORY_ALL_RECT := Rect2(315, 370, 230, 34)
+const CODEX_GRID_ORIGIN := Vector2(575, 344)
+const CODEX_CARD_SIZE := Vector2(286, 252)
+const CODEX_CARD_GAP := Vector2(12, 14)
+const CODEX_DETAIL_PANEL := Rect2(1495, 344, 375, 520)
+const CODEX_PAGE_BACK := Rect2(1170, 883, 54, 42)
+const CODEX_PAGE_NEXT := Rect2(1372, 883, 54, 42)
+const CODEX_SUMMON_BUTTON := Rect2(1530, 799, 305, 44)
 const AUDIO_SETTINGS_PANEL = Rect2(1300, 500, 570, 430)
 const AUDIO_CLOSE_BUTTON = Rect2(1818, 516, 34, 34)
 const AUDIO_MUTE_BUTTON = Rect2(1340, 585, 490, 52)
@@ -198,6 +221,20 @@ const AUDIO_TEST_BUTTON = Rect2(1340, 850, 220, 48)
 const AUDIO_DONE_BUTTON = Rect2(1600, 850, 230, 48)
 
 const WORLD_VIEW = Rect2(45, 126, 1395, 828)
+const CAMPAIGN_MAP_VIEW := Rect2(305, 278, 1120, 660)
+const CAMPAIGN_DETAIL_PANEL := Rect2(1450, 278, 420, 660)
+const CAMPAIGN_REGION_HEIGHT := 430.0
+const CAMPAIGN_MAP_TOP := 24.0
+const CAMPAIGN_ENTER_RECT := Rect2(1485, 737, 350, 48)
+const CAMPAIGN_EVENT_AID_RECT := Rect2(1485, 737, 170, 48)
+const CAMPAIGN_EVENT_TOLL_RECT := Rect2(1665, 737, 170, 48)
+const CAMPAIGN_FRONTIER_RECT := Rect2(1485, 794, 350, 42)
+const CAMPAIGN_EDIT_DECK_RECT := Rect2(1485, 845, 350, 42)
+const CAMPAIGN_NODE_RADIUS := 34.0
+const CAMPAIGN_KIND_LABELS := {
+	"battle": "BATTLE", "elite": "ELITE BATTLE", "event": "TRAVEL EVENT",
+	"treasure": "TREASURE CACHE", "rest": "REST STOP", "boss": "BIOME GUARDIAN",
+}
 const NAV_ITEMS = [
 	{"id": "", "name": "WORLD", "icon": "town", "key": "1"},
 	{"id": "campaign", "name": "CAMPAIGN", "icon": "campaign", "key": "2"},
@@ -247,6 +284,7 @@ var summon_phase_t := 0.0
 var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
 var sparring_info := -1                  # slot info popup open (BDe UpgradeSlotPopUp)
+var sparring_ready_seen: Dictionary = {} # transition-only ready notices; presentation, not game state
 
 const ELEMENT_TINTS := {"fire": "f2766b", "frost": "8fc6e8", "lightning": "f2d479", "poison": "9fd18a"}
 # Batch-1 starter portraits (ART_DIRECTION.md): BDe-style busts, wired with
@@ -487,6 +525,8 @@ var summon_vortex_mat: ShaderMaterial = null
 var results_open := false
 var results_t := 0.0
 var results_victory := true
+var results_reduced_settled := false
+var results_reward_audio_played := false
 var town_viewport: SubViewport = null
 var town_medallion_spin: Node3D = null
 # Arena screen: circuit totem viewport.
@@ -499,6 +539,8 @@ var inventory_relic_page := 0            # relic grid page (6 per page, overflow
 var town_tab := 0                        # TownHallWindow-style tabs: 0 services, 1 records, 2 factions
 var shop_tab := "relics"  # Black Deck MarketWindow tabs: relics grid | token packs
 var dungeon_selected := 0
+var campaign_selected_stage := 0
+var campaign_scroll := 0.0
 var shop_fx_index := -1
 var shop_fx_t := 0.0
 # Battle presentation: 3D arena viewport, float-stamp bookkeeping, reserve picker.
@@ -558,6 +600,21 @@ var transition_destination := ""
 # Tests may disable transitions to check interaction state deterministically.
 var transitions_enabled := true
 var audio_settings_open := false
+var more_menu_open := false
+var opening_intro_active := false
+var opening_intro_closing := false
+var opening_intro_time := 0.0
+var opening_exit_elapsed := 0.0
+var codex_category := "ALL"
+var codex_kind := "all"
+var codex_status := "all"
+var codex_page := 0
+var codex_selected_id := ""
+
+func _uses_mobile_feedback() -> bool:
+	# Desktop uses its own full-canvas FxDirector and page-coordinate mapping.
+	return false
+
 
 func _ready() -> void:
 	super._ready()
@@ -576,9 +633,83 @@ func _ready() -> void:
 	add_child(fx)
 	fx.setup(game)
 	coin_shown = float(game.coins)
+	game._ensure_sparring()
+	for i in range(GAME_STATE.SPARRING_SLOT_COSTS.size()):
+		sparring_ready_seen[i] = game.sparring_ready(i)
+	_start_opening_intro()
+
+func _page_fx_pos(point: Vector2) -> Vector2:
+	return point + PAGE_CENTER_OFFSET
+
+func _fx_page_ping(point: Vector2, tint: Color = GOLD, size: float = 96.0) -> void:
+	if fx != null:
+		fx.ping(_page_fx_pos(point), tint, size)
+
+func _fx_page_reward(point: Vector2, tint: Color = GOLD, glow_kind: String = "gold") -> void:
+	if fx == null or game.reduced_motion:
+		return
+	var root_point := _page_fx_pos(point)
+	fx.ping(root_point, tint, 136.0)
+	fx.burst("star", root_point, 0.74)
+	fx.glow(glow_kind, root_point, 190.0, 0.72)
+
+func _fx_page_spend(point: Vector2, amount: int, count: int = 3) -> void:
+	if fx == null or game.reduced_motion:
+		return
+	var root_point := _page_fx_pos(point)
+	fx.coins(Vector2(1560, 46), root_point, count)
+	fx.float_text(root_point, "-%d" % amount, Color("df9d8b"), 17)
+
+
+func _fx_battle_entry(tint: Color = GOLD) -> void:
+	# _transition_to clears old page FX, so stamp the new field after it starts.
+	_fx_page_ping(Vector2(960, 540), tint, 176.0)
+
+func _start_opening_intro() -> void:
+	opening_intro_active = not game.opening_seen
+	opening_intro_closing = false
+	opening_exit_elapsed = 0.0
+	opening_intro_time = OPENING_BEGIN_START + 0.1 if game.reduced_motion else 0.0
+	more_menu_open = false
+
+func _process_opening_intro(delta: float) -> void:
+	if opening_intro_closing:
+		if game.reduced_motion:
+			opening_intro_active = false
+			opening_intro_closing = false
+			return
+		opening_exit_elapsed += delta
+		if opening_exit_elapsed >= OPENING_EXIT_TIME:
+			opening_intro_active = false
+			opening_intro_closing = false
+		return
+	if game.reduced_motion:
+		return
+	opening_intro_time = minf(OPENING_TOTAL_TIME, opening_intro_time + delta)
+	if opening_intro_time >= OPENING_TOTAL_TIME:
+		_finish_opening_intro()
+
+func _finish_opening_intro() -> void:
+	if not opening_intro_active or opening_intro_closing:
+		return
+	var saved := game.mark_opening_seen()
+	if not saved:
+		desktop_message = "The opening could not be saved; it may replay next launch."
+	opening_exit_elapsed = 0.0
+	if game.reduced_motion:
+		opening_intro_active = false
+		opening_intro_closing = false
+	else:
+		opening_intro_closing = true
+	more_menu_open = false
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if opening_intro_active:
+		_process_opening_intro(delta)
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _is_interactive(get_local_mouse_position()) else Control.CURSOR_ARROW
+		queue_redraw()
+		return
 	if fx != null:
 		position = fx.shake_offset()
 	_coin_roll(delta)
@@ -596,6 +727,7 @@ func _process(delta: float) -> void:
 	_update_arena(delta)
 	_update_shop(delta)
 	_update_shop_fx(delta)
+	_update_sparring_ready_fx()
 	if game.reduced_motion and not dragging:
 		world_offset = target_offset
 	if transition_active:
@@ -629,6 +761,8 @@ func _transition_to(destination: String) -> void:
 		transition_direction = 1.0
 	if destination == "deck":
 		deck_entrance = elapsed   # first-entry stagger for the deck screen
+	if destination == "campaign":
+		_focus_campaign_frontier()
 	if destination == modal:
 		return
 	AudioManager.play_sfx("ui_click")
@@ -650,6 +784,9 @@ func _transition_to(destination: String) -> void:
 func _draw() -> void:
 	if fx != null:
 		fx.frame_beam_reset()
+	if opening_intro_active:
+		_draw_opening_intro()
+		return
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
 	if fx != null:
 		fx.set_sheen(Rect2(), null, false)
@@ -683,6 +820,7 @@ func _draw() -> void:
 			"arena": _draw_desktop_arena()
 			"dungeon": _draw_desktop_dungeon()
 			"battle": _draw_desktop_battle()
+			"codex": _draw_desktop_codex()
 			_: _draw_desktop_unavailable()
 		draw_set_transform(Vector2.ZERO)
 		page_draw_active = false
@@ -738,6 +876,160 @@ func _draw() -> void:
 			var flash := 1.0 - absf(p - 0.5) / 0.09
 			draw_rect(Rect2(0, 0, 1920, 1080), Color(Color("b49b66"), 0.16 * flash))
 
+func _opening_smoothstep(value: float) -> float:
+	var p := clampf(value, 0.0, 1.0)
+	return p * p * (3.0 - 2.0 * p)
+
+func _opening_window_alpha(time_value: float, start: float, hold_end: float, fade: float = 0.45) -> float:
+	var fade_in := _opening_smoothstep((time_value - start) / fade)
+	var fade_out := 1.0 - _opening_smoothstep((time_value - hold_end) / fade)
+	return minf(fade_in, fade_out)
+
+func _draw_opening_panel(texture: Texture2D, alpha: float, zoom: float, drift: Vector2) -> void:
+	if alpha <= 0.001:
+		return
+	var size := Vector2(1920.0, 1080.0) * zoom
+	var position := (Vector2(1920.0, 1080.0) - size) * 0.5 + drift
+	draw_texture_rect(texture, Rect2(position, size), false, Color(1, 1, 1, alpha))
+
+func _draw_opening_intro() -> void:
+	var time_value := opening_intro_time
+	var motion_time := 0.0 if game.reduced_motion else time_value
+	var fade_in := 1.0 if game.reduced_motion else _opening_smoothstep(time_value / 1.25)
+	var settle := _opening_smoothstep((time_value - 3.7) / 2.0)
+	var zoom := 1.015 + 0.065 * _opening_smoothstep(time_value / OPENING_TOTAL_TIME)
+	var wild_drift := Vector2(sin(motion_time * 0.16) * 18.0, cos(motion_time * 0.11) * 8.0)
+	var town_drift := Vector2(sin(motion_time * 0.13 + 1.2) * -22.0, cos(motion_time * 0.09) * 7.0)
+	draw_rect(Rect2(0, 0, 1920, 1080), Color("050a0e"))
+	_draw_opening_panel(WORLD_WILDS, 1.0 - settle, zoom, wild_drift)
+	_draw_opening_panel(OPENING_SETTLEMENT, settle, zoom, town_drift)
+
+	# The storm layer drifts independently of the painted plate. Motion is
+	# intentionally broad enough to read at a glance, but low-contrast enough
+	# to keep the original world art in command.
+	var cloud_size := WORLD_CLOUDS.get_size()
+	var cloud_shift := 64.0 + sin(motion_time * 0.23) * 44.0
+	draw_texture_rect_region(WORLD_CLOUDS, Rect2(0, -38, 1920, 1156),
+			Rect2(cloud_shift, 0, 896, cloud_size.y), Color(1, 1, 1, 0.17 * fade_in))
+	var ray_size := WORLD_RAYS.get_size()
+	var ray_shift := 64.0 + sin(motion_time * 0.12 + 1.1) * 34.0
+	var ray_brightness := 0.48 + 0.18 * sin(motion_time * 0.62)
+	draw_texture_rect_region(WORLD_RAYS, Rect2(0, -24, 1920, 1128),
+			Rect2(ray_shift, 0, 896, ray_size.y), Color(0.92, 0.96, 1.0, 0.15 * ray_brightness * fade_in))
+	_draw_opening_wind(motion_time, fade_in)
+	_draw_opening_lights(time_value, motion_time, settle, zoom, wild_drift, town_drift)
+	_draw_opening_embers(motion_time, fade_in)
+	draw_texture_rect(TEX_VIGNETTE, Rect2(0, 0, 1920, 1080), false, Color(1, 1, 1, 0.78))
+	draw_rect(Rect2(0, 655, 1920, 365), Color(0.01, 0.018, 0.022, 0.32 * fade_in))
+
+	var story_one := _opening_window_alpha(time_value, 0.85, 3.35)
+	var story_two := _opening_window_alpha(time_value, 4.25, 7.05)
+	if story_one > 0.01:
+		_text(SANS, "THE ASHEN ROAD", Rect2(260, 711, 1400, 22), 12,
+				Color(GOLD, story_one), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SERIF, "The old kingdom fell. The road endured.",
+				Rect2(260, 750, 1400, 50), 27, Color(INK, story_one), HORIZONTAL_ALIGNMENT_CENTER)
+	if story_two > 0.01:
+		_text(SANS, "BEYOND THE PASS", Rect2(260, 711, 1400, 22), 12,
+				Color(GOLD, story_two), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SERIF, "One lantern refused the dark.",
+				Rect2(260, 750, 1400, 50), 27, Color(INK, story_two), HORIZONTAL_ALIGNMENT_CENTER)
+
+	var title_alpha := _opening_smoothstep((time_value - OPENING_TITLE_START) / 1.1)
+	if title_alpha > 0.001:
+		var seal_rotation := 0.0 if game.reduced_motion else motion_time * 0.045
+		draw_set_transform(Vector2(960, 535), seal_rotation, Vector2.ONE * 0.86)
+		draw_texture_rect(OPENING_SIGIL, Rect2(-256, -256, 512, 512), false,
+				Color(1.0, 0.91, 0.69, 0.28 * title_alpha))
+		draw_set_transform(Vector2.ZERO)
+		var title_panel := Rect2(270, 333, 1380, 426)
+		draw_rect(title_panel, Color(0.015, 0.027, 0.032, 0.68 * title_alpha))
+		draw_rect(title_panel, Color(GOLD, 0.56 * title_alpha), false, 2.0)
+		draw_rect(title_panel.grow(-10), Color(GOLD, 0.16 * title_alpha), false, 1.0)
+		draw_line(Vector2(500, 394), Vector2(1420, 394), Color(GOLD, 0.64 * title_alpha), 1.0)
+		_text(SANS, "THE ASHEN ROAD", Rect2(430, 362, 1060, 22), 12,
+				Color(GOLD, title_alpha), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SERIF_BOLD, "DECK OF DOOM", Rect2(340, 429, 1240, 86), 69,
+				Color(0.02, 0.03, 0.035, 0.92 * title_alpha), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SERIF_BOLD, "DECK OF DOOM", Rect2(336, 424, 1240, 86), 69,
+				Color(0.91, 0.84, 0.68, title_alpha), HORIZONTAL_ALIGNMENT_CENTER)
+		var subtitle_alpha := _opening_smoothstep((time_value - OPENING_TITLE_START - 0.45) / 0.75)
+		_text(SANS, "A WORLD OF ASH  ·  A ROAD STILL UNCLAIMED",
+				Rect2(400, 538, 1120, 24), 14, Color(TEAL, subtitle_alpha * 0.92),
+				HORIZONTAL_ALIGNMENT_CENTER)
+		draw_line(Vector2(560, 594), Vector2(1360, 594), Color(GOLD, 0.36 * title_alpha), 1.0)
+		_text(SERIF, "Every legend begins on a broken road.",
+				Rect2(400, 617, 1120, 40), 22, Color(INK, title_alpha * 0.96),
+				HORIZONTAL_ALIGNMENT_CENTER)
+		if time_value >= OPENING_BEGIN_START:
+			_draw_button(OPENING_BEGIN_RECT, "BEGIN YOUR JOURNEY", true)
+		else:
+			_text(SANS, "THE ROAD OPENS SOON", Rect2(760, 797, 400, 24), 11,
+					Color(MUTED, title_alpha * 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+
+	var letterbox := 62.0 * (1.0 if game.reduced_motion else _opening_smoothstep(time_value / 1.1))
+	draw_rect(Rect2(0, 0, 1920, letterbox), Color(0.005, 0.008, 0.01, 0.96))
+	draw_rect(Rect2(0, 1080 - letterbox, 1920, letterbox), Color(0.005, 0.008, 0.01, 0.96))
+	if time_value < OPENING_BEGIN_START:
+		var skip_hover := OPENING_SKIP_RECT.has_point(get_local_mouse_position())
+		_draw_box(OPENING_SKIP_RECT, Color("17262c", 0.88), Color(GOLD, 0.8 if skip_hover else 0.42))
+		_text(SANS, "SKIP INTRO  ›", Rect2(OPENING_SKIP_RECT.position.x + 8,
+				OPENING_SKIP_RECT.position.y + 14, OPENING_SKIP_RECT.size.x - 16, 20),
+				11, INK if skip_hover else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_text(SANS, "ENTER OR CLICK TO CONTINUE", Rect2(700, 889, 520, 20), 10,
+				Color(MUTED, 0.84), HORIZONTAL_ALIGNMENT_CENTER)
+
+	if opening_intro_closing:
+		var fade_out := _opening_smoothstep(opening_exit_elapsed / OPENING_EXIT_TIME)
+		draw_rect(Rect2(0, 0, 1920, 1080), Color(0.01, 0.017, 0.02, fade_out))
+
+func _draw_opening_wind(time_value: float, alpha: float) -> void:
+	if alpha <= 0.001:
+		return
+	var texture_width := float(OPENING_WIND.get_width())
+	for layer in range(2):
+		var speed := 42.0 + float(layer) * 23.0
+		var phase := fposmod(time_value * speed + float(layer) * 397.0, texture_width)
+		var y := -40.0 + float(layer) * 405.0
+		var tint := Color(0.86, 0.92, 0.94, (0.16 if layer == 0 else 0.10) * alpha)
+		for tile in range(3):
+			var x := -phase + float(tile) * texture_width
+			draw_texture_rect(OPENING_WIND, Rect2(x, y, texture_width, 390), false, tint)
+
+func _draw_opening_lights(time_value: float, motion_time: float, settle: float, zoom: float,
+		wild_drift: Vector2, town_drift: Vector2) -> void:
+	for index in range(WORLD_LANTERNS.size()):
+		var lamp: Dictionary = WORLD_LANTERNS[index]
+		var page := int(lamp["page"])
+		var page_alpha := (1.0 - settle) if page == 0 else settle
+		if page_alpha <= 0.01:
+			continue
+		var ignition := 1.0
+		if page == 1 and not game.reduced_motion:
+			ignition = _opening_smoothstep((time_value - 4.05 - float(index - 1) * 0.14) / 0.62)
+		var center_drift := wild_drift if page == 0 else town_drift
+		var panel_size := Vector2(1920, 1080) * zoom
+		var panel_origin := (Vector2(1920, 1080) - panel_size) * 0.5 + center_drift
+		var center := panel_origin + Vector2(lamp["point"]) / Vector2(1376, 768) * panel_size
+		var flicker := _world_lantern_intensity(index, motion_time) if ignition > 0.0 else 0.0
+		var radius := float(lamp["radius"]) * zoom
+		var halo := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+		draw_texture_rect(WORLD_LIGHT, halo.grow(radius * 0.65), false,
+				Color(1.0, 0.64, 0.31, page_alpha * ignition * flicker * 0.34))
+		draw_texture_rect(WORLD_LIGHT, halo, false,
+				Color(1.0, 0.72, 0.38, page_alpha * ignition * flicker * 0.48))
+
+func _draw_opening_embers(time_value: float, alpha: float) -> void:
+	for index in range(32):
+		var phase := fposmod(time_value * (0.045 + float(index % 4) * 0.006) + float(index) * 0.173, 1.0)
+		var x := fposmod(float(index) * 83.17 + sin(time_value * 0.18 + float(index)) * 34.0, 1920.0)
+		var y := 1080.0 * (0.36 + fposmod(float(index) * 0.37, 0.58)) - phase * 122.0
+		var ember_alpha := alpha * (0.12 + 0.24 * sin(phase * PI))
+		var radius := 1.0 + float(index % 3) * 0.55
+		draw_circle(Vector2(x, y), radius * 3.4, Color(1.0, 0.48, 0.22, ember_alpha * 0.32))
+		draw_circle(Vector2(x, y), radius, Color(1.0, 0.79, 0.53, ember_alpha))
+
 func _draw_desktop_header() -> void:
 	draw_rect(Rect2(0, 0, 1920, 96), Color("101e25"))
 	draw_line(Vector2(0, 95), Vector2(1920, 95), Color(GOLD, 0.65), 2)
@@ -746,7 +1038,7 @@ func _draw_desktop_header() -> void:
 	if game.save_blocked:
 		_text(SANS, game.load_error, Rect2(455, 34, 680, 32), 13, Color("ffb4a4"))
 	_text(SANS, "CAMPAIGN PROGRESS", Rect2(1175, 28, 260, 18), 11, MUTED)
-	_text(SANS, "%d / %d STAGES" % [game.completed, GAME_STATE.STAGES.size()], Rect2(1175, 50, 260, 22), 15, INK)
+	_text(SANS, "%d / %d NODES" % [game.completed, GAME_STATE.STAGES.size()], Rect2(1175, 50, 260, 22), 15, INK)
 	draw_texture_rect(ICONS["gold"], Rect2(1488, 25, 42, 42), false)
 	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
 	_text(SANS, str(shown_coins), Rect2(1538, 33, 170, 23), 16, GOLD)
@@ -755,7 +1047,7 @@ func _draw_desktop_header() -> void:
 	_text(SANS, str(game.gems), Rect2(1788, 37, 105, 24), 15, Color("b8dce1"))
 
 func _nav_rect(index: int) -> Rect2:
-	# Six entries must end before MOTION_TOGGLE at x=1600.
+	# Six primary entries end before the overflow menu at x=1600.
 	return Rect2(55 + index * 257, 974, 245, 80)
 
 func _draw_desktop_navigation() -> void:
@@ -787,16 +1079,84 @@ func _draw_desktop_navigation() -> void:
 				56.0 * icon_scale, 56.0 * icon_scale), false)
 		_text(SANS, item["name"], Rect2(rect.position.x + 70, rect.position.y + 24, 142, 24), 14, INK if active else MUTED)
 		_text(SANS, item["key"], Rect2(rect.end.x - 34, rect.position.y + 27, 24, 20), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var motion_fill := Color("253a3c") if _hovered(MOTION_TOGGLE) else Color("19292e")
-	_draw_box(MOTION_TOGGLE, motion_fill, Color(GOLD, 0.45))
-	var motion_label := "MOTION: REDUCED" if game.reduced_motion else "MOTION: FULL"
-	_text(SANS, motion_label, Rect2(1602, 1008, 126, 20), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var menu_hover := _hovered(MORE_MENU_BUTTON)
+	var menu_fill := Color("253a3c") if menu_hover or more_menu_open else Color("19292e")
+	_draw_box(MORE_MENU_BUTTON, menu_fill, Color(GOLD, 0.78 if more_menu_open else 0.45))
+	var menu_center_x := MORE_MENU_BUTTON.get_center().x
+	for line_index in range(3):
+		var line_y := 995.0 + float(line_index) * 9.0
+		draw_line(Vector2(menu_center_x - 16.0, line_y), Vector2(menu_center_x + 16.0, line_y),
+				Color(GOLD if more_menu_open else INK, 0.96), 2.5)
+	_text(SANS, "MENU", Rect2(MORE_MENU_BUTTON.position.x + 4, 1024, MORE_MENU_BUTTON.size.x - 8, 18),
+			10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	if game.can_claim_daily():
+		draw_circle(Vector2(MORE_MENU_BUTTON.end.x - 10, MORE_MENU_BUTTON.position.y + 10), 4, Color("e8bd67"))
 	var audio_fill := Color("253a3c") if _hovered(AUDIO_SETTINGS_BUTTON) else Color("19292e")
 	_draw_box(AUDIO_SETTINGS_BUTTON, audio_fill, Color(GOLD, 0.45))
 	var audio_label := "SOUND: OFF" if AudioManager.muted else "AUDIO SETTINGS"
 	_text(SANS, audio_label, Rect2(1740, 1008, 128, 20), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if desktop_message != "":
 		_text(SANS, desktop_message, Rect2(1600, 959, 270, 18), 10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	if more_menu_open:
+		_draw_more_menu()
+
+func _more_menu_item_rect(index: int) -> Rect2:
+	return Rect2(1355, 610.0 + float(index) * 73.0, 495, 62)
+
+func _draw_more_menu() -> void:
+	_draw_box(MORE_MENU_PANEL, Color("0d1a20", 0.98), Color(GOLD, 0.76))
+	_text(SANS, "WAYFARER'S KIT", Rect2(1370, 563, 465, 18), 11, GOLD)
+	_text(SERIF_BOLD, "Journeys & settings", Rect2(1370, 581, 465, 26), 19, INK)
+	var daily := game.daily_variant()
+	var relic_total := GAME_STATE.ARTIFACTS.size()
+	var recovered := game.artifacts_owned.size()
+	var labels := ["DAILY REWARDS", "FIELD CODEX", "ARTIFACTS", "MOTION"]
+	var details := [
+		("READY  ·  %d TOKENS  +  %d COINS" % [int(daily["tokens"]), int(daily["coins"])]) if game.can_claim_daily() else "CLAIMED TODAY  ·  FREE OFFER",
+		"HEROES, CREATURES & BIOME RECORDS",
+		"%d  /  %d RELICS RECOVERED" % [recovered, relic_total],
+		"REDUCED MOTION  ·  " + ("ON" if game.reduced_motion else "OFF"),
+	]
+	var icons := [ICONS["shop"], NAV_ICONS["deck"], NAV_ICONS["inventory"], null]
+	for index in range(labels.size()):
+		var rect := _more_menu_item_rect(index)
+		var hover := _hovered(rect)
+		draw_rect(rect, Color("263a3e") if hover else Color("17282e"))
+		draw_rect(rect, Color(GOLD, 0.68 if hover else 0.26), false, 1.0)
+		if icons[index] != null:
+			draw_texture_rect(icons[index], Rect2(rect.position + Vector2(12, 12), Vector2(38, 38)), false)
+		else:
+			for stroke in range(3):
+				var y := rect.position.y + 18.0 + float(stroke) * 12.0
+				draw_line(Vector2(rect.position.x + 15.0, y), Vector2(rect.position.x + 49.0, y),
+						Color(TEAL, 0.72), 1.6)
+		_text(SERIF_BOLD, labels[index], Rect2(rect.position.x + 62, rect.position.y + 9, 330, 22),
+				14, GOLD if hover else INK)
+		_text(SANS, details[index], Rect2(rect.position.x + 62, rect.position.y + 34, 390, 17),
+				9, TEAL if index == 3 and game.reduced_motion else MUTED)
+		if index == 3:
+			var toggle := Rect2(rect.end.x - 64, rect.position.y + 16, 48, 28)
+			_draw_box(toggle, Color("416052") if game.reduced_motion else Color("27383b"), Color(GOLD, 0.66))
+			draw_circle(Vector2(toggle.position.x + (34.0 if game.reduced_motion else 14.0), toggle.get_center().y),
+					8, GOLD if game.reduced_motion else MUTED)
+		else:
+			_text(SANS, "›", Rect2(rect.end.x - 38, rect.position.y + 14, 24, 25), 18, TEAL,
+					HORIZONTAL_ALIGNMENT_CENTER)
+
+func _more_menu_click(index: int) -> void:
+	match index:
+		0:
+			_navigate("store")
+		1:
+			_navigate("codex")
+		2:
+			_navigate("inventory")
+		3:
+			more_menu_open = false
+			var saved: bool = game.set_reduced_motion(not game.reduced_motion)
+			desktop_message = "Settings saved." if saved else "Could not save settings."
+			AudioManager.play_sfx("ui_click")
+			queue_redraw()
 
 func _draw_audio_settings() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.48))
@@ -871,11 +1231,80 @@ func _world_place_row_rect(i: int) -> Rect2:
 	return Rect2(1505.0, 762.0 + float(i) * 30.0, 348.0, 28.0)
 
 
-func _world_atmosphere_state() -> Vector3:
+func _world_atmosphere_state(time_value: float = -1.0, page_offset_value: float = -1.0) -> Vector3:
+	var t := _ambience_time() if time_value < 0.0 else maxf(0.0, time_value)
+	if game.reduced_motion:
+		t = 0.0
+	var page_offset := world_offset if page_offset_value < 0.0 else page_offset_value
+	var pan := clampf(page_offset / 720.0, 0.0, 1.0)
+	# This authored GDScript motion is the primary atmosphere, not a fallback
+	# placeholder. It remains available on machines without the optional native
+	# extension and is deliberately wide enough to read over the painted sky.
+	var cloud := 52.0 * sin(t * 0.20) + 23.0 * sin(t * 0.071 + 0.8) + 18.0 * (pan - 0.5)
+	var rays := 31.0 * sin(t * 0.12 + 1.4) + 12.0 * (pan - 0.5)
+	var light := 0.58 + 0.17 * sin(t * 0.52) + 0.07 * sin(t * 1.31 + 0.6)
 	if native_atmosphere != null:
-		return native_atmosphere.sample(elapsed, world_offset, game.reduced_motion)
-	# Static, readable fallback when the platform has no native effect build.
-	return Vector3(0, 0, 0.65)
+		var native_sample: Vector3 = native_atmosphere.sample(t, page_offset, game.reduced_motion)
+		cloud += native_sample.x * 0.35
+		rays += native_sample.y * 0.45
+		light = lerpf(light, native_sample.z, 0.28)
+	return Vector3(cloud, rays, clampf(light, 0.35, 0.95))
+
+func _world_lantern_intensity(index: int, time_value: float = -1.0) -> float:
+	var t := _ambience_time() if time_value < 0.0 else maxf(0.0, time_value)
+	if game.reduced_motion:
+		return 0.74
+	var pulse := 0.66 + 0.20 * sin(t * (0.93 + float(index % 3) * 0.12) + float(index) * 1.37)
+	pulse += 0.12 * sin(t * (5.8 + float(index % 4) * 0.7) + float(index) * 2.19)
+	var blackout := fposmod(t * (0.13 + float(index % 3) * 0.018) + float(index) * 0.31, 8.6)
+	if blackout < 0.16 and index % 3 == 0:
+		pulse = 0.025
+	elif blackout > 7.98 and index % 4 == 1:
+		pulse = 0.08
+	if native_atmosphere != null:
+		pulse = lerpf(pulse, float(native_atmosphere.sample_lantern(index, t, false)), 0.18)
+	return clampf(pulse, 0.025, 1.0)
+
+func _world_water_glint_state(page: int, index: int) -> Vector3:
+	if game.reduced_motion:
+		return Vector3(0.0, 0.0, 0.12)
+	var t := _ambience_time()
+	var phase := t * 0.54 + float(page * 10 + index) * 0.83
+	var dx := 10.0 * sin(phase * 0.48) + 2.5 * sin(phase * 0.9)
+	var dy := 2.2 * sin(phase * 0.34 + 0.8)
+	var opacity := 0.13 + 0.10 * (0.5 + 0.5 * sin(phase * 1.25))
+	if native_atmosphere != null:
+		var native_glint: Vector3 = native_atmosphere.sample_water_glint(page * 10 + index, t, false)
+		dx += native_glint.x * 0.6
+		dy += native_glint.y * 0.6
+		opacity = lerpf(opacity, native_glint.z, 0.22)
+	return Vector3(dx, dy, opacity)
+
+func _world_ember_state(index: int) -> Vector3:
+	if game.reduced_motion:
+		return Vector3.ZERO
+	var t := _ambience_time()
+	var phase := fposmod(t * 0.042 + float(index) * 0.173, 1.0)
+	var x := 0.08 + fposmod(float(index) * 0.153 + sin(t * 0.27 + float(index)) * 0.015, 0.84)
+	var y := 0.91 - phase * 0.24
+	var alpha := 0.38 * sin(phase * PI)
+	if native_atmosphere != null:
+		var native_ember: Vector3 = native_atmosphere.sample_ember(index, t, false)
+		alpha = maxf(alpha, native_ember.z * 0.5)
+	return Vector3(x + sin(t * 0.4 + index) * 0.006, y, alpha)
+
+func _draw_world_wind() -> void:
+	if game.reduced_motion:
+		return
+	var texture_width := float(OPENING_WIND.get_width())
+	var t := _ambience_time()
+	for layer in range(2):
+		var phase := fposmod(t * (34.0 + float(layer) * 19.0), texture_width)
+		var y := WORLD_VIEW.position.y + 74.0 + float(layer) * 326.0
+		var tint := Color(0.86, 0.94, 0.97, 0.17 if layer == 0 else 0.11)
+		for tile in range(2):
+			var x := WORLD_VIEW.position.x - phase + float(tile) * texture_width
+			_draw_texture_clipped(OPENING_WIND, Rect2(x, y, texture_width, 340.0), WORLD_VIEW, tint)
 
 func _draw_desktop_world() -> void:
 	_draw_world_segment(WORLD_WILDS, 0)
@@ -883,17 +1312,19 @@ func _draw_desktop_world() -> void:
 	_draw_water_glints()
 	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.22))
 	var atmosphere := _world_atmosphere_state()
-	# Cropping an oversized transparent texture keeps moving effects within the world view.
+	# The source crop travels far enough to reveal the cloud shapes without
+	# running outside the texture bounds. A broad lower bank adds parallax depth.
 	var cloud_size := WORLD_CLOUDS.get_size()
-	draw_texture_rect_region(WORLD_CLOUDS, WORLD_VIEW, Rect2(40.0 + atmosphere.x, 0, cloud_size.x - 80.0, cloud_size.y), Color(1, 1, 1, 0.20))
-	# A slower, faint lower bank gives the valley a second depth plane.
-	var lower_motion := Vector3(0, 0, 0.65)
-	if native_atmosphere != null:
-		lower_motion = native_atmosphere.sample(elapsed * 0.65 + 13.0, world_offset * 0.7, game.reduced_motion)
+	var cloud_source := Rect2(112.0 + atmosphere.x, 0, 800.0, cloud_size.y)
+	draw_texture_rect_region(WORLD_CLOUDS, WORLD_VIEW, cloud_source, Color(1, 1, 1, 0.25))
+	var lower_motion := _world_atmosphere_state(_ambience_time() * 0.62 + 13.0, world_offset * 0.7)
 	var lower_bank := Rect2(WORLD_VIEW.position + Vector2(0, WORLD_VIEW.size.y * 0.60), Vector2(WORLD_VIEW.size.x, WORLD_VIEW.size.y * 0.32))
-	draw_texture_rect_region(WORLD_CLOUDS, lower_bank, Rect2(40.0 + lower_motion.x, 0, cloud_size.x - 80.0, cloud_size.y), Color(0.78, 0.86, 1.0, 0.09))
+	var lower_source := Rect2(112.0 + lower_motion.x, 0, 800.0, cloud_size.y)
+	draw_texture_rect_region(WORLD_CLOUDS, lower_bank, lower_source, Color(0.78, 0.86, 1.0, 0.12))
 	var rays_size := WORLD_RAYS.get_size()
-	draw_texture_rect_region(WORLD_RAYS, WORLD_VIEW, Rect2(40.0 + atmosphere.y, 0, rays_size.x - 80.0, rays_size.y), Color(1, 1, 1, 0.17 * atmosphere.z))
+	var ray_source := Rect2(112.0 + atmosphere.y, 0, 800.0, rays_size.y)
+	draw_texture_rect_region(WORLD_RAYS, WORLD_VIEW, ray_source, Color(1, 1, 1, 0.23 * atmosphere.z))
+	_draw_world_wind()
 	_draw_world_lanterns()
 	_draw_world_embers()
 	draw_rect(WORLD_VIEW, Color(GOLD, 0.4), false, 1)
@@ -915,7 +1346,10 @@ func _draw_desktop_world() -> void:
 	_draw_button(Rect2(1680, 510, 172, 60), "TOWN  ›", false)
 	draw_line(Vector2(1505, 612), Vector2(1853, 612), Color(GOLD, 0.3), 1)
 	_text(SANS, "NEXT OBJECTIVE", Rect2(1505, 626, 330, 18), 11, GOLD)
-	var objective: String = "All available stages cleared" if game.completed >= GAME_STATE.STAGES.size() else str(GAME_STATE.STAGES[game.completed]["name"])
+	var next_campaign_stage := game.campaign_next_stage()
+	var objective: String = "The main road is clear" if next_campaign_stage < 0 else str(GAME_STATE.STAGES[next_campaign_stage]["name"])
+	if next_campaign_stage >= 0 and game.campaign_stage_is_optional_route(next_campaign_stage):
+		objective = "Optional path: " + objective
 	_text(SERIF, objective, Rect2(1505, 652, 335, 30), 18, INK)
 	_text(SANS, "Open Campaign to continue.", Rect2(1505, 688, 335, 22), 13, MUTED)
 	# BDe MainMenuWindow button board: one row per place on this page.
@@ -957,15 +1391,13 @@ func _draw_world_segment(texture: Texture2D, page: int) -> void:
 		draw_set_transform(Vector2(_transition_content_offset(), 0))
 
 func _draw_water_glints() -> void:
-	if native_atmosphere == null:
-		return
 	for page in range(2):
 		var texture: Texture2D = WORLD_WILDS if page == 0 else WORLD_SETTLEMENT
 		var panel := _world_panel_rect(page)
 		for i in range(WATER_GLINTS[page].size()):
-			var wave: Vector3 = native_atmosphere.sample_water_glint(page * 10 + i, elapsed, game.reduced_motion)
+			var wave := _world_water_glint_state(page, i)
 			var center := _world_art_position(texture, page, WATER_GLINTS[page][i]) + Vector2(wave.x, wave.y)
-			var glint := Rect2(center - Vector2(22, 2), Vector2(44, 4))
+			var glint := Rect2(center - Vector2(24, 2), Vector2(48, 4))
 			var visible := glint.intersection(WORLD_VIEW).intersection(panel)
 			if visible.size.x <= 0.0 or visible.size.y <= 0.0:
 				continue
@@ -976,43 +1408,64 @@ func _draw_water_glints() -> void:
 func _draw_world_lanterns() -> void:
 	for i in range(WORLD_LANTERNS.size()):
 		var lamp: Dictionary = WORLD_LANTERNS[i]
-		var page: int = lamp["page"]
+		var page: int = int(lamp["page"])
 		var texture: Texture2D = WORLD_WILDS if page == 0 else WORLD_SETTLEMENT
-		var intensity := 0.65
-		if native_atmosphere != null:
-			intensity = native_atmosphere.sample_lantern(i, elapsed, game.reduced_motion)
+		var intensity := _world_lantern_intensity(i)
 		var center := _world_art_position(texture, page, lamp["point"])
-		var radius: float = lamp["radius"]
-		var glow := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
-		var visible := glow.intersection(WORLD_VIEW).intersection(_world_panel_rect(page))
-		if visible.size.x <= 0.0 or visible.size.y <= 0.0:
-			continue
-		var source_pos := (visible.position - glow.position) / glow.size * WORLD_LIGHT.get_size()
-		var source_size := visible.size / glow.size * WORLD_LIGHT.get_size()
-		draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), Color(1.0, 0.62, 0.27, 0.24 * intensity))
+		var radius: float = float(lamp["radius"])
+		var panel := _world_panel_rect(page)
+		var outer := Rect2(center - Vector2.ONE * radius * 1.65, Vector2.ONE * radius * 3.3)
+		var inner := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+		for pass_rect in [outer, inner]:
+			var visible := pass_rect.intersection(WORLD_VIEW).intersection(panel)
+			if visible.size.x <= 0.0 or visible.size.y <= 0.0:
+				continue
+			var source_pos := (visible.position - pass_rect.position) / pass_rect.size * WORLD_LIGHT.get_size()
+			var source_size := visible.size / pass_rect.size * WORLD_LIGHT.get_size()
+			var warm := Color(1.0, 0.61, 0.28, 0.18 * intensity) if pass_rect == outer \
+					else Color(1.0, 0.72, 0.38, 0.39 * intensity)
+			draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), warm)
+		if intensity < 0.10:
+			var dim_rect := Rect2(center - Vector2.ONE * radius * 0.48, Vector2.ONE * radius * 0.96)
+			var visible_dim := dim_rect.intersection(WORLD_VIEW).intersection(panel)
+			if visible_dim.size.x > 0.0 and visible_dim.size.y > 0.0:
+				var dim_pos := (visible_dim.position - dim_rect.position) / dim_rect.size * WORLD_LIGHT.get_size()
+				var dim_size := visible_dim.size / dim_rect.size * WORLD_LIGHT.get_size()
+				draw_texture_rect_region(WORLD_LIGHT, visible_dim, Rect2(dim_pos, dim_size), Color(0.025, 0.036, 0.04, 0.6))
 
 func _draw_world_embers() -> void:
-	if native_atmosphere == null:
+	if game.reduced_motion:
 		return
-	for i in range(12):
-		var ember: Vector3 = native_atmosphere.sample_ember(i, elapsed, game.reduced_motion)
+	for i in range(16):
+		var ember := _world_ember_state(i)
 		if ember.z <= 0.0:
 			continue
 		var center := WORLD_VIEW.position + Vector2(ember.x * WORLD_VIEW.size.x - world_offset / 720.0 * WORLD_VIEW.size.x, ember.y * WORLD_VIEW.size.y)
-		var sprite := Rect2(center - Vector2(8, 8), Vector2(16, 16))
+		var radius := 3.0 + float(i % 3)
+		var sprite := Rect2(center - Vector2.ONE * radius * 2.0, Vector2.ONE * radius * 4.0)
 		var visible := sprite.intersection(WORLD_VIEW)
 		if visible.size.x <= 0.0 or visible.size.y <= 0.0:
 			continue
 		var source_pos := (visible.position - sprite.position) / sprite.size * WORLD_LIGHT.get_size()
 		var source_size := visible.size / sprite.size * WORLD_LIGHT.get_size()
-		draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), Color(1.0, 0.62, 0.28, ember.z))
+		draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), Color(1.0, 0.59, 0.29, ember.z))
 
 func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
 	var featured: bool = place["id"] == "campaign"
 	var r := 72.0 if featured else 58.0
 	var hovered := _hovered(Rect2(p.x - 114, p.y - r, 228, r * 2 + 42))
 	if hovered:
-		draw_circle(p, r + 16, Color(GOLD, 0.12))
+		var accent := GOLD if featured else Color("8fd3d1")
+		var pulse := 0.62 if game.reduced_motion else 0.48 + 0.24 * sin(_atmos_t * 2.2)
+		var halo := r + 50.0
+		draw_texture_rect(WORLD_LIGHT, Rect2(p - Vector2.ONE * halo, Vector2.ONE * halo * 2.0),
+				true, Color(accent, 0.10 + 0.07 * pulse))
+		draw_circle(p, r + 16, Color(accent, 0.12 + 0.08 * pulse))
+		var orbit_start := 0.0 if game.reduced_motion else fposmod(_atmos_t * 0.7, TAU)
+		draw_arc(p, r + 20.0, orbit_start, orbit_start + PI * 0.84, 40,
+				Color(accent, 0.56), 2.0, true)
+		draw_arc(p, r + 24.0, orbit_start + PI, orbit_start + PI * 1.78, 40,
+				Color(GOLD, 0.34), 1.4, true)
 	draw_circle(p, r + 8, Color(0.01, 0.02, 0.025, 0.65))
 	draw_circle(p, r - 2, Color("1b3034"))
 	draw_texture_rect(CIRCLE, Rect2(p - Vector2.ONE * (r + 7), Vector2.ONE * (r + 7) * 2), false)
@@ -1149,42 +1602,451 @@ func _draw_desktop_dungeon() -> void:
 	if notice != "":
 		_text(SANS, notice, Rect2(850, 879, 710, 23), 12, Color("e6ad94"))
 
-func _draw_desktop_campaign() -> void:
-	_section_header("CHAPTER I  /  THE ASHEN ROAD", "Beyond the ruins", "Win each battle to unlock the next stage. Keep more units alive for up to 3 stars and a bigger first-clear bonus.")
-	for slot in range(STAGES_PER_PAGE):
-		var i: int = campaign_page * STAGES_PER_PAGE + slot
-		if i >= GAME_STATE.STAGES.size():
-			break
-		var stage: Dictionary = GAME_STATE.STAGES[i]
-		var rect := Rect2(305 + slot * 526, 303, 496, 477)
-		var unlocked: bool = i <= game.completed
-		draw_rect(rect.grow(7), Color(0, 0, 0, 0.45))
-		if TEX_GLOW_GOLD != null:
-			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position + Vector2(-30, -26), rect.size + Vector2(60, 56)), false, Color(1, 0.86, 0.55, 0.15 if unlocked else 0.05))
-		var cleared: bool = i < game.completed
-		_draw_box(rect, Color("1e3439") if unlocked and _hovered(rect) else (Color("16272d") if unlocked else Color("111d22")), Color(GOLD, 0.9) if unlocked and _hovered(rect) else (Color(GOLD, 0.7) if unlocked else Color("39494c")))
-		_text(SANS, "STAGE 0%d" % (i + 1), Rect2(rect.position.x + 30, 333, 420, 20), 13, GOLD if unlocked else MUTED)
-		var intel := "NO ELEMENTS" if i == 0 else ("FIRE / FROST" if i == 1 else ("FROST / POISON / LIGHTNING" if i == 3 else ("FIRE / FROST / POISON" if i == 4 else "ALL FOUR ELEMENTS")))
-		_text(SANS, "HERO %d  ·  %s" % [stage["hero"], intel], Rect2(rect.position.x + 30, 359, 436, 20), 10, MUTED)
-		if TEX_GLOW_GOLD != null:
-			draw_texture_rect(TEX_GLOW_GOLD, Rect2(rect.position.x + 125, 357, 245, 245), false, Color(1, 0.88, 0.55, 0.16 if unlocked else 0.05))
-		draw_texture_rect(ICONS["campaign" if i == 0 else ("dungeon" if i == 1 else "arena")], Rect2(rect.position.x + 155, 387, 185, 185), false, Color(1, 1, 1, 1 if unlocked else 0.35))
-		# Best star rating for this stage, painted over the intel art.
-		var stars_earned := int(game.stars.get(str(i), 0))
+func _campaign_map_max_scroll() -> float:
+	var content_height := CAMPAIGN_MAP_TOP + CAMPAIGN_REGION_HEIGHT * float(GAME_STATE.CAMPAIGN_BIOMES.size()) + 70.0
+	return maxf(0.0, content_height - CAMPAIGN_MAP_VIEW.size.y)
+
+func _campaign_region_top(biome_index: int) -> float:
+	return CAMPAIGN_MAP_VIEW.position.y + CAMPAIGN_MAP_TOP \
+			+ float(biome_index) * CAMPAIGN_REGION_HEIGHT - campaign_scroll
+
+func _campaign_stage_center(index: int) -> Vector2:
+	if index < 0 or index >= GAME_STATE.STAGES.size():
+		return Vector2(-1000, -1000)
+	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	var center_x := CAMPAIGN_MAP_VIEW.position.x + CAMPAIGN_MAP_VIEW.size.x * 0.5
+	var route_x: float = [0.0, -250.0, 250.0, 0.0][route_slot]
+	var route_y: float = [76.0, 215.0, 215.0, 350.0][route_slot]
+	return Vector2(center_x + route_x, _campaign_region_top(biome_index) + route_y)
+
+func _campaign_node_rect(index: int) -> Rect2:
+	var center := _campaign_stage_center(index)
+	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME == 3 else 0.0)
+	return Rect2(center.x - 116.0, center.y - radius - 4.0, 232.0, radius + 96.0)
+
+func _campaign_kind_label(index: int) -> String:
+	return str(CAMPAIGN_KIND_LABELS.get(game.campaign_stage_kind(index), "CAMPAIGN NODE"))
+
+func _campaign_node_visible(index: int) -> bool:
+	if index < 0 or index >= GAME_STATE.STAGES.size():
+		return false
+	var center := _campaign_stage_center(index)
+	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME == 3 else 0.0)
+	return CAMPAIGN_MAP_VIEW.encloses(Rect2(center - Vector2.ONE * (radius + 4.0),
+			Vector2.ONE * (radius + 4.0) * 2.0))
+
+func _campaign_biome_for_stage(index: int) -> Dictionary:
+	if index < 0 or index >= GAME_STATE.STAGES.size():
+		return {}
+	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
+	if biome_index < 0 or biome_index >= GAME_STATE.CAMPAIGN_BIOMES.size():
+		return {}
+	return GAME_STATE.CAMPAIGN_BIOMES[biome_index]
+
+func _campaign_focus_stage(index: int) -> void:
+	if index < 0 or index >= GAME_STATE.STAGES.size():
+		return
+	campaign_selected_stage = index
+	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	var route_y: float = [76.0, 215.0, 215.0, 350.0][route_slot]
+	var relative_y := CAMPAIGN_MAP_TOP + float(biome_index) * CAMPAIGN_REGION_HEIGHT + route_y
+	campaign_scroll = clampf(relative_y - CAMPAIGN_MAP_VIEW.size.y * 0.47,
+			0.0, _campaign_map_max_scroll())
+		# Selection uses a stable node even when a sibling route is optional.
+	queue_redraw()
+
+func _focus_campaign_frontier() -> void:
+	var frontier := game.campaign_next_stage()
+	_campaign_focus_stage(frontier if frontier >= 0 else GAME_STATE.STAGES.size() - 1)
+
+func _campaign_scroll_by(amount: float) -> void:
+	campaign_scroll = clampf(campaign_scroll + amount, 0.0, _campaign_map_max_scroll())
+	queue_redraw()
+
+func _campaign_edges() -> Array:
+	var edges: Array = []
+	for biome_index in range(GAME_STATE.CAMPAIGN_BIOMES.size()):
+		var first := biome_index * GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+		edges.append([first, first + 1])
+		edges.append([first, first + 2])
+		edges.append([first + 1, first + 3])
+		edges.append([first + 2, first + 3])
+		if biome_index + 1 < GAME_STATE.CAMPAIGN_BIOMES.size():
+			edges.append([first + 3, first + 4])
+	return edges
+
+func _draw_campaign_link(from_index: int, to_index: int, tint: Color) -> void:
+	var start := _campaign_stage_center(from_index)
+	var finish := _campaign_stage_center(to_index)
+	var top := CAMPAIGN_MAP_VIEW.position.y
+	var bottom := CAMPAIGN_MAP_VIEW.end.y
+	if maxf(start.y, finish.y) < top or minf(start.y, finish.y) > bottom:
+		return
+	var clipped_start := start
+	var clipped_finish := finish
+	var dy := finish.y - start.y
+	if absf(dy) > 0.001:
+		if clipped_start.y < top:
+			clipped_start = start.lerp(finish, (top - start.y) / dy)
+		if clipped_finish.y > bottom:
+			clipped_finish = start.lerp(finish, (bottom - start.y) / dy)
+	draw_line(clipped_start, clipped_finish, Color(0.01, 0.025, 0.03, 0.8), 9.0, true)
+	draw_line(clipped_start, clipped_finish, tint, 3.0, true)
+
+func _draw_campaign_biome_pattern(biome: Dictionary, band: Rect2) -> void:
+	# Each fully visible region gets a restrained original silhouette motif.
+	if not CAMPAIGN_MAP_VIEW.encloses(band):
+		return
+	var accent := Color(str(biome["tint"]))
+	var mark := Color(accent, 0.11)
+	var x0 := band.position.x + 32.0
+	var x1 := band.end.x - 32.0
+	var base_y := band.end.y - 20.0
+	match str(biome["pattern"]):
+		"city":
+			for i in range(7):
+				var width := 42.0 + float(i % 3) * 12.0
+				var height := 42.0 + float((i * 3) % 5) * 13.0
+				var building := Rect2(x0 + float(i) * 128.0, base_y - height, width, height)
+				draw_rect(building, mark)
+				draw_rect(building, Color(accent, 0.16), false, 1.0)
+		"waste":
+			for i in range(5):
+				var x := x0 + float(i) * 185.0
+				draw_line(Vector2(x, base_y - 18.0), Vector2(x + 46.0, base_y - 52.0), mark, 2.0)
+				draw_line(Vector2(x + 46.0, base_y - 52.0), Vector2(x + 76.0, base_y - 30.0), mark, 2.0)
+		"forest":
+			for i in range(6):
+				var x := x0 + 70.0 + float(i) * 158.0
+				var height := 74.0 + float((i * 7) % 4) * 13.0
+				draw_line(Vector2(x, base_y), Vector2(x, base_y - height), mark, 3.0)
+				draw_line(Vector2(x - 20.0, base_y - height * 0.42), Vector2(x, base_y - height * 0.64), mark, 3.0)
+				draw_line(Vector2(x + 20.0, base_y - height * 0.48), Vector2(x, base_y - height * 0.68), mark, 3.0)
+		"desert":
+			for row in range(3):
+				var points := PackedVector2Array()
+				for step in range(13):
+					var x := x0 + float(step) * (x1 - x0) / 12.0
+					var wave := sin(float(step) * 0.62 + float(row)) * 12.0
+					points.append(Vector2(x, band.position.y + 265.0 + float(row) * 34.0 + wave))
+				draw_polyline(points, mark, 2.0, true)
+		"mountain":
+			for i in range(4):
+				var x := x0 + 90.0 + float(i) * 240.0
+				var peak := Vector2(x + 54.0, band.position.y + 258.0 - float(i % 2) * 30.0)
+				draw_line(Vector2(x, base_y), peak, mark, 3.0)
+				draw_line(peak, Vector2(x + 112.0, base_y), mark, 3.0)
+		"swamp":
+			for i in range(8):
+				var x := x0 + 45.0 + float(i) * 122.0
+				var height := 28.0 + float((i * 5) % 5) * 9.0
+				draw_line(Vector2(x, base_y), Vector2(x - 2.0, base_y - height), mark, 2.0)
+				draw_line(Vector2(x + 10.0, base_y), Vector2(x + 14.0, base_y - height * 0.7), mark, 2.0)
+			draw_arc(Vector2(x1 - 120.0, base_y - 8.0), 48.0, 0.0, TAU, 32, mark, 2.0)
+		"temple":
+			for i in range(6):
+				var x := x0 + 50.0 + float(i) * 142.0
+				draw_rect(Rect2(x, band.position.y + 250.0, 24.0, 92.0), mark)
+				draw_line(Vector2(x - 8.0, band.position.y + 250.0), Vector2(x + 32.0, band.position.y + 250.0), mark, 3.0)
+		"crypt":
+			for i in range(5):
+				var x := x0 + 92.0 + float(i) * 184.0
+				draw_arc(Vector2(x, base_y - 5.0), 46.0, PI, TAU, 28, mark, 3.0)
+				draw_line(Vector2(x - 46.0, base_y - 5.0), Vector2(x - 46.0, base_y), mark, 3.0)
+				draw_line(Vector2(x + 46.0, base_y - 5.0), Vector2(x + 46.0, base_y), mark, 3.0)
+		"island":
+			for row in range(4):
+				var y := band.position.y + 252.0 + float(row) * 24.0
+				draw_line(Vector2(x0, y), Vector2(x1, y), mark, 2.0)
+			for i in range(4):
+				var x := x0 + 100.0 + float(i) * 240.0
+				draw_arc(Vector2(x, base_y - 8.0), 32.0, PI, TAU, 24, mark, 2.0)
+		"abyss":
+			for i in range(4):
+				var x := x0 + 90.0 + float(i) * 240.0
+				draw_arc(Vector2(x, band.position.y + 260.0), 38.0 + float(i % 2) * 18.0,
+						0.0, TAU, 32, mark, 2.0)
+				draw_line(Vector2(x, band.position.y + 220.0), Vector2(x, band.position.y + 340.0), mark, 1.5)
+
+func _draw_campaign_biome_band(biome_index: int) -> void:
+	var biome: Dictionary = GAME_STATE.CAMPAIGN_BIOMES[biome_index]
+	var top := _campaign_region_top(biome_index)
+	var band := Rect2(CAMPAIGN_MAP_VIEW.position.x + 12.0, top,
+			CAMPAIGN_MAP_VIEW.size.x - 24.0, CAMPAIGN_REGION_HEIGHT - 22.0)
+	if not band.intersects(CAMPAIGN_MAP_VIEW):
+		return
+	var visible_band := band.intersection(CAMPAIGN_MAP_VIEW)
+	var shade := Color(str(biome["shade"]))
+	shade.a = 0.9
+	draw_rect(visible_band, shade)
+	var tint := Color(str(biome["tint"]))
+	draw_rect(Rect2(visible_band.position, Vector2(visible_band.size.x, 2.0)), Color(tint, 0.56))
+	draw_rect(Rect2(visible_band.position.x, visible_band.end.y - 1.0, visible_band.size.x, 1.0), Color(tint, 0.22))
+	_draw_campaign_biome_pattern(biome, band)
+	var header := Rect2(band.position.x + 20.0, top + 9.0, band.size.x - 40.0, 35.0)
+	if CAMPAIGN_MAP_VIEW.encloses(header):
+		_text(SANS, "BIOME %02d  /  %s" % [biome_index + 1, str(biome["id"])],
+				Rect2(header.position.x, header.position.y, 400.0, 16.0), 10, tint)
+		_text(SERIF_BOLD, str(biome["name"]),
+				Rect2(header.position.x, header.position.y + 14.0, 580.0, 22.0), 15, INK)
+		var cleared_nodes := 0
+		var first := biome_index * GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+		for offset in range(GAME_STATE.CAMPAIGN_NODES_PER_BIOME):
+			if game.campaign_stage_cleared(first + offset):
+				cleared_nodes += 1
+		_text(SANS, "%d / 4 NODES CLEARED" % cleared_nodes,
+				Rect2(band.end.x - 260.0, header.position.y + 9.0, 230.0, 18.0), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+
+func _draw_campaign_node(index: int) -> void:
+	if not _campaign_node_visible(index):
+		return
+	var stage: Dictionary = GAME_STATE.STAGES[index]
+	var center := _campaign_stage_center(index)
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	var boss := route_slot == GAME_STATE.CAMPAIGN_NODES_PER_BIOME - 1
+	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if boss else 0.0)
+	var biome := _campaign_biome_for_stage(index)
+	var accent := Color(str(biome.get("tint", "d9b978")))
+	var cleared := game.campaign_stage_cleared(index)
+	var unlocked := game.campaign_stage_unlocked(index)
+	var selected := index == campaign_selected_stage
+	var frontier := index == game.campaign_next_stage()
+	var core := Color("172329")
+	var ring := Color("566267")
+	if cleared:
+		core = Color("285147")
+		ring = Color("8dd3aa")
+	elif unlocked:
+		core = Color("3b3427")
+		ring = accent
+	if frontier and not game.reduced_motion:
+		draw_circle(center, radius + 13.0, Color(accent, 0.08 + 0.04 * sin(_atmos_t * 2.0)))
+	if selected:
+		draw_circle(center, radius + 11.0, Color(INK, 0.8), false, 2.0)
+	draw_circle(center + Vector2(0, 4), radius + 5.0, Color(0, 0, 0, 0.55))
+	draw_circle(center, radius + 3.0, Color("0b1519"))
+	draw_circle(center, radius, core)
+	draw_arc(center, radius, 0.0, TAU, 48, ring, 3.0 if unlocked else 2.0, true)
+	if boss:
+		draw_arc(center, radius - 7.0, 0.0, TAU, 40, Color(accent, 0.65), 1.5, true)
+	var number_color := INK if unlocked else Color("859092")
+	_text(SERIF_BOLD, "%02d" % (index + 1), Rect2(center.x - radius, center.y - 12.0, radius * 2.0, 24.0), 15 if not boss else 17, number_color, HORIZONTAL_ALIGNMENT_CENTER)
+	var label_rect := Rect2(center.x - 116.0, center.y + radius + 4.0, 232.0, 28.0)
+	if CAMPAIGN_MAP_VIEW.encloses(label_rect):
+		var label_color := INK if unlocked else Color("8b9696")
+		_text(SANS, str(stage["name"]), label_rect, 10, label_color, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, GAME_STATE.CAMPAIGN_ROUTE_LABELS[route_slot],
+				Rect2(label_rect.position.x, label_rect.position.y + 13.0, label_rect.size.x, 14.0), 8,
+				accent if unlocked else Color("667274"), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, _campaign_kind_label(index),
+				Rect2(label_rect.position.x, label_rect.position.y + 26.0, label_rect.size.x, 14.0), 8,
+				Color("8fd0c4") if cleared else (accent if unlocked else Color("667274")), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_campaign_map() -> void:
+	_draw_box(CAMPAIGN_MAP_VIEW, Color("101a20"), Color(GOLD, 0.46))
+	draw_rect(CAMPAIGN_MAP_VIEW.grow(-2.0), Color(0.015, 0.025, 0.03, 0.62))
+	campaign_scroll = clampf(campaign_scroll, 0.0, _campaign_map_max_scroll())
+	for biome_index in range(GAME_STATE.CAMPAIGN_BIOMES.size()):
+		_draw_campaign_biome_band(biome_index)
+	for edge in _campaign_edges():
+		var from_index := int(edge[0])
+		var to_index := int(edge[1])
+		var biome_index := int(from_index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
+		var tint := Color(str(GAME_STATE.CAMPAIGN_BIOMES[biome_index]["tint"]))
+		var edge_alpha := 0.2
+		if game.campaign_stage_cleared(from_index):
+			edge_alpha = 0.82
+		_draw_campaign_link(from_index, to_index, Color(tint, edge_alpha))
+	for index in range(GAME_STATE.STAGES.size()):
+		_draw_campaign_node(index)
+	# A slim thumb communicates that all ten category biomes are on this one road.
+	var track := Rect2(CAMPAIGN_MAP_VIEW.end.x - 10.0, CAMPAIGN_MAP_VIEW.position.y + 14.0, 4.0, CAMPAIGN_MAP_VIEW.size.y - 28.0)
+	var content_height := CAMPAIGN_MAP_TOP + CAMPAIGN_REGION_HEIGHT * float(GAME_STATE.CAMPAIGN_BIOMES.size()) + 70.0
+	var thumb_height := maxf(46.0, track.size.y * CAMPAIGN_MAP_VIEW.size.y / content_height)
+	var scroll_ratio := campaign_scroll / maxf(1.0, _campaign_map_max_scroll())
+	var thumb_y := track.position.y + (track.size.y - thumb_height) * scroll_ratio
+	draw_rect(track, Color("435154"))
+	draw_rect(Rect2(track.position.x - 2.0, thumb_y, 8.0, thumb_height), GOLD)
+	var footer := Rect2(CAMPAIGN_MAP_VIEW.position.x + 14.0, CAMPAIGN_MAP_VIEW.end.y - 24.0,
+			CAMPAIGN_MAP_VIEW.size.x - 32.0, 22.0)
+	draw_rect(footer, Color("101a20", 0.88))
+	_text(SANS, "DRAG OR SCROLL TO TRAVEL  ·  EACH BIOME MATCHES A CARD CATEGORY",
+			footer, 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_campaign_enemy_roster(index: int) -> void:
+	var enemies: Array = battle.campaign_enemy_sources(index)
+	if enemies.size() != 9:
+		return
+	_text(SANS, "ENEMY LINEUP  ·  LEADER + 8 UNITS", Rect2(1492, 558, 344, 16), 9, MUTED)
+	for enemy_index in range(enemies.size()):
+		var enemy: Dictionary = enemies[enemy_index]
+		var column := enemy_index % 3
+		var row := int(enemy_index / 3)
+		var tile := Rect2(1492.0 + float(column) * 117.0, 576.0 + float(row) * 32.0, 110.0, 28.0)
+		var rarity := str(enemy.get("rarity", "common"))
+		var rarity_tint: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+		draw_rect(tile, Color(rarity_tint, 0.12))
+		draw_rect(tile, Color(rarity_tint, 0.48), false, 1.0)
+		var display_name := str(enemy.get("name", "Enemy"))
+		if enemy_index == 0:
+			display_name = "L  ·  " + display_name
+		_text(SANS, display_name, Rect2(tile.position.x + 4.0, tile.position.y + 2.0, 102.0, 11.0), 8, INK)
+		var attack_type := "RANGED" if str(enemy.get("type", "melee")) == "ranged" else "MELEE"
+		var stat_line := "%d STR  ·  %s" % [int(enemy.get("strength", 0)), attack_type]
+		_text(SANS, stat_line, Rect2(tile.position.x + 4.0, tile.position.y + 15.0, 102.0, 11.0), 8, MUTED)
+
+func _draw_campaign_details(index: int) -> void:
+	_draw_box(CAMPAIGN_DETAIL_PANEL, Color("111e24"), Color(GOLD, 0.48))
+	if index < 0 or index >= GAME_STATE.STAGES.size():
+		_text(SERIF_BOLD, "THE LONG ROAD", Rect2(1490, 320, 340, 32), 22, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var stage: Dictionary = GAME_STATE.STAGES[index]
+	var biome := _campaign_biome_for_stage(index)
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	var kind := game.campaign_stage_kind(index)
+	var is_battle := game.campaign_stage_is_battle(index)
+	var accent := Color(str(biome["tint"]))
+	var cleared := game.campaign_stage_cleared(index)
+	var unlocked := game.campaign_stage_unlocked(index)
+	var frontier := game.campaign_next_stage()
+	draw_rect(Rect2(CAMPAIGN_DETAIL_PANEL.position.x + 18.0, CAMPAIGN_DETAIL_PANEL.position.y + 18.0, 330.0, 28.0), Color(accent, 0.17))
+	_text(SANS, "%s  ·  %s  ·  %s" % [str(biome["id"]), str(biome["name"]).to_upper(), GAME_STATE.CAMPAIGN_ROUTE_LABELS[route_slot]],
+			Rect2(1494, 290, 340, 22), 10, accent)
+	_text(SANS, "NODE %02d / %02d  ·  BIOME %02d / %02d" % [index + 1, GAME_STATE.STAGES.size(),
+			int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME) + 1, GAME_STATE.CAMPAIGN_BIOMES.size()],
+			Rect2(1492, 334, 340, 19), 10, MUTED)
+	_text(SERIF_BOLD, str(stage["name"]), Rect2(1492, 362, 340, 52), 21, INK)
+	_text_wrap(SANS, str(stage["subtitle"]), Rect2(1492, 414, 340, 50), 12, MUTED, 2)
+	draw_line(Vector2(1492, 476), Vector2(1836, 476), Color(GOLD, 0.28), 1.0)
+	var status := "CLEARED  ·  REPLAY FOR %d COINS" % GAME_STATE.REPLAY_REWARD if cleared and is_battle else ("ROUTE RESOLVED" if cleared else ("ROUTE OPEN  ·  YOUR CHOICE" if unlocked else "SEALED  ·  FOLLOW A CONNECTED PATH"))
+	var status_color := TEAL if cleared else (GOLD if unlocked else MUTED)
+	_text(SERIF_BOLD, status, Rect2(1492, 492, 344, 24), 12, status_color)
+	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
+	if not unlocked:
+		var requirements: Array = game.campaign_stage_requirements(index)
+		var route_names := PackedStringArray()
+		for parent in requirements:
+			route_names.append(str(GAME_STATE.STAGES[int(parent)]["name"]))
+		var requirement_text := "CLEAR: " + " OR ".join(route_names)
+		_text_wrap(SANS, requirement_text, Rect2(1492, 520, 344, 34), 10, MUTED, 2)
+	elif is_battle:
+		var enemies: Array = battle.campaign_enemy_sources(index)
+		var total_strength := 0
+		for enemy in enemies:
+			total_strength += int(enemy.get("strength", 0))
+		var team_line := "ENEMY SQUAD  ·  %d CARDS  ·  %d TOTAL STR" % [enemies.size(), total_strength]
+		if kind == "elite":
+			team_line += "  ·  ELITE +%d" % int(stage.get("elite_bonus", 0))
+		_text(SANS, team_line, Rect2(1492, 520, 344, 20), 10, MUTED)
+	else:
+		var node_copy := "Choose aid or collect at this travel event." if kind == "event" else ("A sealed cache waits off the road." if kind == "treasure" else "A quiet camp offers time to rest and gather supplies.")
+		_text_wrap(SANS, node_copy, Rect2(1492, 520, 344, 36), 10, MUTED, 2)
+	if is_battle:
+		_draw_campaign_enemy_roster(index)
+	var first_clear_base := GAME_STATE.CAMPAIGN_BATTLE_FIRST_CLEAR_BASE + index * GAME_STATE.CAMPAIGN_BATTLE_NODE_BONUS
+	var first_clear_max := first_clear_base + GAME_STATE.CAMPAIGN_BATTLE_STAR_BONUS * 2
+	var reward_line := "FIRST CLEAR  ·  %d–%d COINS" % [first_clear_base, first_clear_max]
+	if cleared and is_battle:
+		reward_line = "REPLAY PURSE  ·  %d COINS" % GAME_STATE.REPLAY_REWARD
+	elif kind == "treasure":
+		reward_line = "CACHE  ·  CLAIMED" if cleared else "CACHE  ·  %d COINS" % (GAME_STATE.CAMPAIGN_TREASURE_BASE + biome_index * 10)
+	elif kind == "rest":
+		reward_line = "SUPPLIES  ·  CLAIMED" if cleared else "REST SUPPLIES  ·  %d COINS" % (GAME_STATE.CAMPAIGN_REST_BASE + biome_index * 5)
+	elif kind == "event":
+		reward_line = "EVENT REWARD  ·  CLAIMED" if cleared else "AID  ·  %d COINS  /  TOLL  ·  %d COINS" % [
+			GAME_STATE.CAMPAIGN_EVENT_AID_BASE + biome_index * 5,
+			GAME_STATE.CAMPAIGN_EVENT_TOLL_BASE + biome_index * 10]
+	elif cleared:
+		reward_line = "FIRST VISIT REWARD  ·  CLAIMED"
+	var reward_y := 674.0 if is_battle else 576.0
+	_text(SANS, reward_line, Rect2(1492, reward_y, 344, 20), 10, accent)
+	if not is_battle:
+		var claim_note := "Choose one offer; a resolved event cannot be claimed again." if kind == "event" else "One-time coin claim; no battle is required."
+		_text_wrap(SANS, claim_note, Rect2(1492, 610, 344, 42), 10, MUTED, 2)
+	if is_battle:
+		var earned_stars := int(game.stars.get(str(index), 0))
+		_text(SANS, "BEST SURVIVOR RATING", Rect2(1492, 700, 180, 18), 9, MUTED)
 		for star in range(3):
-			var star_rect := Rect2(rect.position.x + 205 + star * 30, 545, 26, 26)
-			draw_texture_rect(STAR_ICON, star_rect, false, Color(1, 1, 1, 1.0 if star < stars_earned else 0.2))
-		_text(SERIF_BOLD, stage["name"], Rect2(rect.position.x + 20, 592, 456, 36), 23, INK if unlocked else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, stage["subtitle"], Rect2(rect.position.x + 20, 641, 456, 22), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "%d COINS  ·  %s" % [GAME_STATE.REPLAY_REWARD if cleared else 60 + i * 30, "REPLAY" if cleared else "FIRST CLEAR"], Rect2(rect.position.x + 20, 675, 456, 22), 12, GOLD if unlocked else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(Rect2(rect.position.x + 73, 715, 350, 45), "REPLAY" if cleared else ("ENTER BATTLE" if unlocked else "LOCKED"), unlocked)
-	_draw_button(Rect2(835, 808, 180, 48), "PREVIOUS", campaign_page > 0)
-	_text(SANS, "PAGE %d / %d" % [campaign_page + 1, ceili(float(GAME_STATE.STAGES.size()) / STAGES_PER_PAGE)], Rect2(1030, 822, 200, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_button(Rect2(1245, 808, 180, 48), "NEXT", (campaign_page + 1) * STAGES_PER_PAGE < GAME_STATE.STAGES.size())
-	_text(SANS, "DECK: %d / 8 UNITS" % game.selected.size(), Rect2(305, 836, 500, 24), 14, GOLD)
+			draw_texture_rect(STAR_ICON, Rect2(1680 + star * 34, 696, 27, 27), false,
+					Color(1, 1, 1, 1.0 if star < earned_stars else 0.18))
+	var frontier_label := "JUMP TO FRONTIER" if frontier >= 0 else "MAIN ROAD COMPLETE"
+	if frontier >= 0 and game.campaign_stage_is_optional_route(frontier):
+		frontier_label = "JUMP TO OPTIONAL PATH"
+	if kind == "event":
+		if cleared:
+			_draw_button(CAMPAIGN_ENTER_RECT, "EVENT RESOLVED", false)
+		else:
+			var aid_reward := GAME_STATE.CAMPAIGN_EVENT_AID_BASE + biome_index * 5
+			var toll_reward := GAME_STATE.CAMPAIGN_EVENT_TOLL_BASE + biome_index * 10
+			_draw_button(CAMPAIGN_EVENT_AID_RECT, "AID  +%d" % aid_reward, unlocked)
+			_draw_button(CAMPAIGN_EVENT_TOLL_RECT, "COLLECT  +%d" % toll_reward, unlocked)
+	else:
+		var action_label := "ENTER BATTLE"
+		if not is_battle:
+			action_label = "CLAIM CACHE" if kind == "treasure" else "REST AT CAMP"
+		if cleared:
+			action_label = "REPLAY BATTLE" if is_battle else "ROUTE RESOLVED"
+		_draw_button(CAMPAIGN_ENTER_RECT, action_label, unlocked and (is_battle or not cleared))
+	_draw_button(CAMPAIGN_FRONTIER_RECT, frontier_label, frontier >= 0)
+	_draw_button(CAMPAIGN_EDIT_DECK_RECT, "EDIT YOUR DECK", false)
 	if notice != "":
-		_text(SANS, notice, Rect2(305, 882, 1050, 25), 14, Color("e6ad94"))
-	_draw_button(Rect2(1465, 841, 405, 62), "EDIT YOUR DECK", false)
+		_text_wrap(SANS, notice, Rect2(1492, 894, 344, 34), 10, Color("e6ad94"), 2)
+
+func _draw_desktop_campaign() -> void:
+	_section_header("THE LONG ROAD  /  TEN CATEGORY BIOMES", "A world connected by choice", "Select a numbered node to inspect its enemy lineup, rewards, and route requirement. Choose north or south; guardians open the next region.")
+	if campaign_selected_stage < 0 or campaign_selected_stage >= GAME_STATE.STAGES.size():
+		var frontier := game.campaign_next_stage()
+		campaign_selected_stage = frontier if frontier >= 0 else maxi(0, GAME_STATE.STAGES.size() - 1)
+	_draw_campaign_map()
+	_draw_campaign_details(campaign_selected_stage)
+
+func _campaign_enter_stage(index: int) -> void:
+	if not game.campaign_stage_unlocked(index):
+		notice = "That node is sealed. Clear a connected route first."
+		return
+	if not game.campaign_stage_is_battle(index):
+		if game.campaign_stage_kind(index) == "event":
+			notice = "Choose how to resolve this event."
+			return
+		_campaign_resolve_action(index)
+		return
+	if not game.deck_ready():
+		notice = "Select exactly eight units in your deck first."
+		return
+	if battle.start(game, index):
+		stage_index = index
+		battle_arena_tier = -1
+		battle_dungeon_id = ""
+		battle_dungeon_floor = -1
+		_reset_battle_reward()
+		_transition_to("battle")
+		_fx_battle_entry(GOLD)
+		notice = ""
+	else:
+		notice = "This campaign node cannot be entered yet."
+
+func _campaign_resolve_action(index: int, choice: String = "") -> void:
+	var result: Dictionary = game.resolve_campaign_node(index, choice)
+	if not bool(result.get("ok", false)):
+		notice = str(result.get("error", "The campaign action could not be resolved."))
+		return
+	var reward := int(result.get("reward", 0))
+	if bool(result.get("first_clear", false)):
+		notice = "Route resolved. +%d coins." % reward
+		var source := CAMPAIGN_ENTER_RECT.get_center()
+		if choice == "aid":
+			source = CAMPAIGN_EVENT_AID_RECT.get_center()
+		elif choice == "toll":
+			source = CAMPAIGN_EVENT_TOLL_RECT.get_center()
+		_fx_page_reward(source, GOLD, "gold")
+		if fx != null:
+			fx.coins(_page_fx_pos(source), Vector2(1560, 46), 4)
+		AudioManager.play_sfx("coin_reward")
+	else:
+		notice = "This route has already been resolved."
+	queue_redraw()
 
 func _deck_filtered_units() -> Array:
 	# Collection entries honour Black Deck RE's dual filters: CardType kind
@@ -1382,13 +2244,16 @@ func _draw_card_info_window() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.02, 0.04, 0.05, 0.74))
 	var win := _ci_window()
 	_draw_window_chrome(win, "CARD DETAIL", _ci_close())
-	# Left: the card itself.
-	var frame := Rect2(400, 230, 320, 440)
-	var portrait := Rect2(410, 240, 300, 420)
+	# Left: the card itself. Artwork is fitted to the real transparent well,
+	# not the outer card bounds, so the metal frame always remains on top.
+	var frame_rect := Rect2(400, 230, 320, 440)
+	var frame_key := "unit-" + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
+	var portrait := _card_frame_aperture(frame_rect, frame_key)
 	draw_rect(portrait, Color("17282d"))
 	_draw_art_cover(_unit_portrait(id), portrait)
-	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), frame, false)
-	_draw_frame_beam(frame, glow, _rarity_tier(rarity))
+	draw_texture_rect(frame, frame_rect, false)
+	_draw_frame_beam(frame_rect, glow, _rarity_tier(rarity))
 	_text(SANS, "STRENGTH", Rect2(400, 694, 320, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, "%d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(370, 714, 380, 24), 15, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "DRILL LEVEL %d" % (game.unit_level(id) + 1), Rect2(400, 750, 320, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1572,14 +2437,21 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 				notice = "This relic is at maximum level."
 			elif game.upgrade_artifact(aid):
 				notice = "Relic upgraded to +%d." % int(game.upgrades.get(aid, 0))
+				_fx_page_spend(_ci_art_upgrade().get_center(), cost, 4)
+				_fx_page_reward(_ci_art_upgrade().get_center(), GOLD, "gold")
 			elif not game.last_save_ok:
 				notice = "Could not save; upgrade unchanged."
 			else:
 				notice = "Not enough coins. Win battles to earn more."
 			return
 		if _ci_art_equip().has_point(pos):
+			var was_equipped := str(game.equipment.get(aid, "")) == card_info_id
 			if game.toggle_artifact(aid, card_info_id):
 				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
+				if was_equipped:
+					_fx_page_ping(_ci_art_equip().get_center(), Color("b9c7c1"), 96.0)
+				else:
+					_fx_page_reward(_ci_art_equip().get_center(), Color("8fd0c4"), "teal")
 			elif not game.last_save_ok:
 				notice = "Could not save; equipment unchanged."
 			else:
@@ -1599,6 +2471,7 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 	if _ci_skill_box().has_point(pos):
 		card_info_skill = true
 		notice = ""
+		_fx_page_ping(_ci_skill_box().get_center(), TEAL, 112.0)
 		return
 	var relics := _ci_card_relics(card_info_id)
 	for i in range(game.MAX_ARTIFACTS_PER_CARD):
@@ -1606,6 +2479,7 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 			if i < relics.size():
 				card_info_artifact = relics[i]
 				notice = ""
+				_fx_page_ping(_ci_slot(i).get_center(), GOLD, 96.0)
 			else:
 				notice = "Empty slot \u2014 equip relics from Artifacts or the Market."
 			return
@@ -1620,24 +2494,36 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 		if _ci_lineup_earlier().has_point(pos):
 			if game.move_unit(id, -1):
 				notice = "Lineup order saved."
+				var moved_to := game.selected.find(id)
+				if moved_to >= 0:
+					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
 				notice = "Already at the front of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
 		if _ci_lineup_later().has_point(pos):
 			if game.move_unit(id, 1):
 				notice = "Lineup order saved."
+				var moved_to := game.selected.find(id)
+				if moved_to >= 0:
+					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
 				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
 		if _ci_lineup_remove().has_point(pos):
 			if game.toggle_unit(id):
 				notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+				_fx_page_ping(_ci_lineup_remove().get_center(), Color("b9c7c1"), 104.0)
 			else:
 				notice = "Could not save; lineup unchanged."
 			return
 	elif _ci_lineup_add().has_point(pos):
 		if game.toggle_unit(id):
 			notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+			var unit_slot := game.selected.find(id)
+			var feedback_point := _ci_lineup_add().get_center()
+			if unit_slot >= 0:
+				feedback_point = _deck_grid_rect(unit_slot).get_center()
+			_fx_page_reward(feedback_point, TEAL, "teal")
 		else:
 			notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
 		return
@@ -1821,18 +2707,17 @@ func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
 		for i in range(4, 0, -1):
 			draw_rect(rect.grow(float(i) * 2.0), Color(glow, 0.07 * float(i)))
 	draw_rect(rect, Color(GOLD, 0.9 if hover else 0.75), false, 2 if hover else 1)
-	var portrait := Rect2(rect.position.x + 12, rect.position.y + 34, 132, 96)
+	var frame_key := ("hero-" if is_hero else "unit-") + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, HERO_FRAME if is_hero else UNIT_FRAME)
+	# The card frame's measured aperture is much narrower than its outer edge.
+	# Limit the art height so the lineup name/stat rows remain clear below it.
+	var portrait := _card_frame_aperture(rect, frame_key, 84.0)
 	draw_rect(portrait, Color("17282d"))
-	if is_hero:
-		# Square hero art keeps its aspect: centre a 96x96 crop.
-		draw_texture_rect(HERO_PORTRAIT, Rect2(portrait.position.x + 18, portrait.position.y, 96, 96), false)
-	else:
-		_draw_art_cover(_unit_portrait(id), portrait)
-	if not is_hero:
-		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
-	if fx != null and hover and not is_hero and (rarity == "epic" or rarity == "legendary"):
+	_draw_portrait(unit, portrait)
+	draw_texture_rect(frame, rect, false)
+	if fx != null and hover and (rarity == "epic" or rarity == "legendary"):
 		fx.set_shimmer(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
-				CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), true)
+				frame, true)
 	# Rarity light runs the frame ON TOP of the frame art (portrait+frame+effect).
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 	# Slot badge (battle order) top-left; reorder arrows top-right.
@@ -1978,11 +2863,14 @@ func _draw_deck_detail(id: String) -> void:
 	var owned: bool = game.owned.has(id)
 	var selected: bool = game.selected.has(id)
 	_text(SANS, "CARD DETAIL", Rect2(1510, 274, 340, 18), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var portrait := Rect2(1580, 302, 200, 275)
+	var detail_frame := Rect2(1570, 292, 220, 300)
+	var detail_frame_key := "unit-" + rarity
+	var detail_texture: Texture2D = CARD_FRAMES.get(detail_frame_key, UNIT_FRAME)
+	var portrait := _card_frame_aperture(detail_frame, detail_frame_key)
 	draw_rect(portrait, Color("17282d"))
 	_draw_art_cover(_unit_portrait(id), portrait)
-	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(1570, 292, 220, 300), false)
-	_draw_frame_beam(Rect2(1570, 292, 220, 300), glow, _rarity_tier(rarity))
+	draw_texture_rect(detail_texture, detail_frame, false)
+	_draw_frame_beam(detail_frame, glow, _rarity_tier(rarity))
 	_text(SERIF_BOLD, unit["name"], Rect2(1510, 604, 340, 26), 19, INK if owned else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var line2 := rarity.to_upper() + "  ·  " + str(unit["type"]).to_upper()
 	if unit.has("element"):
@@ -2150,7 +3038,15 @@ func _draw_desktop_inventory() -> void:
 func _open_results(victory: bool) -> void:
 	results_open = true
 	results_victory = victory
-	results_t = 0.0
+	results_t = 1.0 if game.reduced_motion else 0.0
+	results_reduced_settled = game.reduced_motion
+	results_reward_audio_played = false
+	if game.reduced_motion:
+		if fx != null:
+			fx.clear_all()
+		if victory:
+			_play_results_reward_audio()
+		return
 	if fx != null and victory:
 		fx.glow("gold", Vector2(950, 360), 460.0, 1.3)
 		fx.burst("star", Vector2(950, 350), 1.6)
@@ -2158,23 +3054,53 @@ func _open_results(victory: bool) -> void:
 		if int(battle_reward) > 0:
 			fx.coins(Vector2(950, 470), Vector2(1560, 46), int(battle_reward))
 
+
+func _play_results_reward_audio() -> void:
+	if results_reward_audio_played or not results_victory:
+		return
+	if battle_dungeon_artifact != "":
+		results_reward_audio_played = true
+		AudioManager.play_sfx("relic_reward")
+	elif int(battle_reward) > 0:
+		results_reward_audio_played = true
+		AudioManager.play_sfx("coin_reward")
+
+
+func _results_time_for_presentation() -> float:
+	# One static, fully revealed pose replaces the sequence under reduced motion.
+	return 1.0 if game != null and game.reduced_motion else results_t
+
+
 func _update_results(delta: float) -> void:
-	if results_open and results_t < 2.5:
-		var before := results_t
-		results_t += delta
-		if results_victory and before < 1.0 and results_t >= 1.0:
+	if not results_open:
+		return
+	if game.reduced_motion:
+		if results_t < 1.0:
+			results_t = 1.0
+		if not results_reduced_settled:
 			if fx != null:
-				# The reward chest cracks open with a gold bloom and a coin shower.
-				fx.glow("gold", Vector2(1445, 245), 320.0, 1.1)
-				fx.burst("star", Vector2(1445, 245), 1.25)
-				if int(battle_reward) > 0:
-					fx.coins(Vector2(1445, 265), Vector2(1560, 46), int(battle_reward))
-			if battle_dungeon_artifact != "":
-				AudioManager.play_sfx("relic_reward")
-			elif int(battle_reward) > 0:
-				AudioManager.play_sfx("coin_reward")
+				fx.clear_all()
+			if results_victory:
+				_play_results_reward_audio()
+			results_reduced_settled = true
+		return
+	results_reduced_settled = false
+	if results_t >= 2.5:
+		return
+	var before := results_t
+	results_t += delta
+	if results_victory and before < 1.0 and results_t >= 1.0:
+		# The reward chest cracks open with a gold bloom and a coin shower.
+		if fx != null:
+			fx.glow("gold", Vector2(1445, 245), 320.0, 1.1)
+			fx.burst("star", Vector2(1445, 245), 1.25)
+			if int(battle_reward) > 0:
+				fx.coins(Vector2(1445, 265), Vector2(1560, 46), int(battle_reward))
+		_play_results_reward_audio()
+
 
 func _draw_results_overlay() -> void:
+	var reveal_time := _results_time_for_presentation()
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.94))
 	_nine_slice(TEX_GILT, Rect2(540, 96, 1100, 800), 18.0)
 	var survivors: int = battle.player_alive_total()
@@ -2197,13 +3123,13 @@ func _draw_results_overlay() -> void:
 			_text(SERIF_BOLD, "BOUT WON", Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, "%s  ·  THE ASHEN CIRCUIT" % str(won_bout["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			_text(SERIF_BOLD, "STAGE %02d CLEARED" % (stage_index + 1), Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SERIF_BOLD, "NODE %02d CLEARED" % (stage_index + 1), Rect2(590, 140, 1000, 48), 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, str(GAME_STATE.STAGES[stage_index]["name"]), Rect2(590, 196, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		# Three stars slam in sequence with a rays burst behind each earned star.
 		if not arena_mode and not dungeon_mode:
 			for i in range(3):
 				var start := 0.15 + float(i) * 0.3
-				var slam := clampf((results_t - start) / 0.28, 0.0, 1.0)
+				var slam := clampf((reveal_time - start) / 0.28, 0.0, 1.0)
 				if slam <= 0.0:
 					continue
 				var c1 := 1.70158
@@ -2217,10 +3143,10 @@ func _draw_results_overlay() -> void:
 					draw_texture_rect(FX_STAR_RAYS, Rect2(center - Vector2.ONE * ray_size * 0.5, Vector2.ONE * ray_size), false, Color(1, 0.95, 0.8, 0.75 * (1.0 - slam)))
 				var star_rect := Rect2(center - Vector2.ONE * 46.0 * star_scale, Vector2.ONE * 92.0 * star_scale)
 				draw_texture_rect(STAR_ICON, star_rect, false, Color(1, 1, 1, 1.0 if earned else 0.16))
-		var coins_shown := int(float(battle_reward) * clampf(results_t / 0.8, 0.0, 1.0))
+		var coins_shown := int(float(battle_reward) * clampf(reveal_time / 0.8, 0.0, 1.0))
 		if arena_mode or dungeon_mode:
 			# Arena purses and dungeon caches share the original coin shower.
-			var burst := clampf(results_t / 0.6, 0.0, 1.0)
+			var burst := clampf(reveal_time / 0.6, 0.0, 1.0)
 			var burst_size := 260.0 + burst * 180.0
 			draw_texture_rect(FX_COINS, Rect2(Vector2(950, 380) - Vector2.ONE * burst_size * 0.5, Vector2.ONE * burst_size), false, Color(1, 0.95, 0.8, 0.85 * (1.0 - burst)))
 		var purse_line := "+%d COINS" % coins_shown
@@ -2267,7 +3193,7 @@ func _draw_results_overlay() -> void:
 			_text(SANS, "%s  ·  The circuit keeps its coins." % str(lost_bout["name"]), Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_text(SERIF_BOLD, "THE ROAD CONTINUES", Rect2(590, 170, 1000, 48), 34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
-			_text(SANS, "Defeat at Stage %02d  ·  %s" % [stage_index + 1, str(GAME_STATE.STAGES[stage_index]["name"])], Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "Defeat at Node %02d  ·  %s" % [stage_index + 1, str(GAME_STATE.STAGES[stage_index]["name"])], Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(SANS, "Your deck will remember this. The circle still answers.", Rect2(590, 380, 1000, 26), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	# Survivor pips: nine cards (six field + three reserve), survivors lit.
 	var pip_start := 1090.0 - 9.0 * 44.0 * 0.5 + 22.0
@@ -2280,11 +3206,11 @@ func _draw_results_overlay() -> void:
 	if results_victory:
 		# Reward chest trophy: closed until the purse finishes counting up.
 		var chest_rect := Rect2(1350, 150, 190, 190)
-		draw_texture_rect(CHEST_OPEN if results_t >= 1.0 else CHEST_CLOSED, chest_rect, false)
+		draw_texture_rect(CHEST_OPEN if reveal_time >= 1.0 else CHEST_CLOSED, chest_rect, false)
 		if arena_mode:
 			# Circuit medal stamps in beside the purse.
 			var medal_key: String = ["bronze", "silver", "gold"][mini(battle_arena_tier, 2)]
-			var stamp := clampf((results_t - 0.55) / 0.3, 0.0, 1.0)
+			var stamp := clampf((reveal_time - 0.55) / 0.3, 0.0, 1.0)
 			if stamp > 0.0:
 				var eased := 1.0 - pow(1.0 - stamp, 3.0)
 				var ms := 96.0 * (1.6 - 0.6 * eased)
@@ -2295,7 +3221,7 @@ func _draw_results_overlay() -> void:
 				draw_texture_rect(MEDALS[medal_key], Rect2(mcenter - Vector2.ONE * ms * 0.5, Vector2.ONE * ms), false, Color(1, 1, 1, eased))
 		elif dungeon_mode and battle_dungeon_artifact != "":
 			var artifact_icon: Texture2D = RELIC_ICONS.get(battle_dungeon_artifact, TEX_CARD_FACE)
-			var stamp := clampf((results_t - 0.55) / 0.3, 0.0, 1.0)
+			var stamp := clampf((reveal_time - 0.55) / 0.3, 0.0, 1.0)
 			var eased := 1.0 - pow(1.0 - stamp, 3.0)
 			var relic_size := 112.0 * (1.4 - 0.4 * eased)
 			var relic_center := Vector2(690, 342)
@@ -2428,9 +3354,13 @@ func _draw_town_records() -> void:
 		draw_texture_rect(town_viewport.get_texture(), Rect2(545, 444, 380, 300), false)
 	_text(SANS, "The road remembers.", Rect2(545, 756, 380, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var stats := _town_stats()
+	var battle_nodes := 0
+	for index in range(GAME_STATE.STAGES.size()):
+		if game.campaign_stage_is_battle(index):
+			battle_nodes += 1
 	var rows := [
-		["STARS EARNED", "%d / 18" % int(stats["stars"])],
-		["STAGES CLEARED", "%d / %d" % [int(stats["cleared"]), GAME_STATE.STAGES.size()]],
+		["STARS EARNED", "%d / %d" % [int(stats["stars"]), battle_nodes * 3]],
+		["NODES CLEARED", "%d / %d" % [int(stats["cleared"]), GAME_STATE.STAGES.size()]],
 		["COLLECTION", "%d / %d UNITS" % [int(stats["owned"]), game.all_units().size()]],
 		["RITES PERFORMED", str(int(stats["rites"]))],
 		["RELICS RECOVERED", "%d / %d" % [int(stats["relics"]), GAME_STATE.ARTIFACTS.size()]],
@@ -2491,6 +3421,7 @@ func _desktop_town_click(pos: Vector2) -> void:
 		if _town_tab_rect(t).has_point(pos):
 			town_tab = t
 			notice = ""
+			_fx_page_ping(_town_tab_rect(t).get_center(), GOLD, 88.0)
 			return
 	if town_tab == 0:
 		for entry in _town_services():
@@ -2501,8 +3432,14 @@ func _desktop_town_click(pos: Vector2) -> void:
 		for i in range(GAME_STATE.FACTIONS.size()):
 			if _faction_rect(i).has_point(pos):
 				var element: String = GAME_STATE.FACTIONS[i]
+				var cost_before := game.faction_cost(element)
 				var outcome: Dictionary = game.level_faction(element)
 				notice = ("%s binding at +%d%% Strength." % [str(GAME_STATE.FACTION_NAMES.get(element, element)), game.faction_boost(element)]) if outcome["ok"] else str(outcome["error"])
+				if bool(outcome.get("ok", false)):
+					var faction_point := _faction_rect(i).position + Vector2(148, 209)
+					_fx_page_spend(faction_point, cost_before, 5)
+					var faction_tint: Color = ELEMENT_TINTS.get(element, GOLD)
+					_fx_page_reward(faction_point, faction_tint, "teal")
 				return
 
 
@@ -2628,10 +3565,12 @@ func _draw_desktop_arena() -> void:
 		var bout: Dictionary = GAME_STATE.ARENA_BOUTS[tier]
 		var hovered := _hovered(rect)
 		_draw_box(rect, Color("1e3439") if hovered else Color("16272d"), Color(GOLD, 0.85) if hovered else Color(GOLD, 0.5))
-		var art := Rect2(rect.position.x + 22, rect.position.y + 12, 96, 132)
-		draw_rect(art, Color("17282d"))
-		_draw_art_cover(HOLLOW_PORTRAIT, art)
-		draw_texture_rect(CARD_FRAMES.get("unit-rare", UNIT_FRAME), Rect2(art.position - Vector2(5, 5), art.size + Vector2(10, 10)), false)
+		var card_frame := Rect2(rect.position.x + 17, rect.position.y + 7, 106, 142)
+		var frame_key := "unit-rare"
+		var card_art := _card_frame_aperture(card_frame, frame_key)
+		draw_rect(card_art, Color("17282d"))
+		_draw_art_cover(HOLLOW_PORTRAIT, card_art)
+		draw_texture_rect(CARD_FRAMES[frame_key], card_frame, false)
 		var tx := rect.position.x + 144
 		_text(SERIF_BOLD, str(bout["name"]), Rect2(tx, rect.position.y + 18, 700, 32), 23, INK)
 		_text(SANS, "RIVAL %s   ·   +%d STRENGTH" % [str(bout["hero"]).to_upper(), int(bout["modifier"])], Rect2(tx, rect.position.y + 56, 800, 22), 13, GOLD)
@@ -2654,6 +3593,7 @@ func _desktop_arena_click(pos: Vector2) -> void:
 				battle_dungeon_floor = -1
 				_reset_battle_reward()
 				_transition_to("battle")
+				_fx_battle_entry(GOLD)
 				notice = ""
 			return
 
@@ -2673,7 +3613,7 @@ func _draw_desktop_battle() -> void:
 		_section_header("THE ASHEN CIRCUIT  /  %s" % str(arena_bout["name"]), "Exhibition bout · purse %d coins · no stars, no stage progress." % int(arena_bout["purse"]), "")
 	else:
 		var stage: Dictionary = GAME_STATE.STAGES[stage_index]
-		_section_header("BATTLE  /  STAGE %02d  ·  %s" % [stage_index + 1, stage["name"]], stage["subtitle"], "")
+		_section_header("BATTLE  /  NODE %02d  ·  %s" % [stage_index + 1, stage["name"]], stage["subtitle"], "")
 	_draw_battle_field()
 	var result_label := "DEFEAT"
 	if battle.result == "victory":
@@ -2702,13 +3642,15 @@ func _draw_desktop_battle() -> void:
 		if p_card.is_empty():
 			_draw_battle_empty_slot(_battle_slot_rect("player", slot))
 		else:
-			_draw_desktop_card(p_card, _battle_slot_rect("player", slot), false, "player", slot)
+			var player_hero := str(p_card.get("id", "")) == str(GAME_STATE.HERO["id"])
+			_draw_desktop_card(p_card, _battle_slot_rect("player", slot), player_hero, "player", slot)
 	for slot in range(6):
 		var e_card := battle.enemy_card(slot)
 		if e_card.is_empty():
 			_draw_battle_empty_slot(_battle_slot_rect("enemy", slot))
 		else:
-			_draw_desktop_card(e_card, _battle_slot_rect("enemy", slot), false, "enemy", slot)
+			var enemy_hero := str(e_card.get("name", "")) == str(battle.enemy_hero.get("name", ""))
+			_draw_desktop_card(e_card, _battle_slot_rect("enemy", slot), enemy_hero, "enemy", slot)
 	_draw_battle_reserves()
 	# Centre column: emblem, select/aim prompt, result plate.
 	_text(SERIF_BOLD, "VS", Rect2(1030, 296, 120, 44), 30, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -2983,10 +3925,10 @@ func _battle_impact(event: Dictionary) -> void:
 		if element != "":
 			fx.burst(element, defender, 0.9)
 		return
-	# Melee lands its attack effect on the struck card: the element burst
-	# for fire/frost/poison/lightning, a steel spark for neutral strikes.
-	fx.burst(element if FX_DIRECTOR.BURSTS.has(element) else "spark",
-			defender, 1.15)
+	# Melee lands its attack effect on the struck card: the elemental burst
+	# for themed attacks, or the original steel cleave for neutral strikes.
+	var burst_kind := element if FX_DIRECTOR.BURSTS.has(element) else "cleave"
+	fx.burst(burst_kind, defender, 1.15)
 
 
 func _spawn_battle_event(event: Dictionary) -> void:
@@ -3304,7 +4246,11 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
 	var key := _battle_fx_key(side, slot)
 	rect = _battle_card_rect(rect, key)
-	var art := Rect2(rect.position.x + 26, rect.position.y + 34, rect.size.x - 52, 130)
+	var frame_key := ("hero-" if hero else "unit-") + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, HERO_FRAME if hero else UNIT_FRAME)
+	# Keep the battle portrait in the upper part of the transparent well;
+	# the lower portion is reserved for the name, type and Strength readout.
+	var art := _card_frame_aperture(rect, frame_key, 86.0)
 	var pulse := 0.08 if game.reduced_motion else 0.075 + 0.025 * (sin(elapsed * 1.8) + 1.0)
 	# Layered translucent silhouettes create a soft outer halo without shaders.
 	for i in range(8, 0, -1):
@@ -3346,8 +4292,6 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 						"frost": Color("87dce5"), "lightning": Color("d5c7ff")}.get(
 						str(out_key).split("/")[1], TEAL)
 				draw_rect(art, Color(out_col, (1.0 - ok) * 0.28))
-	var frame_key := ("hero-" if hero else "unit-") + rarity
-	var frame: Texture2D = CARD_FRAMES.get(frame_key, HERO_FRAME if hero else UNIT_FRAME)
 	draw_texture_rect(frame, rect, false)
 	# Rarity beam travelling exactly along the frame (pass-10 A3).
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
@@ -3449,6 +4393,291 @@ func _draw_desktop_unavailable() -> void:
 	_text(SERIF, copy[1], Rect2(420, 603, 1330, 32), 19, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_button(Rect2(862, 685, 450, 65), "RETURN TO WORLD", false)
 
+func _codex_is_discovered(card: Dictionary, kind: String) -> bool:
+	var id := str(card.get("id", ""))
+	if kind == "hero" and id == str(GAME_STATE.HERO["id"]):
+		return true
+	return game.owned.has(id)
+
+func _codex_record(card: Dictionary, kind: String) -> Dictionary:
+	return {
+		"id": str(card.get("id", "")),
+		"card": card,
+		"kind": kind,
+		"discovered": _codex_is_discovered(card, kind),
+	}
+
+func _codex_status_matches(discovered: bool) -> bool:
+	match codex_status:
+		"discovered": return discovered
+		"undiscovered": return not discovered
+		_: return true
+
+func _codex_category_records(category_id: String) -> Array:
+	var records: Array = []
+	if codex_kind in ["all", "heroes"]:
+		for card in GAME_STATE.HEROES:
+			if str(card.get("category", "")) != category_id:
+				continue
+			var record := _codex_record(card, "hero")
+			if _codex_status_matches(bool(record["discovered"])):
+				records.append(record)
+	if codex_kind in ["all", "units"]:
+		for card in game.all_units():
+			if str(card.get("category", "")) != category_id:
+				continue
+			var record := _codex_record(card, "unit")
+			if _codex_status_matches(bool(record["discovered"])):
+				records.append(record)
+	return records
+
+func _codex_visible_records() -> Array:
+	var records: Array = []
+	for biome in GAME_STATE.CAMPAIGN_BIOMES:
+		var category_id := str(biome["id"])
+		if codex_category != "ALL" and codex_category != category_id:
+			continue
+		records.append_array(_codex_category_records(category_id))
+	return records
+
+func _codex_category_counts(category_id: String) -> Array:
+	var total := 0
+	var discovered := 0
+	if codex_kind in ["all", "heroes"]:
+		for card in GAME_STATE.HEROES:
+			if str(card.get("category", "")) == category_id:
+				total += 1
+				if _codex_is_discovered(card, "hero"):
+					discovered += 1
+	if codex_kind in ["all", "units"]:
+		for card in game.all_units():
+			if str(card.get("category", "")) == category_id:
+				total += 1
+				if _codex_is_discovered(card, "unit"):
+					discovered += 1
+	return [discovered, total]
+
+func _codex_page_count(records: Array) -> int:
+	return maxi(1, ceili(float(records.size()) / 4.0))
+
+func _codex_card_rect(index: int) -> Rect2:
+	var column := index % 2
+	var row := int(index / 2)
+	return Rect2(CODEX_GRID_ORIGIN + Vector2(
+			float(column) * (CODEX_CARD_SIZE.x + CODEX_CARD_GAP.x),
+			float(row) * (CODEX_CARD_SIZE.y + CODEX_CARD_GAP.y)), CODEX_CARD_SIZE)
+
+func _codex_category_rect(index: int) -> Rect2:
+	return Rect2(315, 412.0 + float(index) * 40.0, 230, 34)
+
+func _codex_record_index(records: Array, id: String) -> int:
+	for index in range(records.size()):
+		if str(records[index]["id"]) == id:
+			return index
+	return -1
+
+func _codex_biome_data(category_id: String) -> Dictionary:
+	for biome in GAME_STATE.CAMPAIGN_BIOMES:
+		if str(biome["id"]) == category_id:
+			return biome
+	return {}
+
+func _draw_codex_filters() -> void:
+	var kinds := ["all", "heroes", "units"]
+	for index in range(CODEX_KIND_RECTS.size()):
+		var rect: Rect2 = CODEX_KIND_RECTS[index]
+		var active := codex_kind == kinds[index]
+		_draw_box(rect, Color("294044") if active else Color("14242a"),
+				Color(GOLD, 0.82 if active else 0.34))
+		_text(SANS, CODEX_KIND_BUTTONS[index], Rect2(rect.position.x, rect.position.y + 10, rect.size.x, 20),
+				11, GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var statuses := ["all", "discovered", "undiscovered"]
+	for index in range(CODEX_STATUS_RECTS.size()):
+		var rect: Rect2 = CODEX_STATUS_RECTS[index]
+		var active := codex_status == statuses[index]
+		_draw_box(rect, Color("294044") if active else Color("14242a"),
+				Color(GOLD, 0.82 if active else 0.34))
+		_text(SANS, CODEX_STATUS_BUTTONS[index], Rect2(rect.position.x, rect.position.y + 10, rect.size.x, 20),
+				10, GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_codex_sidebar() -> void:
+	_draw_box(CODEX_SIDEBAR, Color("101d23", 0.97), Color(GOLD, 0.48))
+	_text(SANS, "BIOME INDEX", Rect2(323, 346, 160, 18), 10, GOLD)
+	_text(SANS, "FOUND / ALL", Rect2(430, 346, 110, 18), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var all_active := codex_category == "ALL"
+	_draw_box(CODEX_CATEGORY_ALL_RECT, Color("294044") if all_active else Color("17272d"),
+			Color(GOLD, 0.82 if all_active else 0.3))
+	var all_counts := [0, 0]
+	for biome in GAME_STATE.CAMPAIGN_BIOMES:
+		var category_counts := _codex_category_counts(str(biome["id"]))
+		all_counts[0] += int(category_counts[0])
+		all_counts[1] += int(category_counts[1])
+	_text(SANS, "ALL BIOMES", Rect2(326, 380, 130, 16), 11, GOLD if all_active else INK)
+	_text(SANS, "%d / %d" % [int(all_counts[0]), int(all_counts[1])],
+			Rect2(452, 380, 84, 16), 10, TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
+	for index in range(GAME_STATE.CAMPAIGN_BIOMES.size()):
+		var biome: Dictionary = GAME_STATE.CAMPAIGN_BIOMES[index]
+		var category_id := str(biome["id"])
+		var rect := _codex_category_rect(index)
+		var active := codex_category == category_id
+		var hover := _hovered(rect)
+		_draw_box(rect, Color("294044") if active or hover else Color("17272d"),
+				Color(GOLD, 0.78 if active else 0.28))
+		_text(SANS, category_id, Rect2(rect.position.x + 10, rect.position.y + 9, 116, 16),
+				10, GOLD if active else INK)
+		var counts := _codex_category_counts(category_id)
+		_text(SANS, "%d / %d" % [int(counts[0]), int(counts[1])],
+				Rect2(rect.end.x - 92, rect.position.y + 9, 80, 16), 10, TEAL,
+				HORIZONTAL_ALIGNMENT_RIGHT)
+
+func _draw_codex_card(record: Dictionary, rect: Rect2) -> void:
+	var card: Dictionary = record["card"]
+	var id := str(record["id"])
+	var kind := str(record["kind"])
+	var discovered := bool(record["discovered"])
+	var rarity := str(card.get("rarity", "common"))
+	var rarity_color: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var selected := id == codex_selected_id
+	var hover := _hovered(rect)
+	_draw_box(rect, Color("18282e") if selected or hover else Color("111e24"),
+			Color(GOLD, 0.92 if selected else (0.58 if hover else 0.28)))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 5)), Color(rarity_color, 0.9))
+	var frame_key := kind + "-" + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
+	var frame_rect := Rect2(rect.position + Vector2(12, 16), Vector2(100, 166))
+	var aperture := _card_frame_aperture(frame_rect, frame_key)
+	draw_rect(aperture, Color("101a20"))
+	var portrait: Texture2D = HERO_PORTRAIT if id == str(GAME_STATE.HERO["id"]) else _unit_portrait(id)
+	_draw_art_cover(portrait, aperture)
+	draw_texture_rect(frame, frame_rect, false)
+	if not discovered:
+		draw_rect(aperture, Color(0.01, 0.025, 0.035, 0.48))
+		draw_texture_rect(LOCK_ICON, Rect2(aperture.get_center() - Vector2.ONE * 16, Vector2.ONE * 32), false)
+	var text_x := rect.position.x + 122
+	var text_width := rect.size.x - 134
+	_text(SANS, ("HERO" if kind == "hero" else "UNIT") + "  ·  " + rarity.to_upper(),
+			Rect2(text_x, rect.position.y + 17, text_width, 16), 9, rarity_color)
+	_text_wrap(SERIF_BOLD, str(card.get("name", "Unknown")),
+			Rect2(text_x, rect.position.y + 39, text_width, 39), 13, INK if discovered else MUTED, 2)
+	_text(SANS, str(card.get("category", "UNKNOWN")),
+			Rect2(text_x, rect.position.y + 83, text_width, 16), 10, GOLD)
+	var style := str(card.get("type", "melee")).to_upper()
+	if card.has("element"):
+		style += "  ·  " + str(card["element"]).to_upper()
+	else:
+		style += "  ·  NEUTRAL"
+	_text(SANS, style, Rect2(text_x, rect.position.y + 106, text_width, 30), 9, TEAL)
+	_text(SERIF_BOLD, "STR  %d" % int(card.get("strength", 0)),
+			Rect2(text_x, rect.position.y + 145, text_width, 22), 14, GOLD if discovered else MUTED)
+	draw_line(Vector2(rect.position.x + 12, rect.position.y + 192),
+			Vector2(rect.end.x - 12, rect.position.y + 192), Color(GOLD, 0.25), 1)
+	var status := "DISCOVERED" if discovered else ("SEALED · SUMMON POOL" if kind == "unit" else "FIELD LEGEND")
+	_text(SANS, status, Rect2(rect.position.x + 14, rect.position.y + 207, rect.size.x - 28, 20),
+			9, TEAL if discovered else MUTED)
+	if card.has("element") and ICONS.has(str(card["element"])):
+		draw_texture_rect(ICONS[str(card["element"])], Rect2(rect.end.x - 36, rect.end.y - 38, 24, 24), false)
+
+func _draw_codex_detail(record: Dictionary) -> void:
+	var panel := CODEX_DETAIL_PANEL
+	_draw_box(panel, Color("101d23", 0.97), Color(GOLD, 0.52))
+	_text(SANS, "RECORD DETAIL", Rect2(panel.position.x + 18, panel.position.y + 14, 330, 18), 10, GOLD)
+	if record.is_empty():
+		_text(SERIF_BOLD, "No record selected", Rect2(panel.position.x + 18, panel.position.y + 92, 335, 34),
+				19, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		_text_wrap(SANS, "Try another biome or clear a filter to widen the field ledger.",
+				Rect2(panel.position.x + 28, panel.position.y + 142, 315, 80), 12, MUTED, 3)
+		return
+	var card: Dictionary = record["card"]
+	var id := str(record["id"])
+	var kind := str(record["kind"])
+	var discovered := bool(record["discovered"])
+	var rarity := str(card.get("rarity", "common"))
+	var rarity_color: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
+	var frame_key := kind + "-" + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
+	var frame_rect := Rect2(panel.position.x + 18, panel.position.y + 54, 126, 186)
+	var aperture := _card_frame_aperture(frame_rect, frame_key)
+	draw_rect(aperture, Color("101a20"))
+	var portrait: Texture2D = HERO_PORTRAIT if id == str(GAME_STATE.HERO["id"]) else _unit_portrait(id)
+	_draw_art_cover(portrait, aperture)
+	draw_texture_rect(frame, frame_rect, false)
+	if not discovered:
+		draw_rect(aperture, Color(0.01, 0.025, 0.035, 0.48))
+		draw_texture_rect(LOCK_ICON, Rect2(aperture.get_center() - Vector2.ONE * 21, Vector2.ONE * 42), false)
+	var info_x := panel.position.x + 158
+	var info_width := panel.size.x - 178
+	_text(SANS, "HERO  /  CHRONICLE" if kind == "hero" else "UNIT  /  COLLECTION",
+			Rect2(info_x, panel.position.y + 62, info_width, 18), 9, rarity_color)
+	_text_wrap(SERIF_BOLD, str(card.get("name", "Unknown")),
+			Rect2(info_x, panel.position.y + 86, info_width, 48), 17, INK, 2)
+	_text(SANS, str(card.get("category", "UNKNOWN")),
+			Rect2(info_x, panel.position.y + 140, info_width, 18), 11, GOLD)
+	_text(SANS, "%s  ·  %s" % [rarity.to_upper(), str(card.get("type", "melee")).to_upper()],
+			Rect2(info_x, panel.position.y + 165, info_width, 18), 10, rarity_color)
+	_text(SERIF_BOLD, "STRENGTH  %d" % int(card.get("strength", 0)),
+			Rect2(info_x, panel.position.y + 193, info_width, 26), 16, TEAL)
+	if card.has("element"):
+		_text(SANS, "ELEMENT  ·  " + str(card["element"]).to_upper(),
+				Rect2(info_x, panel.position.y + 224, info_width, 18), 10, TEAL)
+	draw_line(Vector2(panel.position.x + 18, panel.position.y + 255),
+			Vector2(panel.end.x - 18, panel.position.y + 255), Color(GOLD, 0.30), 1)
+	var biome := _codex_biome_data(str(card.get("category", "")))
+	var biome_name := str(biome.get("name", card.get("category", "the unknown")))
+	var biome_copy := str(biome.get("subtitle", "A road not yet mapped."))
+	var description := "A recorded hero of %s. %s" % [biome_name, biome_copy] if kind == "hero" \
+			else "A %s unit from %s. %s" % [str(card.get("type", "melee")), biome_name, biome_copy]
+	_text_wrap(SANS, description, Rect2(panel.position.x + 20, panel.position.y + 273, panel.size.x - 40, 86),
+			11, MUTED, 4)
+	var status := "IN YOUR COLLECTION" if discovered else ("SUMMON POOL · NOT YET OWNED" if kind == "unit" else "FIELD LEGEND · NOT IN YOUR FORMATION")
+	_text(SANS, status, Rect2(panel.position.x + 18, panel.position.y + 374, panel.size.x - 36, 18),
+			9, TEAL if discovered else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if kind == "unit" and not discovered:
+		_draw_button(CODEX_SUMMON_BUTTON, "VISIT THE SUMMON RITE", true)
+	else:
+		_text(SANS, "SELECT A RECORD TO INSPECT ITS FIELD NOTES", Rect2(panel.position.x + 20,
+				panel.position.y + 455, panel.size.x - 40, 18), 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_desktop_codex() -> void:
+	_draw_page_backdrop(VAULT_BG)
+	_section_header("THE WAYFARER'S FIELD CODEX", "Records of the road",
+			"Heroes and creatures are grouped by biome; sealed units can be pursued through the Summon rite.")
+	_draw_codex_filters()
+	_draw_codex_sidebar()
+	var records := _codex_visible_records()
+	var page_count := _codex_page_count(records)
+	codex_page = clampi(codex_page, 0, page_count - 1)
+	var page_start := codex_page * 4
+	var selected_record: Dictionary = {}
+	if records.is_empty():
+		codex_selected_id = ""
+	else:
+		var selected_index := _codex_record_index(records, codex_selected_id)
+		if selected_index < page_start or selected_index >= mini(records.size(), page_start + 4):
+			codex_selected_id = str(records[page_start]["id"])
+		for slot in range(mini(4, records.size() - page_start)):
+			var index := page_start + slot
+			_draw_codex_card(records[index], _codex_card_rect(slot))
+		selected_index = _codex_record_index(records, codex_selected_id)
+		if selected_index >= 0:
+			selected_record = records[selected_index]
+	_draw_codex_detail(selected_record)
+	if records.is_empty():
+		_draw_box(Rect2(575, 344, 586, 518), Color("111e24"), Color(GOLD, 0.28))
+		_text(SERIF_BOLD, "No records in this entry", Rect2(610, 520, 516, 34), 19, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(SANS, "Change the filters or select another biome.", Rect2(610, 565, 516, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var back_enabled := codex_page > 0
+	var next_enabled := codex_page < page_count - 1
+	_draw_box(CODEX_PAGE_BACK, Color("294044") if back_enabled else Color("121f24"),
+			Color(GOLD, 0.72 if back_enabled else 0.22))
+	_draw_box(CODEX_PAGE_NEXT, Color("294044") if next_enabled else Color("121f24"),
+			Color(GOLD, 0.72 if next_enabled else 0.22))
+	_text(SERIF_BOLD, "‹", Rect2(CODEX_PAGE_BACK.position.x, CODEX_PAGE_BACK.position.y + 7,
+			CODEX_PAGE_BACK.size.x, 25), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, "›", Rect2(CODEX_PAGE_NEXT.position.x, CODEX_PAGE_NEXT.position.y + 7,
+			CODEX_PAGE_NEXT.size.x, 25), 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "%d / %d  ·  %d RECORDS" % [codex_page + 1, page_count, records.size()],
+			Rect2(1226, 893, 140, 20), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+
 func _draw_retreat_confirmation() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.8))
 	# BDe color-coded tops: danger context gets Window_top_red.
@@ -3467,6 +4696,7 @@ func _navigate(destination: String) -> void:
 	history_open = false
 	battle_guide_open = false
 	results_open = false
+	more_menu_open = false
 	sparring_info = -1
 	sparring_pick = -1
 	if modal == "battle" and (battle.result == "" or battle_reward_pending) and destination != "battle":
@@ -3485,6 +4715,12 @@ func _gui_input(event: InputEvent) -> void:
 		_history_scroll(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		accept_event()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and modal == "campaign":
+		var wheel_pos: Vector2 = event.position - PAGE_CENTER_OFFSET
+		if CAMPAIGN_MAP_VIEW.has_point(wheel_pos):
+			_campaign_scroll_by(-150.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 150.0)
+			accept_event()
+			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_desktop_down(event.position)
@@ -3510,6 +4746,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if transition_active:
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if opening_intro_active:
+		if event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			_finish_opening_intro()
+		get_viewport().set_input_as_handled()
 		return
 	if confirm_retreat:
 		if event.keycode == KEY_ESCAPE:
@@ -3597,15 +4838,22 @@ func _desktop_down(pos: Vector2) -> void:
 	dragged = false
 
 func _desktop_move(pos: Vector2) -> void:
-	if not dragging:
+	if opening_intro_active or not dragging:
 		return
 	if pos.distance_to(press_pos) > 12:
 		dragged = true
 	if not confirm_retreat and modal == "" and WORLD_VIEW.has_point(press_pos) and dragged:
 		world_offset = clampf(world_offset - (pos.x - last_pos.x) * 720.0 / WORLD_VIEW.size.x, 0.0, 720.0)
+	elif not confirm_retreat and modal == "campaign" and dragged and CAMPAIGN_MAP_VIEW.has_point(press_pos - PAGE_CENTER_OFFSET):
+		_campaign_scroll_by(-(pos.y - last_pos.y))
 	last_pos = pos
 
 func _desktop_up(pos: Vector2) -> void:
+	if opening_intro_active:
+		dragging = false
+		dragged = false
+		_desktop_click(pos)
+		return
 	if not dragging:
 		return
 	dragging = false
@@ -3617,11 +4865,41 @@ func _desktop_up(pos: Vector2) -> void:
 	_desktop_click(pos)
 
 func _desktop_click(pos: Vector2) -> void:
+	queue_redraw()
+	if opening_intro_active:
+		if opening_intro_time >= OPENING_BEGIN_START or OPENING_SKIP_RECT.has_point(pos):
+			_finish_opening_intro()
+		return
 	if audio_settings_open:
 		_audio_settings_click(pos)
 		return
 	if AUDIO_SETTINGS_BUTTON.has_point(pos):
+		more_menu_open = false
 		audio_settings_open = true
+		AudioManager.play_sfx("ui_click")
+		return
+	if more_menu_open:
+		if MORE_MENU_BUTTON.has_point(pos):
+			more_menu_open = false
+			AudioManager.play_sfx("ui_click")
+			return
+		if MORE_MENU_PANEL.has_point(pos):
+			for menu_index in range(4):
+				if _more_menu_item_rect(menu_index).has_point(pos):
+					_more_menu_click(menu_index)
+					return
+			return
+		more_menu_open = false
+		var over_primary_navigation := false
+		for menu_nav_index in range(NAV_ITEMS.size()):
+			if _nav_rect(menu_nav_index).has_point(pos):
+				over_primary_navigation = true
+				break
+		if not over_primary_navigation:
+			AudioManager.play_sfx("ui_click")
+			return
+	if MORE_MENU_BUTTON.has_point(pos):
+		more_menu_open = true
 		AudioManager.play_sfx("ui_click")
 		return
 	if battle_guide_open:
@@ -3647,11 +4925,6 @@ func _desktop_click(pos: Vector2) -> void:
 	if card_info_open and modal == "deck":
 		_desktop_card_info_click(pos)
 		return
-	if MOTION_TOGGLE.has_point(pos):
-		var saved: bool = game.set_reduced_motion(not game.reduced_motion)
-		desktop_message = "Settings saved." if saved else "Could not save settings."
-		AudioManager.play_sfx("ui_click")
-		return
 	for i in range(NAV_ITEMS.size()):
 		if _nav_rect(i).has_point(pos):
 			_navigate(NAV_ITEMS[i]["id"])
@@ -3672,9 +4945,71 @@ func _desktop_click(pos: Vector2) -> void:
 		"arena": _desktop_arena_click(pos)
 		"dungeon": _desktop_dungeon_click(pos)
 		"battle": _desktop_battle_click(pos)
+		"codex": _desktop_codex_click(pos)
 		_:
 			if Rect2(862, 685, 450, 65).has_point(pos):
 				_navigate("")
+
+func _desktop_codex_click(pos: Vector2) -> void:
+	var kind_ids := ["all", "heroes", "units"]
+	for index in range(CODEX_KIND_RECTS.size()):
+		if CODEX_KIND_RECTS[index].has_point(pos):
+			codex_kind = kind_ids[index]
+			codex_page = 0
+			codex_selected_id = ""
+			_fx_page_ping(CODEX_KIND_RECTS[index].get_center(), TEAL, 88.0)
+			return
+	var status_ids := ["all", "discovered", "undiscovered"]
+	for index in range(CODEX_STATUS_RECTS.size()):
+		if CODEX_STATUS_RECTS[index].has_point(pos):
+			codex_status = status_ids[index]
+			codex_page = 0
+			codex_selected_id = ""
+			_fx_page_ping(CODEX_STATUS_RECTS[index].get_center(), TEAL, 88.0)
+			return
+	if CODEX_CATEGORY_ALL_RECT.has_point(pos):
+		codex_category = "ALL"
+		codex_page = 0
+		codex_selected_id = ""
+		_fx_page_ping(CODEX_CATEGORY_ALL_RECT.get_center(), GOLD, 88.0)
+		return
+	for index in range(GAME_STATE.CAMPAIGN_BIOMES.size()):
+		if _codex_category_rect(index).has_point(pos):
+			codex_category = str(GAME_STATE.CAMPAIGN_BIOMES[index]["id"])
+			codex_page = 0
+			codex_selected_id = ""
+			var category_tint := Color(str(GAME_STATE.CAMPAIGN_BIOMES[index]["tint"]))
+			_fx_page_ping(_codex_category_rect(index).get_center(), category_tint, 92.0)
+			return
+	var records := _codex_visible_records()
+	var page_count := _codex_page_count(records)
+	codex_page = clampi(codex_page, 0, page_count - 1)
+	if CODEX_PAGE_BACK.has_point(pos) and codex_page > 0:
+		codex_page -= 1
+		codex_selected_id = str(records[codex_page * 4]["id"])
+		_fx_page_ping(CODEX_PAGE_BACK.get_center(), GOLD, 74.0)
+		return
+	if CODEX_PAGE_NEXT.has_point(pos) and codex_page < page_count - 1:
+		codex_page += 1
+		codex_selected_id = str(records[codex_page * 4]["id"])
+		_fx_page_ping(CODEX_PAGE_NEXT.get_center(), GOLD, 74.0)
+		return
+	var selected_index := _codex_record_index(records, codex_selected_id)
+	if selected_index >= 0 and CODEX_SUMMON_BUTTON.has_point(pos):
+		var selected_record: Dictionary = records[selected_index]
+		if str(selected_record["kind"]) == "unit" and not bool(selected_record["discovered"]):
+			_navigate("summon")
+		return
+	var page_start := codex_page * 4
+	for slot in range(mini(4, records.size() - page_start)):
+		if _codex_card_rect(slot).has_point(pos):
+			var clicked_record: Dictionary = records[page_start + slot]
+			codex_selected_id = str(clicked_record["id"])
+			var clicked_card: Dictionary = clicked_record["card"]
+			var rarity_tint: Color = RARITY_COLORS.get(str(clicked_card.get("rarity", "common")), GOLD)
+			_fx_page_ping(_codex_card_rect(slot).get_center(), rarity_tint, 126.0)
+			AudioManager.play_sfx("card_select")
+			return
 
 func _desktop_world_click(pos: Vector2) -> void:
 	if Rect2(1505, 510, 160, 60).has_point(pos):
@@ -3708,6 +5043,9 @@ func _desktop_dungeon_click(pos: Vector2) -> void:
 		if _dungeon_wing_rect(i).has_point(pos):
 			dungeon_selected = i
 			notice = ""
+			var selected_wing: Dictionary = GAME_STATE.DUNGEON_WINGS[i]
+			var wing_tint: Color = ATTACK_TINT.get(str(selected_wing.get("element", "")), GOLD)
+			_fx_page_ping(_dungeon_wing_rect(i).get_center(), wing_tint, 116.0)
 			AudioManager.play_sfx("ui_click")
 			return
 	for room_index in range(GAME_STATE.DUNGEON_ROOMS.size()):
@@ -3728,39 +5066,48 @@ func _desktop_dungeon_click(pos: Vector2) -> void:
 			battle_dungeon_floor = room_index
 			_reset_battle_reward()
 			_transition_to("battle")
+			var room_tint: Color = ATTACK_TINT.get(str(wing.get("element", "")), GOLD)
+			_fx_battle_entry(room_tint)
 			notice = ""
 		else:
 			notice = "That room cannot be entered yet."
 		return
 
 func _desktop_campaign_click(pos: Vector2) -> void:
-	if Rect2(1465, 841, 405, 62).has_point(pos):
+	if CAMPAIGN_EDIT_DECK_RECT.has_point(pos):
 		_navigate("deck")
 		return
-	if Rect2(835, 808, 180, 48).has_point(pos):
-		campaign_page = maxi(0, campaign_page - 1)
+	if CAMPAIGN_FRONTIER_RECT.has_point(pos):
+		_focus_campaign_frontier()
+		notice = ""
+		var frontier_biome := _campaign_biome_for_stage(campaign_selected_stage)
+		_fx_page_ping(_campaign_stage_center(campaign_selected_stage),
+				Color(str(frontier_biome.get("tint", "d9b978"))), 124.0)
 		return
-	if Rect2(1245, 808, 180, 48).has_point(pos):
-		campaign_page = mini(ceili(float(GAME_STATE.STAGES.size()) / STAGES_PER_PAGE) - 1, campaign_page + 1)
-		return
-	for slot in range(STAGES_PER_PAGE):
-		var i: int = campaign_page * STAGES_PER_PAGE + slot
-		if i >= GAME_STATE.STAGES.size():
-			break
-		if Rect2(305 + slot * 526, 303, 496, 477).has_point(pos):
-			if i > game.completed:
-				notice = "Clear the previous stage first."
-			elif not game.deck_ready():
-				notice = "Select exactly eight units in your deck first."
-			elif battle.start(game, i):
-				stage_index = i
-				battle_arena_tier = -1
-				battle_dungeon_id = ""
-				battle_dungeon_floor = -1
-				_reset_battle_reward()
-				_transition_to("battle")
-				notice = ""
+	if game.campaign_stage_kind(campaign_selected_stage) == "event":
+		if CAMPAIGN_EVENT_AID_RECT.has_point(pos):
+			_campaign_resolve_action(campaign_selected_stage, "aid")
 			return
+		if CAMPAIGN_EVENT_TOLL_RECT.has_point(pos):
+			_campaign_resolve_action(campaign_selected_stage, "toll")
+			return
+	if CAMPAIGN_ENTER_RECT.has_point(pos):
+		_campaign_enter_stage(campaign_selected_stage)
+		return
+	if not CAMPAIGN_MAP_VIEW.has_point(pos):
+		return
+	for index in range(GAME_STATE.STAGES.size()):
+		if not _campaign_node_visible(index):
+			continue
+		if _campaign_node_rect(index).has_point(pos):
+			campaign_selected_stage = index
+			notice = ""
+			var biome := _campaign_biome_for_stage(index)
+			_fx_page_ping(_campaign_stage_center(index),
+					Color(str(biome.get("tint", "d9b978"))), 124.0)
+			AudioManager.play_sfx("card_select")
+			queue_redraw()
+			break
 
 func _desktop_deck_click(pos: Vector2) -> void:
 	notice = ""
@@ -3780,44 +5127,66 @@ func _desktop_deck_click(pos: Vector2) -> void:
 			if Rect2(1510, 764, 160, 44).has_point(pos):
 				if game.move_unit(focus, -1):
 					notice = "Lineup order saved."
+					var moved_to := game.selected.find(focus)
+					if moved_to >= 0:
+						_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 				else:
 					notice = "Already at the front of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 				return
 			if Rect2(1690, 764, 160, 44).has_point(pos):
 				if game.move_unit(focus, 1):
 					notice = "Lineup order saved."
+					var moved_to := game.selected.find(focus)
+					if moved_to >= 0:
+						_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 				else:
 					notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 				return
 			if Rect2(1510, 814, 340, 34).has_point(pos):
 				if game.toggle_unit(focus):
 					notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+					var feedback_point := Rect2(1510, 814, 340, 34).get_center()
+					_fx_page_ping(feedback_point, Color("b9c7c1"), 92.0)
 				return
 		elif game.owned.has(focus) and not game.selected.has(focus) and Rect2(1510, 780, 340, 56).has_point(pos):
 			if game.toggle_unit(focus):
 				notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
+				var unit_slot := game.selected.find(focus)
+				var feedback_point := Rect2(1510, 780, 340, 56).get_center()
+				if unit_slot >= 0:
+					feedback_point = _deck_grid_rect(unit_slot).get_center()
+				_fx_page_reward(feedback_point, TEAL, "teal")
 			else:
 				notice = "Remove a unit before adding another." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
 	# Kind filter row (CardType): all / hero / units.
 	var kind_ids := ["all", "hero", "units"]
 	for i in range(3):
-		if Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38).has_point(pos):
+		var kind_rect := Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38)
+		if kind_rect.has_point(pos):
 			deck_kind = kind_ids[i]
 			deck_page = 0
+			_fx_page_ping(kind_rect.get_center(), TEAL, 82.0)
 			return
 	# Attack filter row (AttackType): all / melee / ranged.
 	var mode_ids := ["all", "melee", "ranged"]
 	for i in range(3):
-		if Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38).has_point(pos):
+		var mode_rect := Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38)
+		if mode_rect.has_point(pos):
 			deck_filter = mode_ids[i]
 			deck_page = 0
+			_fx_page_ping(mode_rect.get_center(), TEAL, 82.0)
 			return
+	var previous_page := deck_page
 	if Rect2(1300, 810, 64, 30).has_point(pos):
 		deck_page = maxi(0, deck_page - 1)
+		if deck_page != previous_page:
+			_fx_page_ping(Rect2(1300, 810, 64, 30).get_center(), GOLD, 72.0)
 		return
 	if Rect2(1374, 810, 64, 30).has_point(pos):
 		deck_page = mini(_deck_page_count(coll) - 1, deck_page + 1)
+		if deck_page != previous_page:
+			_fx_page_ping(Rect2(1374, 810, 64, 30).get_center(), GOLD, 72.0)
 		return
 	# Collection strip: any card opens the info window (hero stays focus-only).
 	for slot in range(mini(COLL_PAGE, coll.size() - start)):
@@ -3827,6 +5196,8 @@ func _desktop_deck_click(pos: Vector2) -> void:
 		var unit: Dictionary = coll[start + slot]
 		var id: String = unit["id"]
 		deck_focus = id
+		var rarity_tint: Color = RARITY_COLORS.get(str(unit.get("rarity", "common")), GOLD)
+		_fx_page_ping(rect.get_center(), rarity_tint, 108.0)
 		if id == str(GAME_STATE.HERO["id"]):
 			return
 		_open_card_info(id)
@@ -3842,15 +5213,24 @@ func _desktop_deck_click(pos: Vector2) -> void:
 		if Rect2(grid_rect.position + Vector2(82, 6), Vector2(32, 24)).has_point(pos):
 			if game.move_unit(grid_id, -1):
 				notice = "Lineup order saved."
+				var moved_to := game.selected.find(grid_id)
+				if moved_to >= 0:
+					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
 				notice = "Already at the front of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
 		if Rect2(grid_rect.position + Vector2(118, 6), Vector2(32, 24)).has_point(pos):
 			if game.move_unit(grid_id, 1):
 				notice = "Lineup order saved."
+				var moved_to := game.selected.find(grid_id)
+				if moved_to >= 0:
+					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
 				notice = "Already at the end of the lineup." if game.last_save_ok else "Could not save; lineup unchanged."
 			return
+		var focused_card: Dictionary = game.card_by_id(grid_id)
+		var focused_tint: Color = RARITY_COLORS.get(str(focused_card.get("rarity", "common")), GOLD)
+		_fx_page_ping(grid_rect.get_center(), focused_tint, 118.0)
 		if grid_id == str(GAME_STATE.HERO["id"]):
 			return
 		_open_card_info(grid_id)
@@ -3863,10 +5243,12 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 	if Rect2(305, 267, 100, 86).has_point(pos):
 		inventory_card_index = posmod(inventory_card_index - 1, cards.size())
 		notice = ""
+		_fx_page_ping(Rect2(405, 275, 48, 68).get_center(), TEAL, 88.0)
 		return
 	if Rect2(1760, 267, 110, 86).has_point(pos):
 		inventory_card_index = posmod(inventory_card_index + 1, cards.size())
 		notice = ""
+		_fx_page_ping(Rect2(405, 275, 48, 68).get_center(), TEAL, 88.0)
 		return
 	var relics: Array = []
 	for artifact in GAME_STATE.ARTIFACTS:
@@ -3876,26 +5258,42 @@ func _desktop_inventory_click(pos: Vector2) -> void:
 	inventory_relic_page = clampi(inventory_relic_page, 0, relic_page_total - 1)
 	if relic_page_total > 1:
 		if Rect2(770, 832, 48, 40).has_point(pos):
+			var previous_page := inventory_relic_page
 			inventory_relic_page = maxi(0, inventory_relic_page - 1)
 			notice = ""
+			if inventory_relic_page != previous_page:
+				_fx_page_ping(Rect2(770, 832, 48, 40).get_center(), GOLD, 70.0)
 			return
 		if Rect2(1040, 832, 48, 40).has_point(pos):
+			var previous_page := inventory_relic_page
 			inventory_relic_page = mini(relic_page_total - 1, inventory_relic_page + 1)
 			notice = ""
+			if inventory_relic_page != previous_page:
+				_fx_page_ping(Rect2(1040, 832, 48, 40).get_center(), GOLD, 70.0)
 			return
 	var page_relics: Array = relics.slice(inventory_relic_page * 6, inventory_relic_page * 6 + 6)
 	for i in range(page_relics.size()):
 		var x := 305.0 + i * 263.0
 		var id: String = page_relics[i]["id"]
 		if Rect2(x + 20, 640, 210, 48).has_point(pos):
+			var was_equipped := str(game.equipment.get(id, "")) == str(cards[inventory_card_index]["id"])
 			if game.toggle_artifact(id, cards[inventory_card_index]["id"]):
 				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
+				var equip_center := Vector2(x + 125.0, 461.0)
+				if was_equipped:
+					_fx_page_ping(equip_center, Color("b9c7c1"), 96.0)
+				else:
+					_fx_page_reward(equip_center, Color("8fd0c4"), "teal")
 			else:
 				notice = "This card has no free artifact slots." if game.last_save_ok else "Could not save; equipment unchanged."
 			return
 		if Rect2(x + 20, 700, 210, 48).has_point(pos):
+			var cost_before := game.upgrade_cost(id)
 			if game.upgrade_artifact(id):
 				notice = "Artifact upgraded." if game.last_save_ok else "Could not save on this device."
+				var upgrade_center := Vector2(x + 125.0, 461.0)
+				_fx_page_spend(upgrade_center, cost_before, 4)
+				_fx_page_reward(upgrade_center, GOLD, "gold")
 			elif not game.last_save_ok:
 				notice = "Could not save; upgrade unchanged."
 			elif game.upgrade_cost(id) < 0:
@@ -3929,9 +5327,13 @@ func _desktop_battle_click(pos: Vector2) -> void:
 		if _battle_slot_rect("player", slot).has_point(pos):
 			if battle.selected == slot:
 				battle.clear_selection()
+				_fx_page_ping(_battle_slot_rect("player", slot).get_center(), Color("a9b9c5"), 104.0)
 				AudioManager.play_sfx("card_deselect")
 			elif battle.select_player(slot):
 				notice = ""
+				var ready_card: Dictionary = battle.player_card(slot)
+				var ready_tint: Color = RARITY_COLORS.get(str(ready_card.get("rarity", "common")), GOLD)
+				_fx_page_ping(_battle_slot_rect("player", slot).get_center(), ready_tint, 124.0)
 				AudioManager.play_sfx("card_select")
 			return
 	for slot in range(6):
@@ -3960,6 +5362,19 @@ func _desktop_battle_click(pos: Vector2) -> void:
 func _hovered(rect: Rect2) -> bool:
 	if transition_active:
 		return false
+	if opening_intro_active and rect != OPENING_BEGIN_RECT:
+		return false
+	if audio_settings_open and not AUDIO_SETTINGS_PANEL.encloses(rect):
+		return false
+	if more_menu_open and not MORE_MENU_PANEL.encloses(rect) \
+			and rect != MORE_MENU_BUTTON and rect != AUDIO_SETTINGS_BUTTON:
+		var is_navigation_item := false
+		for index in range(NAV_ITEMS.size()):
+			if rect == _nav_rect(index):
+				is_navigation_item = true
+				break
+		if not is_navigation_item:
+			return false
 	if battle_guide_open and rect != Rect2(790, 825, 340, 55) and rect != _hg_close():
 		return false
 	if history_open and rect not in [Rect2(660, 815, 180, 55), Rect2(870, 815, 180, 55), Rect2(1080, 815, 180, 55), _hg_close()]:
@@ -4004,12 +5419,24 @@ func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
 	_text(SERIF_BOLD, label, Rect2(rect.position.x, rect.position.y + (rect.size.y - 22) / 2, rect.size.x, 26), 15, label_color, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _is_interactive(pos: Vector2) -> bool:
+	if opening_intro_active:
+		return opening_intro_time >= OPENING_BEGIN_START or OPENING_SKIP_RECT.has_point(pos)
 	if audio_settings_open and not transition_active:
-		return AUDIO_SETTINGS_PANEL.has_point(pos) or AUDIO_SETTINGS_BUTTON.has_point(pos)
-	if battle_guide_open:
-		return Rect2(790, 825, 340, 55).has_point(pos) or _hg_close().has_point(pos)
+		return AUDIO_SETTINGS_PANEL.has_point(pos)
 	if transition_active:
 		return false
+	if more_menu_open:
+		if MORE_MENU_BUTTON.has_point(pos) or AUDIO_SETTINGS_BUTTON.has_point(pos):
+			return true
+		for index in range(4):
+			if _more_menu_item_rect(index).has_point(pos):
+				return true
+		for index in range(NAV_ITEMS.size()):
+			if _nav_rect(index).has_point(pos):
+				return true
+		return false
+	if battle_guide_open:
+		return Rect2(790, 825, 340, 55).has_point(pos) or _hg_close().has_point(pos)
 	if history_open:
 		return _hg_close().has_point(pos) or Rect2(660, 815, 600, 55).has_point(pos)
 	if confirm_retreat:
@@ -4022,7 +5449,7 @@ func _is_interactive(pos: Vector2) -> bool:
 		if card_info_artifact != "" and _ci_art_popup().has_point(pos):
 			return true
 		return false
-	if AUDIO_SETTINGS_BUTTON.has_point(pos) or MOTION_TOGGLE.has_point(pos):
+	if AUDIO_SETTINGS_BUTTON.has_point(pos) or MORE_MENU_BUTTON.has_point(pos):
 		return true
 	for i in range(NAV_ITEMS.size()):
 		if _nav_rect(i).has_point(pos):
@@ -4042,13 +5469,23 @@ func _is_interactive(pos: Vector2) -> bool:
 				if p.x >= WORLD_VIEW.position.x + 110 and p.x <= WORLD_VIEW.end.x - 110 and Rect2(p.x - 114, p.y - 72, 228, 186).has_point(pos):
 					return true
 		"campaign":
-			if Rect2(1465, 841, 405, 62).has_point(pos):
+			if CAMPAIGN_EDIT_DECK_RECT.has_point(pos):
 				return true
-			if Rect2(835, 808, 180, 48).has_point(pos) or Rect2(1245, 808, 180, 48).has_point(pos):
+			if CAMPAIGN_FRONTIER_RECT.has_point(pos) and game.campaign_next_stage() >= 0:
 				return true
-			for slot in range(STAGES_PER_PAGE):
-				if Rect2(305 + slot * 526, 303, 496, 477).has_point(pos):
+			var selected_kind := game.campaign_stage_kind(campaign_selected_stage)
+			var selected_open := game.campaign_stage_unlocked(campaign_selected_stage)
+			var selected_cleared := game.campaign_stage_cleared(campaign_selected_stage)
+			if selected_kind == "event" and selected_open and not selected_cleared:
+				if CAMPAIGN_EVENT_AID_RECT.has_point(pos) or CAMPAIGN_EVENT_TOLL_RECT.has_point(pos):
 					return true
+			if CAMPAIGN_ENTER_RECT.has_point(pos) and selected_open:
+				if game.campaign_stage_is_battle(campaign_selected_stage) or not selected_cleared:
+					return true
+			if CAMPAIGN_MAP_VIEW.has_point(pos):
+				for index in range(GAME_STATE.STAGES.size()):
+					if _campaign_node_visible(index) and _campaign_node_rect(index).has_point(pos):
+						return true
 		"deck":
 			if Rect2(1150, 994, 295, 46).has_point(pos):
 				return true
@@ -4071,6 +5508,33 @@ func _is_interactive(pos: Vector2) -> bool:
 			var deck_line := _deck_lineup()
 			for slot in range(mini(8, deck_line.size())):
 				if _deck_grid_rect(slot).has_point(pos):
+					return true
+		"codex":
+			for rect in CODEX_KIND_RECTS:
+				if rect.has_point(pos):
+					return true
+			for rect in CODEX_STATUS_RECTS:
+				if rect.has_point(pos):
+					return true
+			if CODEX_CATEGORY_ALL_RECT.has_point(pos):
+				return true
+			for index in range(GAME_STATE.CAMPAIGN_BIOMES.size()):
+				if _codex_category_rect(index).has_point(pos):
+					return true
+			var records := _codex_visible_records()
+			var page_count := _codex_page_count(records)
+			if (codex_page > 0 and CODEX_PAGE_BACK.has_point(pos)) \
+					or (codex_page < page_count - 1 and CODEX_PAGE_NEXT.has_point(pos)):
+				return true
+			var selected_index := _codex_record_index(records, codex_selected_id)
+			if selected_index >= 0:
+				var selected_record: Dictionary = records[selected_index]
+				if str(selected_record["kind"]) == "unit" and not bool(selected_record["discovered"]) \
+						and CODEX_SUMMON_BUTTON.has_point(pos):
+					return true
+			var page_start := codex_page * 4
+			for slot in range(mini(4, records.size() - page_start)):
+				if _codex_card_rect(slot).has_point(pos):
 					return true
 		"summon":
 			if summon_phase == "reveal":
@@ -4310,6 +5774,18 @@ func _start_summon(count: int) -> void:
 		return
 	summon_receipt = outcome["receipt"]
 	notice = ""
+	var banner: Dictionary = game.banner_by_id(summon_banner)
+	var banner_tint := Color(str(banner.get("tint", "d9b978")))
+	var summon_button := Rect2(820, 830, 220, 60) if count == 1 else Rect2(1060, 830, 220, 60)
+	_fx_page_ping(summon_button.get_center(), banner_tint, 118.0)
+	if fx != null:
+		var receipt: Dictionary = summon_receipt
+		fx.float_text(_page_fx_pos(summon_button.get_center()),
+				"-%d TOKENS" % int(receipt.get("price", 0)), Color("df9d8b"), 17)
+		var coin_refund := int(receipt.get("refunds", 0))
+		if coin_refund > 0:
+			fx.float_text(_page_fx_pos(summon_button.get_center() + Vector2(0, -30)),
+					"+%d COINS" % coin_refund, GOLD, 15)
 	AudioManager.play_sfx("ui_click")
 	summon_reveal_i = 0
 	summon_phase_t = 0.0
@@ -4477,10 +5953,12 @@ func _draw_summon_vault(selected: Dictionary) -> void:
 		for j in range(shown):
 			var cell := Rect2(box.position.x + 12 + j * 66, box.position.y + 50, 60, 86)
 			var unit: Dictionary = pool[j]
-			draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), cell, false)
-			var face := Rect2(cell.position + Vector2(6, 6), Vector2(48, 58))
+			var frame_key := "unit-" + rarity
+			var face := _card_frame_aperture(cell, frame_key)
+			draw_rect(cell, Color("122128"))
 			draw_rect(face, Color("17282d"))
 			_draw_art_cover(_unit_portrait(str(unit["id"])), face)
+			draw_texture_rect(CARD_FRAMES.get(frame_key, UNIT_FRAME), cell, false)
 			_draw_frame_beam(cell, glow, _rarity_tier(rarity))
 			_text(SANS, _summon_card_chance_text(float(sec["each"])),
 					Rect2(cell.position.x - 4, cell.position.y + 90, 68, 14), 9, glow, HORIZONTAL_ALIGNMENT_CENTER)
@@ -4741,10 +6219,12 @@ func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
 	for i in range(6, 0, -1):
 		draw_rect(rect.grow(float(i) * 3.0), Color(glow, 0.045 * float(i)))
 	draw_rect(rect, Color("15262c"))
-	var portrait := Rect2(rect.position + Vector2(12, 12), Vector2(144, 128))
+	var frame_key := "unit-" + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
+	var portrait := _card_frame_aperture(rect, frame_key, 100.0)
 	draw_rect(portrait, Color("17282d"))
 	_draw_art_cover(_unit_portrait(str(entry.get("id", ""))), portrait)
-	draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), rect, false)
+	draw_texture_rect(frame, rect, false)
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 	_text(SERIF_BOLD, unit["name"], Rect2(rect.position.x + 6, rect.position.y + 148, 156, 20), 13, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, rarity.to_upper(), Rect2(rect.position.x + 6, rect.position.y + 172, 156, 16), 10, glow, HORIZONTAL_ALIGNMENT_CENTER)
@@ -4775,8 +6255,10 @@ func _desktop_summon_click(pos: Vector2) -> void:
 		return
 	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
 		if _summon_banner_rect(i).has_point(pos):
-			summon_banner = str(GAME_STATE.SUMMON_BANNERS[i]["id"])
+			var chosen_banner: Dictionary = GAME_STATE.SUMMON_BANNERS[i]
+			summon_banner = str(chosen_banner["id"])
 			notice = ""
+			_fx_page_ping(_summon_banner_rect(i).get_center(), Color(str(chosen_banner["tint"])), 124.0)
 			return
 	if Rect2(820, 830, 220, 60).has_point(pos):
 		_start_summon(1)
@@ -4937,10 +6419,12 @@ func _draw_desktop_sparring() -> void:
 		var unit: Dictionary = game.unit_by_id(unit_id)
 		var rarity := str(unit.get("rarity", "common"))
 		# Portrait thumbnail in deck-card language (art + frame).
-		var art := Rect2(rect.position.x + 18, rect.position.y + 46, 92, 128)
-		draw_rect(art, Color("17282d"))
-		_draw_art_cover(_unit_portrait(unit_id), art)
-		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), Rect2(art.position - Vector2(5, 5), art.size + Vector2(10, 10)), false)
+		var art_frame := Rect2(rect.position.x + 13, rect.position.y + 41, 102, 138)
+		var frame_key := "unit-" + rarity
+		var card_art := _card_frame_aperture(art_frame, frame_key)
+		draw_rect(card_art, Color("17282d"))
+		_draw_art_cover(_unit_portrait(unit_id), card_art)
+		draw_texture_rect(CARD_FRAMES.get(frame_key, UNIT_FRAME), art_frame, false)
 		var tx := rect.position.x + 128
 		_text(SERIF_BOLD, str(unit.get("name", unit_id)), Rect2(tx, rect.position.y + 50, 348, 28), 19, INK)
 		_text(SANS, "LEVEL %d  ·  %d STRENGTH" % [game.unit_level(unit_id) + 1, int(unit.get("strength", 0))], Rect2(tx, rect.position.y + 82, 348, 20), 13, TEAL)
@@ -5025,11 +6509,12 @@ func _draw_sparring_info() -> void:
 		var unit: Dictionary = game.unit_by_id(unit_id)
 		var rarity := str(unit.get("rarity", "common"))
 		var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
-		var art := Rect2(box.position.x + 44, box.position.y + 96, 170, 234)
+		var art_frame := Rect2(box.position.x + 36, box.position.y + 88, 186, 250)
+		var frame_key := "unit-" + rarity
+		var art := _card_frame_aperture(art_frame, frame_key)
 		draw_rect(art, Color("17282d"))
 		_draw_art_cover(_unit_portrait(unit_id), art)
-		var art_frame := Rect2(art.position - Vector2(8, 8), art.size + Vector2(16, 16))
-		draw_texture_rect(CARD_FRAMES.get("unit-" + rarity, UNIT_FRAME), art_frame, false)
+		draw_texture_rect(CARD_FRAMES.get(frame_key, UNIT_FRAME), art_frame, false)
 		_draw_frame_beam(art_frame, glow, _rarity_tier(rarity))
 		var tx := box.position.x + 250
 		_text(SERIF_BOLD, str(unit.get("name", unit_id)), Rect2(tx, box.position.y + 104, 500, 38), 26, INK)
@@ -5097,8 +6582,14 @@ func _desktop_sparring_click(pos: Vector2) -> void:
 				if str(slot.get("unit", "")) == uid:
 					busy = true
 			if not busy and _sparring_picker_rect(row).has_point(pos):
-				var outcome: Dictionary = game.start_training(sparring_pick, uid)
+				var training_slot := sparring_pick
+				var outcome: Dictionary = game.start_training(training_slot, uid)
 				notice = ("%s starts drilling." % str(unit.get("name", uid))) if outcome["ok"] else str(outcome["error"])
+				if bool(outcome.get("ok", false)):
+					var training_center := _sparring_slot_rect(training_slot).get_center()
+					_fx_page_ping(training_center, TEAL, 124.0)
+					if fx != null and not game.reduced_motion:
+						fx.float_text(_page_fx_pos(training_center), "DRILL STARTED", TEAL, 16)
 				sparring_pick = -1
 				return
 			row += 1
@@ -5118,16 +6609,24 @@ func _desktop_sparring_click(pos: Vector2) -> void:
 			if state == "locked":
 				var outcome: Dictionary = game.unlock_sparring(i)
 				notice = ("Slot %d unlocked." % (i + 1)) if outcome["ok"] else str(outcome["error"])
-				if outcome["ok"]:
+				if bool(outcome.get("ok", false)):
+					var unlock_center := _sparring_slot_rect(i).get_center()
+					_fx_page_spend(unlock_center, int(outcome.get("cost", 0)), 4)
+					_fx_page_reward(unlock_center, GOLD, "gold")
 					sparring_info = -1
 			elif state == "empty":
 				sparring_pick = i
 				sparring_info = -1
 				notice = ""
+				_fx_page_ping(_sparring_slot_rect(i).get_center(), TEAL, 108.0)
 			elif state == "ready":
 				var claim: Dictionary = game.claim_training(i)
 				if claim["ok"]:
 					notice = "%s LEVELD UP." % str(game.unit_by_id(str(claim["unit"])).get("name", "?"))
+					var level_center := _sparring_slot_rect(i).get_center()
+					_fx_page_reward(level_center, GOLD, "gold")
+					if fx != null and not game.reduced_motion:
+						fx.float_text(_page_fx_pos(level_center), "LEVEL %d" % int(claim.get("level", 1)), GOLD, 22)
 					sparring_info = -1
 				else:
 					notice = str(claim["error"])
@@ -5141,6 +6640,7 @@ func _desktop_sparring_click(pos: Vector2) -> void:
 			continue
 		sparring_info = i
 		notice = ""
+		_fx_page_ping(rect.get_center(), GOLD, 104.0)
 		return
 
 
@@ -5223,6 +6723,13 @@ func _desktop_store_click(pos: Vector2) -> void:
 		if outcome["ok"]:
 			var grant: Dictionary = outcome.get("grant", {})
 			notice = "Daily offer claimed: %d tokens and %d coins." % [int(grant.get("tokens", 0)), int(grant.get("coins", 0))]
+			var daily_center := daily.get_center()
+			_fx_page_reward(daily_center, GOLD, "gold")
+			if fx != null:
+				fx.coins(_page_fx_pos(daily_center), Vector2(1560, 46), 4)
+				if not game.reduced_motion:
+					fx.float_text(_page_fx_pos(daily_center + Vector2(0, -42)),
+							"+%d TOKENS" % int(grant.get("tokens", 0)), TEAL, 18)
 		else:
 			notice = str(outcome["error"])
 		return
@@ -5230,7 +6737,14 @@ func _desktop_store_click(pos: Vector2) -> void:
 	if Rect2(weekly.position.x + 24, weekly.position.y + 200, 472, 56).has_point(pos):
 		var outcome: Dictionary = game.claim_weekly()
 		if outcome["ok"]:
-			notice = "Weekly bundle claimed: 100 tokens and one relic."
+			var weekly_tokens := int(outcome.get("tokens", 0))
+			notice = "Weekly bundle claimed: %d tokens and one relic." % weekly_tokens
+			var weekly_center := weekly.get_center()
+			_fx_page_reward(weekly_center, Color("c28fea"), "violet")
+			_fx_page_spend(weekly_center, int(GAME_STATE.WEEKLY_GRANT["price"]), 5)
+			if fx != null and not game.reduced_motion:
+				fx.float_text(_page_fx_pos(weekly_center + Vector2(0, -42)),
+						"+%d TOKENS  ·  RELIC" % weekly_tokens, TEAL, 17)
 		else:
 			notice = str(outcome["error"])
 		return
@@ -5240,6 +6754,13 @@ func _desktop_store_click(pos: Vector2) -> void:
 			var pack: Dictionary = GAME_STATE.SUPPLY_PACKS[i]
 			var outcome: Dictionary = game.buy_supply(str(pack["id"]))
 			notice = ("%s acquired: %d tokens." % [str(pack["name"]), int(pack["tokens"])]) if outcome["ok"] else str(outcome["error"])
+			if bool(outcome.get("ok", false)):
+				var supply_center := row.get_center()
+				_fx_page_spend(supply_center, int(pack["price"]), 3)
+				_fx_page_reward(supply_center, TEAL, "teal")
+				if fx != null and not game.reduced_motion:
+					fx.float_text(_page_fx_pos(supply_center + Vector2(105, -12)),
+							"+%d TOKENS" % int(pack["tokens"]), TEAL, 16)
 			return
 	if Rect2(860, 700, 400, 56).has_point(pos):
 		notice = ""
@@ -5254,6 +6775,7 @@ func _desktop_shop_click(pos: Vector2) -> void:
 			shop_tab = "relics" if t == 0 else "tokens"
 			shop_fx_index = -1
 			notice = ""
+			_fx_page_ping(_shop_tab_rect(t).get_center(), GOLD, 88.0)
 			return
 	if shop_tab == "tokens":
 		for i in range(GAME_STATE.TOKEN_PACKS.size()):
@@ -5261,6 +6783,13 @@ func _desktop_shop_click(pos: Vector2) -> void:
 				var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
 				var outcome: Dictionary = game.buy_token_pack(str(pack["id"]))
 				notice = ("%s: %d tokens acquired." % [str(pack["name"]), int(pack["tokens"])]) if outcome["ok"] else str(outcome["error"])
+				if bool(outcome.get("ok", false)):
+					var pack_center := _market_pack_rect(i).get_center()
+					_fx_page_spend(pack_center, int(pack["price"]), 4)
+					_fx_page_reward(pack_center, TEAL, "teal")
+					if fx != null and not game.reduced_motion:
+						fx.float_text(_page_fx_pos(pack_center + Vector2(0, -30)),
+								"+%d TOKENS" % int(pack["tokens"]), TEAL, 18)
 				return
 		if _market_store_rect().has_point(pos):
 			notice = ""
@@ -5274,12 +6803,14 @@ func _desktop_shop_click(pos: Vector2) -> void:
 		shop_fx_index = -1
 		_build_shop_showcases()
 		notice = ""
+		_fx_page_ping(Rect2(860, 866, 56, 40).get_center(), GOLD, 72.0)
 		return
 	if Rect2(1244, 866, 56, 40).has_point(pos) and shop_page < page_total - 1:
 		shop_page += 1
 		shop_fx_index = -1
 		_build_shop_showcases()
 		notice = ""
+		_fx_page_ping(Rect2(1244, 866, 56, 40).get_center(), GOLD, 72.0)
 		return
 	var sale := _shop_page_items()
 	for i in range(sale.size()):
@@ -5292,14 +6823,13 @@ func _desktop_shop_click(pos: Vector2) -> void:
 		var outcome: Dictionary = game.purchase_artifact(id)
 		if outcome["ok"]:
 			notice = "%s acquired and saved." % str(outcome["item"]["name"])
-			shop_fx_index = i
+			shop_fx_index = i if not game.reduced_motion else -1
 			shop_fx_t = 0.0
 			var rect := _market_slot_rect(i)
-			if fx != null:
-				fx.coins(Vector2(rect.position.x + 186, rect.position.y + 130) + PAGE_CENTER_OFFSET,
-						Vector2(1560, 46), 6)
-				fx.float_text(Vector2(rect.position.x + 186, rect.position.y + 70) + PAGE_CENTER_OFFSET,
-						"-%d" % int(outcome["item"].get("price", 0)), Color("df9d8b"), 18)
+			var purchase_center := rect.position + Vector2(186, 78)
+			var relic_tint: Color = RARITY_COLORS.get(str(outcome["item"].get("rarity", "common")), GOLD)
+			_fx_page_ping(purchase_center, relic_tint, 126.0)
+			_fx_page_spend(purchase_center, int(outcome["item"].get("price", 0)), 6)
 		else:
 			notice = str(outcome["error"])
 		return
@@ -5402,11 +6932,32 @@ func _update_shop(delta: float) -> void:
 			spin.position.y = sin(elapsed * 1.6 + float(i) * 2.1) * 0.06
 
 func _update_shop_fx(delta: float) -> void:
+	if game.reduced_motion:
+		shop_fx_index = -1
+		shop_fx_t = 0.0
+		return
 	if shop_fx_index >= 0:
 		shop_fx_t += delta
 		if shop_fx_t >= 0.9:
 			shop_fx_index = -1
 			shop_fx_t = 0.0
+
+func _update_sparring_ready_fx() -> void:
+	if game == null:
+		return
+	game._ensure_sparring()
+	for i in range(GAME_STATE.SPARRING_SLOT_COSTS.size()):
+		var ready := game.sparring_ready(i)
+		var was_ready := bool(sparring_ready_seen.get(i, ready))
+		if ready and not was_ready and modal == "sparring":
+			var center := _sparring_slot_rect(i).get_center()
+			if not game.reduced_motion:
+				_fx_page_reward(center, GOLD, "gold")
+			if fx != null:
+				# FloatText parks itself without rise/pop under reduced motion, so
+				# the completion state still gets a brief, readable confirmation.
+				fx.float_text(_page_fx_pos(center), "DRILL READY", GOLD, 15)
+		sparring_ready_seen[i] = ready
 
 # --- Summon 3D gate (original runtime-built primitive assembly) ---------------
 
