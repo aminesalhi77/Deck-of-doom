@@ -6,6 +6,10 @@ const GAME = preload("res://scripts/game_state.gd")
 const BATTLE = preload("res://scripts/battle.gd")
 const TEST_SAVE = "user://deck_of_doom_progression_test.json"
 
+class FailingSave extends "res://scripts/game_state.gd":
+	func _replace_save_file(_from_path: String, _to_path: String) -> Error:
+		return ERR_CANT_CREATE
+
 # Uses its own test file and never modifies the player's normal save.
 func _initialize() -> void:
 	var state = GAME.new()
@@ -39,10 +43,10 @@ func _initialize() -> void:
 	again.save_path = TEST_SAVE
 	again.load_save()
 	_check(again.completed == 1 and again.coins == 155, "reward and progression persist")
-	_check(restored.mark_stage_won(1, 7) == 110, "first clear pays the three-star bonus")
-	_check(int(restored.stars.get("1", 0)) == 3, "three stars recorded for the stage")
-	_check(restored.mark_stage_won(1, 1) == 20 and int(restored.stars.get("1", 0)) == 3, "replay pays flat and keeps best stars")
-	_check(restored.mark_stage_won(0, 7) == 20 and int(restored.stars.get("0", 0)) == 3, "replay raises stored stars without extra coins")
+	_check(restored.mark_stage_won(1, 7) == 92, "first clear pays the three-star bonus")
+	_check(int(restored.stars.get("city_north", 0)) == 3, "three stars recorded by stable campaign ID")
+	_check(restored.mark_stage_won(1, 1) == 20 and int(restored.stars.get("city_north", 0)) == 3, "replay pays flat and keeps best stars")
+	_check(restored.mark_stage_won(0, 7) == 20 and int(restored.stars.get("city_entry", 0)) == 3, "replay raises stored stars without extra coins")
 	# --- pass-10 H: card skills and passive slots ---
 	var archer_skill: Dictionary = state.skill_for(state.unit_by_id("archer"))
 	_check(str(archer_skill.get("name", "")) == "SCORCH", "fire units carry the scorch skill")
@@ -53,6 +57,60 @@ func _initialize() -> void:
 	_check(state.passive_slots("common") == 1 and state.passive_slots("rare") == 2
 			and state.passive_slots("legendary") == 3, "rarities open more passive slots")
 	_check(state.passive_slots("legendary") > state.passive_slots("common"), "slot count grows with rarity")
+
+	# Per-card ranks and skill levels are independent, owned-only and persistent.
+	var mastery = GAME.new()
+	mastery.save_path = TEST_SAVE + ".mastery"
+	mastery.coins = 5000
+	var warden_base := int(mastery.modified_card(mastery.unit_by_id("warden"))["strength"])
+	_check(mastery.card_rank("warden") == 1 and mastery.card_skill_level("warden") == 0,
+			"owned cards start at rank one with an untrained skill")
+	_check(mastery.card_rank_upgrade_cost("warden") == 100
+			and mastery.card_skill_upgrade_cost("warden") == 200,
+			"rank and skill have separate disclosed upgrade costs")
+	_check(not bool(mastery.upgrade_card_rank("ash_colossus").get("ok", false)),
+			"unowned cards cannot be ranked")
+	var rank_upgrade: Dictionary = mastery.upgrade_card_rank("warden")
+	_check(bool(rank_upgrade.get("ok", false)) and mastery.card_rank("warden") == 2
+			and int(mastery.modified_card(mastery.unit_by_id("warden"))["strength"]) == warden_base + 1,
+			"rank two adds one Strength without changing its innate skill")
+	var skill_upgrade: Dictionary = mastery.upgrade_card_skill("warden")
+	_check(bool(skill_upgrade.get("ok", false)) and mastery.card_skill_level("warden") == 1
+			and mastery.card_rank("warden") == 2,
+			"skill level advances independently from card rank")
+	_check(mastery.card_skill_effect_summary("warden") == "3 damage per turn-start tick for 2 turns.",
+			"skill panel reports the trained scorch damage")
+	var skill_battle = BATTLE.new()
+	var trained_target: Dictionary = skill_battle._make_card({"name": "Target", "type": "ranged", "strength": 20})
+	skill_battle._apply_element(trained_target, "fire", "player", 0, mastery.card_skill_level("warden"))
+	skill_battle._tick_effects(trained_target, "enemy", 0)
+	_check(int(trained_target["strength"]) == 17,
+			"trained fire skill carries its extra damage into the status tick")
+	_check(bool(mastery.upgrade_card_skill("scout").get("ok", false)), "frost skill can be trained per card")
+	var frozen_target: Dictionary = skill_battle._make_card({"name": "Frozen Target", "type": "melee", "strength": 20})
+	skill_battle._apply_element(frozen_target, "frost", "player", 0, mastery.card_skill_level("scout"))
+	_check(int(frozen_target["effects"].get("frost", 0)) == 2,
+			"trained frost extends the freeze duration")
+	_check(bool(mastery.upgrade_card_skill("veteran").get("ok", false)), "passive skill can be trained")
+	var trained_healer: Dictionary = skill_battle._make_card({
+		"name": "Trained Veteran", "type": "melee", "strength": 10,
+		"passive": "regenerate", "skill_level": mastery.card_skill_level("veteran")})
+	trained_healer["strength"] = 5
+	skill_battle._apply_passive(trained_healer, false)
+	_check(int(trained_healer["strength"]) == 7, "trained regeneration restores its leveled amount")
+	var mastery_reload = GAME.new()
+	mastery_reload.save_path = mastery.save_path
+	mastery_reload.load_save()
+	_check(mastery_reload.card_rank("warden") == 2 and mastery_reload.card_skill_level("warden") == 1
+			and mastery_reload.card_skill_level("scout") == 1 and mastery_reload.card_skill_level("veteran") == 1,
+			"card ranks and per-card skill levels survive reload")
+	var failing_mastery = FailingSave.new()
+	failing_mastery.save_path = TEST_SAVE + ".failing"
+	failing_mastery.coins = 100
+	var failed_rank: Dictionary = failing_mastery.upgrade_card_rank("warden")
+	_check(not bool(failed_rank.get("ok", false)) and failing_mastery.coins == 100
+			and failing_mastery.card_rank("warden") == 1,
+			"failed save rolls back both rank and coins")
 
 	# --- elemental families: same archetype, themed variants, themed skill ---
 	_check(state.family_units("archer").size() == 4 and state.family_units("scout").size() == 4
@@ -78,7 +136,10 @@ func _initialize() -> void:
 			"storm sling")
 	_check(str(state.skill_for(state.unit_by_id("grave_lancer")).get("name", "")) == "VENOM",
 			"grave lancer carries venom")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	for path in [TEST_SAVE, TEST_SAVE + ".tmp", TEST_SAVE + ".mastery", TEST_SAVE + ".mastery.tmp",
+			TEST_SAVE + ".failing", TEST_SAVE + ".failing.tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	if failures == 0:
 		print("Progression smoke tests passed")
 	quit(1 if failures > 0 else 0)

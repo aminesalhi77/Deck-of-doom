@@ -40,7 +40,7 @@ func _run() -> void:
 	desktop._desktop_battle_click(Vector2(980, 732))
 	_check(not desktop.battle_reward_pending and desktop.battle_reward_claimed, "retry settles reward")
 	var survivors: int = desktop.battle.player_alive_total()
-	var expected: int = 60 + 10 * (state.stars_for(survivors) - 1)
+	var expected: int = state.campaign_battle_first_clear_reward(0, state.stars_for(survivors))
 	_check(state.coins == expected and state.completed == 1, "retry pays first-clear reward with star bonus")
 	_check(desktop._claim_battle_reward() and state.coins == expected, "duplicate settlement is ignored")
 	# Settled victory opens the results procession; Continue returns to the campaign.
@@ -67,7 +67,7 @@ func _run() -> void:
 	reloaded.save_path = SAVE
 	reloaded.load_save()
 	_check(reloaded.coins == expected and reloaded.completed == 1, "settled reward persists")
-	_check(int(reloaded.stars.get("0", 0)) == state.stars_for(survivors), "star rating persists")
+	_check(int(reloaded.stars.get("city_entry", 0)) == state.stars_for(survivors), "star rating persists by stable stage ID")
 	_cleanup()
 	if failures == 0:
 		print("Reward transaction smoke tests passed")

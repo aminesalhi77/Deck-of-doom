@@ -43,6 +43,7 @@ const MEDALS = {
 }
 const TOWN_HALL = preload("res://assets/production/town/town-hall-source.png")
 const VAULT_BG = preload("res://assets/production/vault/vault-backdrop-source.png")
+const CAMPAIGN_ATLAS = preload("res://assets/production/campaign/ashen-road-biome-atlas-clean.png")
 const FX_STAR_RAYS = preload("res://assets/production/fx/fx-star-rays.png")
 const RECORDS_MEDALLION = preload("res://assets/production/models/records-medallion.glb")
 const ARENA_BG = preload("res://assets/production/arena/arena-source.png")
@@ -222,7 +223,7 @@ const AUDIO_DONE_BUTTON = Rect2(1600, 850, 230, 48)
 const WORLD_VIEW = Rect2(45, 126, 1395, 828)
 const CAMPAIGN_MAP_VIEW := Rect2(305, 278, 1120, 660)
 const CAMPAIGN_DETAIL_PANEL := Rect2(1450, 278, 420, 660)
-const CAMPAIGN_REGION_HEIGHT := 430.0
+const CAMPAIGN_REGION_HEIGHT := 690.0
 const CAMPAIGN_MAP_TOP := 24.0
 const CAMPAIGN_ENTER_RECT := Rect2(1485, 737, 350, 48)
 const CAMPAIGN_EVENT_AID_RECT := Rect2(1485, 737, 170, 48)
@@ -272,6 +273,7 @@ var card_info_open := false
 var card_info_id := ""
 var card_info_skill := false
 var card_info_artifact := ""
+var card_info_artifact_page := 0
 # Summon presentation state: commits live in game_state; this only plays receipts.
 const SUMMON_CHANNEL_TIME := 0.9
 const SUMMON_FLASH_TIME := 0.25
@@ -1618,13 +1620,14 @@ func _campaign_stage_center(index: int) -> Vector2:
 	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
 	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
 	var center_x := CAMPAIGN_MAP_VIEW.position.x + CAMPAIGN_MAP_VIEW.size.x * 0.5
-	var route_x: float = [0.0, -250.0, 250.0, 0.0][route_slot]
-	var route_y: float = [76.0, 215.0, 215.0, 350.0][route_slot]
+	var route_x: float = [0.0, -250.0, 250.0, 0.0, -250.0, 250.0, -250.0, 250.0, -250.0, 0.0][route_slot]
+	var route_y: float = [72.0, 145.0, 145.0, 218.0, 270.0, 322.0, 374.0, 426.0, 478.0, 548.0][route_slot]
 	return Vector2(center_x + route_x, _campaign_region_top(biome_index) + route_y)
 
 func _campaign_node_rect(index: int) -> Rect2:
 	var center := _campaign_stage_center(index)
-	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME == 3 else 0.0)
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if route_slot == GAME_STATE.CAMPAIGN_GUARDIAN_SLOT else 0.0)
 	return Rect2(center.x - 116.0, center.y - radius - 4.0, 232.0, radius + 96.0)
 
 func _campaign_kind_label(index: int) -> String:
@@ -1634,7 +1637,8 @@ func _campaign_node_visible(index: int) -> bool:
 	if index < 0 or index >= GAME_STATE.STAGES.size():
 		return false
 	var center := _campaign_stage_center(index)
-	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME == 3 else 0.0)
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	var radius := CAMPAIGN_NODE_RADIUS + (7.0 if route_slot == GAME_STATE.CAMPAIGN_GUARDIAN_SLOT else 0.0)
 	return CAMPAIGN_MAP_VIEW.encloses(Rect2(center - Vector2.ONE * (radius + 4.0),
 			Vector2.ONE * (radius + 4.0) * 2.0))
 
@@ -1652,7 +1656,7 @@ func _campaign_focus_stage(index: int) -> void:
 	campaign_selected_stage = index
 	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
 	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
-	var route_y: float = [76.0, 215.0, 215.0, 350.0][route_slot]
+	var route_y: float = [72.0, 145.0, 145.0, 218.0, 270.0, 322.0, 374.0, 426.0, 478.0, 548.0][route_slot]
 	var relative_y := CAMPAIGN_MAP_TOP + float(biome_index) * CAMPAIGN_REGION_HEIGHT + route_y
 	campaign_scroll = clampf(relative_y - CAMPAIGN_MAP_VIEW.size.y * 0.47,
 			0.0, _campaign_map_max_scroll())
@@ -1671,12 +1675,15 @@ func _campaign_edges() -> Array:
 	var edges: Array = []
 	for biome_index in range(GAME_STATE.CAMPAIGN_BIOMES.size()):
 		var first := biome_index * GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+		var guardian := first + GAME_STATE.CAMPAIGN_GUARDIAN_SLOT
 		edges.append([first, first + 1])
 		edges.append([first, first + 2])
 		edges.append([first + 1, first + 3])
 		edges.append([first + 2, first + 3])
+		for stage_index in range(first + 3, guardian):
+			edges.append([stage_index, stage_index + 1])
 		if biome_index + 1 < GAME_STATE.CAMPAIGN_BIOMES.size():
-			edges.append([first + 3, first + 4])
+			edges.append([guardian, guardian + 1])
 	return edges
 
 func _draw_campaign_link(from_index: int, to_index: int, tint: Color) -> void:
@@ -1780,8 +1787,21 @@ func _draw_campaign_biome_band(biome_index: int) -> void:
 	if not band.intersects(CAMPAIGN_MAP_VIEW):
 		return
 	var visible_band := band.intersection(CAMPAIGN_MAP_VIEW)
+	var atlas_cell_size := Vector2(CAMPAIGN_ATLAS.get_width() / 2.0, CAMPAIGN_ATLAS.get_height() / 5.0)
+	var atlas_cell_origin := Vector2(
+			float(biome_index % 2) * atlas_cell_size.x,
+			float(int(biome_index / 2)) * atlas_cell_size.y)
+	var visible_fraction_position := Vector2(
+			(visible_band.position.x - band.position.x) / band.size.x,
+			(visible_band.position.y - band.position.y) / band.size.y)
+	var visible_fraction_size := Vector2(
+			visible_band.size.x / band.size.x,
+			visible_band.size.y / band.size.y)
+	var atlas_source := Rect2(atlas_cell_origin + visible_fraction_position * atlas_cell_size,
+			visible_fraction_size * atlas_cell_size)
+	draw_texture_rect_region(CAMPAIGN_ATLAS, visible_band, atlas_source, Color(1, 1, 1, 0.88))
 	var shade := Color(str(biome["shade"]))
-	shade.a = 0.9
+	shade.a = 0.58
 	draw_rect(visible_band, shade)
 	var tint := Color(str(biome["tint"]))
 	draw_rect(Rect2(visible_band.position, Vector2(visible_band.size.x, 2.0)), Color(tint, 0.56))
@@ -1798,7 +1818,7 @@ func _draw_campaign_biome_band(biome_index: int) -> void:
 		for offset in range(GAME_STATE.CAMPAIGN_NODES_PER_BIOME):
 			if game.campaign_stage_cleared(first + offset):
 				cleared_nodes += 1
-		_text(SANS, "%d / 4 NODES CLEARED" % cleared_nodes,
+		_text(SANS, "%d / %d NODES CLEARED" % [cleared_nodes, GAME_STATE.CAMPAIGN_NODES_PER_BIOME],
 				Rect2(band.end.x - 260.0, header.position.y + 9.0, 230.0, 18.0), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _draw_campaign_node(index: int) -> void:
@@ -1947,8 +1967,8 @@ func _draw_campaign_details(index: int) -> void:
 		_text_wrap(SANS, node_copy, Rect2(1492, 520, 344, 36), 10, MUTED, 2)
 	if is_battle:
 		_draw_campaign_enemy_roster(index)
-	var first_clear_base := GAME_STATE.CAMPAIGN_BATTLE_FIRST_CLEAR_BASE + index * GAME_STATE.CAMPAIGN_BATTLE_NODE_BONUS
-	var first_clear_max := first_clear_base + GAME_STATE.CAMPAIGN_BATTLE_STAR_BONUS * 2
+	var first_clear_base := game.campaign_battle_first_clear_reward(index, 1)
+	var first_clear_max := game.campaign_battle_first_clear_reward(index, 3)
 	var reward_line := "FIRST CLEAR  ·  %d–%d COINS" % [first_clear_base, first_clear_max]
 	if cleared and is_battle:
 		reward_line = "REPLAY PURSE  ·  %d COINS" % GAME_STATE.REPLAY_REWARD
@@ -1968,7 +1988,7 @@ func _draw_campaign_details(index: int) -> void:
 		var claim_note := "Choose one offer; a resolved event cannot be claimed again." if kind == "event" else "One-time coin claim; no battle is required."
 		_text_wrap(SANS, claim_note, Rect2(1492, 610, 344, 42), 10, MUTED, 2)
 	if is_battle:
-		var earned_stars := int(game.stars.get(str(index), 0))
+		var earned_stars := int(game.stars.get(str(stage["id"]), 0))
 		_text(SANS, "BEST SURVIVOR RATING", Rect2(1492, 700, 180, 18), 9, MUTED)
 		for star in range(3):
 			draw_texture_rect(STAR_ICON, Rect2(1680 + star * 34, 696, 27, 27), false,
@@ -1997,7 +2017,7 @@ func _draw_campaign_details(index: int) -> void:
 		_text_wrap(SANS, notice, Rect2(1492, 894, 344, 34), 10, Color("e6ad94"), 2)
 
 func _draw_desktop_campaign() -> void:
-	_section_header("THE LONG ROAD  /  TEN CATEGORY BIOMES", "A world connected by choice", "Select a numbered node to inspect its enemy lineup, rewards, and route requirement. Choose north or south; guardians open the next region.")
+	_section_header("THE LONG ROAD  /  TEN CATEGORY BIOMES", "A world connected by choice", "Clear either opening fork, travel through the biome road, then face its guardian. The sibling fork remains optional.")
 	if campaign_selected_stage < 0 or campaign_selected_stage >= GAME_STATE.STAGES.size():
 		var frontier := game.campaign_next_stage()
 		campaign_selected_stage = frontier if frontier >= 0 else maxi(0, GAME_STATE.STAGES.size() - 1)
@@ -2143,8 +2163,26 @@ func _ci_skill_box() -> Rect2:
 	return Rect2(760, 322, 790, 140)
 
 
+func _ci_rank_upgrade() -> Rect2:
+	return Rect2(776, 424, 380, 32)
+
+
+func _ci_skill_upgrade() -> Rect2:
+	return Rect2(1170, 424, 380, 32)
+
+
 func _ci_slot(i: int) -> Rect2:
-	return Rect2(776.0 + float(i) * 114.0, 540.0, 96.0, 118.0)
+	var column := i % 3
+	var row := int(i / 3)
+	return Rect2(776.0 + float(column) * 252.0, 526.0 + float(row) * 64.0, 238.0, 58.0)
+
+
+func _ci_relic_page_back() -> Rect2:
+	return Rect2(1420, 495, 32, 25)
+
+
+func _ci_relic_page_next() -> Rect2:
+	return Rect2(1458, 495, 32, 25)
 
 
 func _ci_skill_popup() -> Rect2:
@@ -2192,14 +2230,15 @@ func _open_card_info(id: String) -> void:
 	card_info_id = id
 	card_info_skill = false
 	card_info_artifact = ""
+	card_info_artifact_page = 0
 	notice = ""
 
 
-func _ci_card_relics(card_id: String) -> Array:
+func _ci_owned_relics() -> Array:
 	var out: Array = []
 	for artifact in GAME_STATE.ARTIFACTS:
 		var aid := str(artifact["id"])
-		if str(game.equipment.get(aid, "")) == card_id:
+		if game.artifacts_owned.has(aid):
 			out.append(aid)
 	return out
 
@@ -2257,15 +2296,17 @@ func _draw_card_info_window() -> void:
 	draw_texture_rect(frame, frame_rect, false)
 	_draw_frame_beam(frame_rect, glow, _rarity_tier(rarity))
 	_text(SANS, "STRENGTH", Rect2(400, 694, 320, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SERIF_BOLD, "%d base  \u2192  %d with artifacts" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(370, 714, 380, 24), 15, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "DRILL LEVEL %d" % (game.unit_level(id) + 1), Rect2(400, 750, 320, 20), 13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, "%d trained  \u2192  %d effective" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(370, 714, 380, 24), 15, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "CARD RANK %d / %d  \u00b7  DRILL LEVEL %d" % [game.card_rank(id), game.CARD_RANK_MAX, game.unit_level(id) + 1], Rect2(400, 750, 320, 20), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var meta := str(unit["type"]).to_upper()
 	if unit.has("element"):
 		meta += "  \u00b7  " + str(unit["element"]).to_upper()
 	_text(SANS, meta, Rect2(400, 780, 320, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	if unit.has("family"):
 		_text(SANS, str(unit["family"]).to_upper() + " FAMILY", Rect2(400, 804, 320, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	# Right: name, skill, equipment slots, lineup controls.
+	_text(SANS, "RARITY BASELINE  ·  " + game.rarity_stars(rarity),
+			Rect2(400, 826, 320, 18), 9, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	# Right: name, skill, equipment collection and lineup controls.
 	_text(SERIF_BOLD, str(unit["name"]), Rect2(760, 234, 790, 38), 30, INK if owned else MUTED)
 	var line2 := rarity.to_upper() + "  \u00b7  " + str(unit["type"]).to_upper()
 	if unit.has("element"):
@@ -2281,8 +2322,8 @@ func _draw_card_info_window() -> void:
 		draw_texture_rect(SKILL_ICONS[sname], Rect2(778, 344, 46, 46), false)
 	elif str(skill.get("element", "")) != "" and ICONS.has(str(skill["element"])):
 		draw_texture_rect(ICONS[str(skill["element"])], Rect2(778, 344, 46, 46), false)
-	_text(SANS, "SKILL  \u00b7  " + sname, Rect2(842, 342, 520, 20), 14, GOLD)
-	_text(SANS, str(skill["text"]), Rect2(842, 370, 690, 18), 12, TEAL)
+	_text(SANS, "SKILL  \u00b7  %s  ·  LEVEL %d / %d" % [sname, game.card_skill_level(id), game.CARD_SKILL_MAX_LEVEL], Rect2(842, 342, 690, 20), 13, GOLD)
+	_text(SANS, game.card_skill_effect_summary(id), Rect2(842, 370, 690, 18), 12, TEAL)
 	var pips := ""
 	for p in range(game.passive_slots(rarity)):
 		pips += "\u25cf"
@@ -2290,27 +2331,66 @@ func _draw_card_info_window() -> void:
 		pips += "\u25cb"
 	_text(SANS, "PASSIVE SLOTS  " + pips, Rect2(842, 404, 300, 16), 10, MUTED)
 	_text(SANS, "CLICK FOR DETAILS \u203a", Rect2(1230, 404, 306, 16), 10, GOLD if _hovered(sbox) else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var rank_cost := game.card_rank_upgrade_cost(id)
+	var rank_label := "RANK MAX" if rank_cost < 0 else "RANK %d  \u2192  %d  ·  %d COINS" % [game.card_rank(id), game.card_rank(id) + 1, rank_cost]
+	if not owned:
+		rank_label = "OWN TO UPGRADE RANK"
+	_draw_button(_ci_rank_upgrade(), rank_label, owned and rank_cost >= 0 and game.coins >= rank_cost)
+	var skill_cost := game.card_skill_upgrade_cost(id)
+	var skill_label := "NO INNATE SKILL"
+	if game.card_has_innate_skill(id):
+		skill_label = "SKILL MAX" if skill_cost < 0 else "SKILL %d  \u2192  %d  ·  %d COINS" % [game.card_skill_level(id), game.card_skill_level(id) + 1, skill_cost]
+	if not owned:
+		skill_label = "OWN TO TRAIN SKILL"
+	_draw_button(_ci_skill_upgrade(), skill_label, owned and skill_cost >= 0 and game.coins >= skill_cost)
 	_draw_box(Rect2(760, 482, 790, 214), Color("0b161b"), Color(GOLD, 0.4))
-	_text(SANS, "EQUIPMENT", Rect2(776, 500, 300, 18), 12, GOLD)
-	var relics := _ci_card_relics(id)
-	_text(SANS, "%d / %d SLOTS" % [relics.size(), game.MAX_ARTIFACTS_PER_CARD], Rect2(1234, 500, 300, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(SANS, "EQUIPMENT COLLECTION", Rect2(776, 500, 300, 18), 12, GOLD)
+	var relics := _ci_owned_relics()
+	var relic_page_count := maxi(1, ceili(float(relics.size()) / float(game.MAX_ARTIFACTS_PER_CARD)))
+	card_info_artifact_page = clampi(card_info_artifact_page, 0, relic_page_count - 1)
+	var relic_page_start := card_info_artifact_page * game.MAX_ARTIFACTS_PER_CARD
+	_text(SANS, "EQUIPPED %d / %d  ·  OWNED %d" % [game.equipped_count(id), game.MAX_ARTIFACTS_PER_CARD, relics.size()],
+			Rect2(1170, 500, 238, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var can_relic_page_back := card_info_artifact_page > 0
+	var can_relic_page_next := card_info_artifact_page < relic_page_count - 1
+	_draw_box(_ci_relic_page_back(), Color("294044") if can_relic_page_back else Color("111b20"),
+			Color(GOLD, 0.7 if can_relic_page_back else 0.2))
+	_draw_box(_ci_relic_page_next(), Color("294044") if can_relic_page_next else Color("111b20"),
+			Color(GOLD, 0.7 if can_relic_page_next else 0.2))
+	_text(SANS, "‹", _ci_relic_page_back(), 17, GOLD if can_relic_page_back else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "›", _ci_relic_page_next(), 17, GOLD if can_relic_page_next else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "%d / %d" % [card_info_artifact_page + 1, relic_page_count],
+			Rect2(1500, 500, 36, 18), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in range(game.MAX_ARTIFACTS_PER_CARD):
 		var slot := _ci_slot(i)
-		if i < relics.size():
-			var art: Dictionary = game.artifact_by_id(relics[i])
+		var relic_index := relic_page_start + i
+		if relic_index < relics.size():
+			var aid := str(relics[relic_index])
+			var art: Dictionary = game.artifact_by_id(aid)
 			var art_rarity := str(art.get("rarity", "common"))
-			_draw_box(slot, Color("101a20"), Color(RARITY_COLORS.get(art_rarity, GOLD), 0.85 if _hovered(slot) else 0.55))
-			draw_texture_rect(RELIC_ICONS.get(str(art["id"]), ICONS["forge"]), Rect2(slot.position + Vector2(8, 6), Vector2(80, 80)), false)
-			var lvl := int(game.upgrades.get(str(art["id"]), 0))
-			if lvl > 0:
-				draw_rect(Rect2(slot.position + Vector2(58, 4), Vector2(34, 18)), Color(0.04, 0.07, 0.08, 0.92))
-				_text(SANS, "+%d" % lvl, Rect2(slot.position.x + 58, slot.position.y + 5, 34, 16), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-			_text(SANS, str(art.get("name", "")).to_upper(), Rect2(slot.position.x + 2, slot.position.y + 94, 92, 16), 8, INK, HORIZONTAL_ALIGNMENT_CENTER)
+			var owner_id := str(game.equipment.get(aid, ""))
+			var on_card := owner_id == id
+			var ownership_line := "EQUIPPED HERE" if on_card else ("EQUIPPED ELSEWHERE" if owner_id != "" else "OWNED  ·  READY")
+			var border := Color(RARITY_COLORS.get(art_rarity, GOLD), 0.85 if _hovered(slot) else 0.52)
+			if card_info_artifact == aid:
+				border = Color(GOLD, 0.95)
+			_draw_box(slot, Color("101a20"), border)
+			draw_texture_rect(RELIC_ICONS.get(aid, ICONS["forge"]), Rect2(slot.position + Vector2(7, 7), Vector2(44, 44)), false)
+			_text_wrap(SANS, str(art.get("name", "Unknown Relic")),
+					Rect2(slot.position.x + 58, slot.position.y + 7, 170, 24), 9, INK, 2)
+			_text(SANS, ownership_line, Rect2(slot.position.x + 58, slot.position.y + 37, 170, 14),
+					8, TEAL if on_card else (GOLD if owner_id == "" else MUTED))
+			var level := int(game.upgrades.get(aid, 0))
+			if level > 0:
+				draw_rect(Rect2(slot.end.x - 36, slot.position.y + 3, 31, 16), Color("071115", 0.92))
+				_text(SANS, "+%d" % level, Rect2(slot.end.x - 36, slot.position.y + 4, 31, 14), 8, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			_draw_box(slot, Color("0a1216"), Color(GOLD, 0.5 if _hovered(slot) else 0.22))
-			_text(SANS, "+", Rect2(slot.position.x, slot.position.y + 22, 96, 34), 26, Color(GOLD, 0.45), HORIZONTAL_ALIGNMENT_CENTER)
-			_text(SANS, "EMPTY", Rect2(slot.position.x, slot.position.y + 64, 96, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "CLICK A RELIC FOR INFO, EQUIP AND UPGRADE", Rect2(776, 664, 700, 16), 10, MUTED)
+			_draw_box(slot, Color("0a1216"), Color(GOLD, 0.42 if _hovered(slot) else 0.2))
+			_text(SANS, "+", Rect2(slot.position.x + 8, slot.position.y + 9, 38, 38), 24, Color(GOLD, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "EMPTY", Rect2(slot.position.x + 52, slot.position.y + 10, 174, 16), 9, MUTED)
+			_text(SANS, "BUY OR FIND A RELIC", Rect2(slot.position.x + 52, slot.position.y + 30, 174, 14), 8, Color(MUTED, 0.8))
+	_text(SANS, "SELECT A RELIC TO INSPECT ITS EFFECT, SET BONUS, EQUIP AND UPGRADE OPTIONS",
+			Rect2(776, 664, 740, 16), 9, MUTED)
 	_draw_box(Rect2(760, 716, 790, 164), Color("0b161b"), Color(GOLD, 0.4))
 	if not owned:
 		_text(SANS, "SEALED \u2014 ANSWERED ONLY AT THE SUMMON RITE", Rect2(776, 738, 758, 18), 12, MUTED)
@@ -2359,15 +2439,19 @@ func _draw_card_info_skill() -> void:
 		chip += " SKILL"
 	_text(SANS, chip, Rect2(box.position.x + 196, box.position.y + 126, 580, 20), 13, glow)
 	_text(SANS, "INNATE  \u00b7  %s CARD" % rarity.to_upper(), Rect2(box.position.x + 196, box.position.y + 156, 580, 18), 11, MUTED)
-	_text_wrap(SANS, str(skill["text"]), Rect2(box.position.x + 40, box.position.y + 240, 760, 120), 17, INK, 4)
+	_text_wrap(SANS, game.card_skill_effect_summary(card_info_id), Rect2(box.position.x + 40, box.position.y + 240, 760, 120), 17, INK, 4)
 	draw_rect(Rect2(box.position.x + 40, box.position.y + 350, 760, 1), Color(GOLD, 0.3))
-	_text(SANS, "LEARNED WITH THE CARD  \u00b7  CANNOT BE LEVELED", Rect2(box.position.x + 40, box.position.y + 372, 760, 18), 12, MUTED)
+	var level_line := "CARD SKILL LEVEL  %d / %d  ·  UPGRADE FROM CARD DETAIL" % [
+			game.card_skill_level(card_info_id), game.CARD_SKILL_MAX_LEVEL]
+	if sname == "NONE":
+		level_line = "NO INNATE SKILL  ·  SKILL UPGRADES UNAVAILABLE"
+	_text(SANS, level_line, Rect2(box.position.x + 40, box.position.y + 372, 760, 18), 12, MUTED)
 	var pips := ""
 	for p in range(game.passive_slots(rarity)):
 		pips += "\u25cf"
 	for p in range(3 - game.passive_slots(rarity)):
 		pips += "\u25cb"
-	_text(SANS, "PASSIVE SLOTS  " + pips + "   \u00b7   EQUIPMENT FILLS THEM", Rect2(box.position.x + 40, box.position.y + 404, 760, 18), 12, TEAL)
+	_text(SANS, "PASSIVE SLOTS  " + pips + "   ·   EQUIPMENT FILLS THEM", Rect2(box.position.x + 40, box.position.y + 404, 760, 18), 12, TEAL)
 	if sname == "NONE":
 		_text(SANS, "This card relies on relics for extra power.", Rect2(box.position.x + 40, box.position.y + 448, 760, 18), 12, MUTED)
 
@@ -2418,7 +2502,9 @@ func _draw_card_info_artifact() -> void:
 		_text(SANS, "IN COLLECTION  \u00b7  NOT EQUIPPED", Rect2(box.position.x + 40, box.position.y + 410, 760, 18), 13, MUTED)
 	var afford: bool = cost >= 0 and game.coins >= cost
 	_draw_button(_ci_art_upgrade(), ("UPGRADE  \u00b7  %d COINS" % cost) if cost >= 0 else "MAX LEVEL", cost >= 0 and afford)
-	_draw_button(_ci_art_equip(), "UNEQUIP" if on_card else "EQUIP", true)
+	var can_equip := game.owned.has(card_info_id) or on_card
+	var equip_label := "UNEQUIP" if on_card else ("EQUIP" if can_equip else "OWN CARD FIRST")
+	_draw_button(_ci_art_equip(), equip_label, can_equip)
 	if cost >= 0:
 		_text(SANS, "COST %d COINS  \u00b7  YOU HOLD %d" % [cost, game.coins], Rect2(box.position.x + 40, box.position.y + 528, 760, 18), 12, GOLD if afford else Color("e6ad94"))
 	else:
@@ -2448,6 +2534,9 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 			return
 		if _ci_art_equip().has_point(pos):
 			var was_equipped := str(game.equipment.get(aid, "")) == card_info_id
+			if not game.owned.has(card_info_id) and not was_equipped:
+				notice = "Add this unit to your collection before equipping relics."
+				return
 			if game.toggle_artifact(aid, card_info_id):
 				notice = "Equipment saved." if game.last_save_ok else "Could not save on this device."
 				if was_equipped:
@@ -2470,20 +2559,51 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 	if _ci_close().has_point(pos) or not _ci_window().has_point(pos):
 		card_info_open = false
 		return
+	if _ci_rank_upgrade().has_point(pos):
+		var rank_cost := game.card_rank_upgrade_cost(card_info_id)
+		var rank_result: Dictionary = game.upgrade_card_rank(card_info_id)
+		if bool(rank_result.get("ok", false)):
+			notice = "Card rank increased to %d." % int(rank_result.get("rank", 1))
+			_fx_page_spend(_ci_rank_upgrade().get_center(), rank_cost, 4)
+			_fx_page_reward(_ci_rank_upgrade().get_center(), GOLD, "gold")
+		else:
+			notice = str(rank_result.get("error", "Card rank could not be upgraded."))
+		queue_redraw()
+		return
+	if _ci_skill_upgrade().has_point(pos):
+		var skill_cost := game.card_skill_upgrade_cost(card_info_id)
+		var skill_result: Dictionary = game.upgrade_card_skill(card_info_id)
+		if bool(skill_result.get("ok", false)):
+			notice = "Card skill increased to level %d." % int(skill_result.get("level", 0))
+			_fx_page_spend(_ci_skill_upgrade().get_center(), skill_cost, 4)
+			_fx_page_reward(_ci_skill_upgrade().get_center(), TEAL, "teal")
+		else:
+			notice = str(skill_result.get("error", "Card skill could not be upgraded."))
+		queue_redraw()
+		return
 	if _ci_skill_box().has_point(pos):
 		card_info_skill = true
 		notice = ""
 		_fx_page_ping(_ci_skill_box().get_center(), TEAL, 112.0)
 		return
-	var relics := _ci_card_relics(card_info_id)
+	var relics := _ci_owned_relics()
+	var relic_page_count := maxi(1, ceili(float(relics.size()) / float(game.MAX_ARTIFACTS_PER_CARD)))
+	if _ci_relic_page_back().has_point(pos):
+		card_info_artifact_page = maxi(0, card_info_artifact_page - 1)
+		return
+	if _ci_relic_page_next().has_point(pos):
+		card_info_artifact_page = mini(relic_page_count - 1, card_info_artifact_page + 1)
+		return
+	var relic_page_start := card_info_artifact_page * game.MAX_ARTIFACTS_PER_CARD
 	for i in range(game.MAX_ARTIFACTS_PER_CARD):
 		if _ci_slot(i).has_point(pos):
-			if i < relics.size():
-				card_info_artifact = relics[i]
+			var relic_index := relic_page_start + i
+			if relic_index < relics.size():
+				card_info_artifact = str(relics[relic_index])
 				notice = ""
 				_fx_page_ping(_ci_slot(i).get_center(), GOLD, 96.0)
 			else:
-				notice = "Empty slot \u2014 equip relics from Artifacts or the Market."
+				notice = "This inventory tile is empty. Find a relic in the Market or on a dungeon road."
 			return
 	if not game.owned.has(card_info_id):
 		if _ci_lineup_summon().has_point(pos):
@@ -4568,9 +4688,10 @@ func _draw_codex_card(record: Dictionary, rect: Rect2) -> void:
 		style += "  ·  " + str(card["element"]).to_upper()
 	else:
 		style += "  ·  NEUTRAL"
-	_text(SANS, style, Rect2(text_x, rect.position.y + 106, text_width, 30), 9, TEAL)
+	_text(SANS, style, Rect2(text_x, rect.position.y + 106, text_width, 18), 9, TEAL)
+	_text(SANS, game.rarity_stars(rarity), Rect2(text_x, rect.position.y + 128, text_width, 16), 10, GOLD)
 	_text(SERIF_BOLD, "STR  %d" % int(card.get("strength", 0)),
-			Rect2(text_x, rect.position.y + 145, text_width, 22), 14, GOLD if discovered else MUTED)
+			Rect2(text_x, rect.position.y + 150, text_width, 22), 14, GOLD if discovered else MUTED)
 	draw_line(Vector2(rect.position.x + 12, rect.position.y + 192),
 			Vector2(rect.end.x - 12, rect.position.y + 192), Color(GOLD, 0.25), 1)
 	var status := "DISCOVERED" if discovered else ("SEALED · SUMMON POOL" if kind == "unit" else "FIELD LEGEND")
@@ -4616,28 +4737,60 @@ func _draw_codex_detail(record: Dictionary) -> void:
 			Rect2(info_x, panel.position.y + 140, info_width, 18), 11, GOLD)
 	_text(SANS, "%s  ·  %s" % [rarity.to_upper(), str(card.get("type", "melee")).to_upper()],
 			Rect2(info_x, panel.position.y + 165, info_width, 18), 10, rarity_color)
-	_text(SERIF_BOLD, "STRENGTH  %d" % int(card.get("strength", 0)),
+	var record_strength := int(card.get("strength", 0))
+	var owned_card: Dictionary = game.card_by_id(id) if discovered else {}
+	if not owned_card.is_empty():
+		record_strength = int(game.modified_card(owned_card).get("strength", record_strength))
+	_text(SERIF_BOLD, "STRENGTH  %d" % record_strength,
 			Rect2(info_x, panel.position.y + 193, info_width, 26), 16, TEAL)
+	_text(SANS, "RARITY STARS  ·  " + game.rarity_stars(rarity),
+			Rect2(info_x, panel.position.y + 220, info_width, 18), 10, GOLD)
 	if card.has("element"):
 		_text(SANS, "ELEMENT  ·  " + str(card["element"]).to_upper(),
-				Rect2(info_x, panel.position.y + 224, info_width, 18), 10, TEAL)
-	draw_line(Vector2(panel.position.x + 18, panel.position.y + 255),
-			Vector2(panel.end.x - 18, panel.position.y + 255), Color(GOLD, 0.30), 1)
+				Rect2(info_x, panel.position.y + 241, info_width, 18), 10, TEAL)
+	draw_line(Vector2(panel.position.x + 18, panel.position.y + 267),
+			Vector2(panel.end.x - 18, panel.position.y + 267), Color(GOLD, 0.30), 1)
 	var biome := _codex_biome_data(str(card.get("category", "")))
 	var biome_name := str(biome.get("name", card.get("category", "the unknown")))
 	var biome_copy := str(biome.get("subtitle", "A road not yet mapped."))
 	var description := "A recorded hero of %s. %s" % [biome_name, biome_copy] if kind == "hero" \
 			else "A %s unit from %s. %s" % [str(card.get("type", "melee")), biome_name, biome_copy]
-	_text_wrap(SANS, description, Rect2(panel.position.x + 20, panel.position.y + 273, panel.size.x - 40, 86),
+	_text_wrap(SANS, description, Rect2(panel.position.x + 20, panel.position.y + 282, panel.size.x - 40, 78),
 			11, MUTED, 4)
 	var status := "IN YOUR COLLECTION" if discovered else ("SUMMON POOL · NOT YET OWNED" if kind == "unit" else "FIELD LEGEND · NOT IN YOUR FORMATION")
 	_text(SANS, status, Rect2(panel.position.x + 18, panel.position.y + 374, panel.size.x - 36, 18),
 			9, TEAL if discovered else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	if kind == "unit" and not discovered:
+	var progression_panel := Rect2(panel.position.x + 18, panel.position.y + 402, panel.size.x - 36, 102)
+	if kind == "hero":
+		_draw_box(progression_panel, Color("0b161b"), Color(GOLD, 0.34))
+		if id == str(GAME_STATE.HERO["id"]):
+			_text(SANS, "ACTIVE HERO ABILITY", Rect2(progression_panel.position.x + 12, progression_panel.position.y + 10, progression_panel.size.x - 24, 15), 9, GOLD)
+			_text(SERIF_BOLD, "RALLY", Rect2(progression_panel.position.x + 12, progression_panel.position.y + 30, progression_panel.size.x - 24, 22), 15, INK)
+			_text_wrap(SANS, "+3 Strength for four turns. Cooldown 4; cast at the start of your turn.",
+					Rect2(progression_panel.position.x + 12, progression_panel.position.y + 55, progression_panel.size.x - 24, 38), 10, TEAL, 2)
+		else:
+			_text(SANS, "HERO CHRONICLE", Rect2(progression_panel.position.x + 12, progression_panel.position.y + 10, progression_panel.size.x - 24, 15), 9, GOLD)
+			var hero_record_copy := "Elemental affinity · " + str(card.get("element", "neutral")).to_upper() if card.has("element") else "This field legend is not the active leader."
+			_text_wrap(SANS, hero_record_copy, Rect2(progression_panel.position.x + 12, progression_panel.position.y + 32, progression_panel.size.x - 24, 52), 10, MUTED, 3)
+	elif discovered:
+		_draw_box(progression_panel, Color("0b161b"), Color(GOLD, 0.34))
+		var record_unit: Dictionary = game.unit_by_id(id)
+		if record_unit.is_empty():
+			record_unit = card
+		var record_skill: Dictionary = game.skill_for(record_unit)
+		_text(SANS, "INNATE SKILL  ·  %s" % str(record_skill.get("name", "NONE")),
+				Rect2(progression_panel.position.x + 12, progression_panel.position.y + 9, progression_panel.size.x - 24, 16), 10, GOLD)
+		_text_wrap(SANS, str(record_skill.get("text", "No skill record.")),
+				Rect2(progression_panel.position.x + 12, progression_panel.position.y + 31, progression_panel.size.x - 24, 38), 10, TEAL, 2)
+		var passive_pips := ""
+		for pip in range(3):
+			passive_pips += "●" if pip < game.passive_slots(rarity) else "○"
+		_text(SANS, "PASSIVE SLOTS  " + passive_pips,
+				Rect2(progression_panel.position.x + 12, progression_panel.position.y + 76, progression_panel.size.x - 24, 15), 9, MUTED)
+	elif kind == "unit":
+		_text(SANS, "Sealed records reveal their skill when added to your collection.",
+				Rect2(panel.position.x + 22, panel.position.y + 404, panel.size.x - 44, 38), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_button(CODEX_SUMMON_BUTTON, "VISIT THE SUMMON RITE", true)
-	else:
-		_text(SANS, "SELECT A RECORD TO INSPECT ITS FIELD NOTES", Rect2(panel.position.x + 20,
-				panel.position.y + 455, panel.size.x - 40, 18), 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_desktop_codex() -> void:
 	_draw_page_backdrop(VAULT_BG)

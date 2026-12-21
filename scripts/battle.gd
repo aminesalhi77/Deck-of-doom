@@ -11,10 +11,10 @@ extends RefCounted
 
 const DATA = preload("res://scripts/game_state.gd")
 const ELEMENTS = ["fire", "poison", "frost", "lightning"]
-const DOT_DAMAGE = 2
-const DOT_TURNS = 2
-const FROST_TURNS = 1
-const LIGHTNING_TURNS = 2
+const DOT_DAMAGE = DATA.CARD_SKILL_BASE_DOT_DAMAGE
+const DOT_TURNS = DATA.CARD_SKILL_BASE_DOT_TURNS
+const FROST_TURNS = DATA.CARD_SKILL_BASE_FROST_TURNS
+const LIGHTNING_TURNS = DATA.CARD_SKILL_BASE_LIGHTNING_TURNS
 const FIELD_SIZE := 6
 const RESERVE_SIZE := 3
 
@@ -202,6 +202,8 @@ func _make_card(source: Dictionary) -> Dictionary:
 	var card := source.duplicate(true)
 	card["max_strength"] = int(card["strength"])
 	card["effects"] = {}
+	card["effect_power"] = {}
+	card["skill_level"] = clampi(int(card.get("skill_level", 0)), 0, DATA.CARD_SKILL_MAX_LEVEL)
 	# Merge source-carried fx with the equipment fx granted to this card.
 	var fx := {}
 	if source.get("fx") is Dictionary:
@@ -399,33 +401,39 @@ func _take_action(actor: Dictionary, side: String, slot: int) -> bool:
 func _tick_effects(card: Dictionary, side: String, slot: int) -> bool:
 	var effects: Dictionary = card["effects"]
 	var fx: Dictionary = card.get("fx", {})
+	var effect_power: Dictionary = card.get("effect_power", {})
 	# Equipment (PURGE set): CLEANSE purges burn and poison at turn start.
 	if bool(fx.get("cleanse", false)):
 		for cleanse_element in ["fire", "poison"]:
 			if int(effects.get(cleanse_element, 0)) > 0:
 				effects.erase(cleanse_element)
+				effect_power.erase(cleanse_element)
 				log_lines.append("%s's ward purges the %s." % [str(card["name"]), cleanse_element])
 				_emit_fx(side, "break", 0, cleanse_element, {"slot": slot})
 	for element in ["fire", "poison"]:
 		if int(effects.get(element, 0)) > 0:
-			card["strength"] = maxi(0, int(card["strength"]) - DOT_DAMAGE)
-			log_lines.append("%s takes %d %s damage." % [card["name"], DOT_DAMAGE, element])
-			_emit_fx(side, "damage", DOT_DAMAGE, element, {"slot": slot})
+			var dot_damage := DOT_DAMAGE + int(effect_power.get(element, 0)) * DATA.CARD_SKILL_DOT_DAMAGE_PER_LEVEL
+			card["strength"] = maxi(0, int(card["strength"]) - dot_damage)
+			log_lines.append("%s takes %d %s damage." % [card["name"], dot_damage, element])
+			_emit_fx(side, "damage", dot_damage, element, {"slot": slot})
 			var remaining := _decrement_effect(effects, element)
 			_emit_fx(side, "decay", remaining, element, {"slot": slot})
 			if remaining <= 0:
+				effect_power.erase(element)
 				_emit_fx(side, "break", 0, element, {"slot": slot})
 	var frozen := int(effects.get("frost", 0)) > 0
 	if frozen:
 		var frost_left := _decrement_effect(effects, "frost")
 		_emit_fx(side, "decay", frost_left, "frost", {"slot": slot})
 		if frost_left <= 0:
+			effect_power.erase("frost")
 			_emit_fx(side, "break", 0, "frost", {"slot": slot})
 	# Capture silence before ticking, so its last turn still suppresses passives.
 	if int(effects.get("lightning", 0)) > 0:
 		var spark_left := _decrement_effect(effects, "lightning")
 		_emit_fx(side, "decay", spark_left, "lightning", {"slot": slot})
 		if spark_left <= 0:
+			effect_power.erase("lightning")
 			_emit_fx(side, "break", 0, "lightning", {"slot": slot})
 	# Equipment: REGEN restores Strength at the start of the card's turn.
 	var regen := int(fx.get("regen", 0))
@@ -446,10 +454,11 @@ func _apply_passive(card: Dictionary, silenced: bool) -> void:
 			log_lines.append("%s is silenced." % card["name"])
 		return
 	if card.get("passive", "") == "regenerate":
+		var regen_amount := DATA.CARD_SKILL_BASE_REGEN + int(card.get("skill_level", 0))
 		var old_strength := int(card["strength"])
-		card["strength"] = mini(int(card["max_strength"]), old_strength + 1)
+		card["strength"] = mini(int(card["max_strength"]), old_strength + regen_amount)
 		if int(card["strength"]) > old_strength:
-			log_lines.append("%s restores 1 Strength." % card["name"])
+			log_lines.append("%s restores %d Strength." % [card["name"], int(card["strength"]) - old_strength])
 
 
 func _decrement_effect(effects: Dictionary, element: String) -> int:
@@ -583,7 +592,7 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 	# An attack carries its element even if its attacker died to the counter.
 	if int(defender["strength"]) > 0:
 		_apply_element(defender, str(attacker.get("element", "")),
-				defender_side, defender_slot)
+				defender_side, defender_slot, int(attacker.get("skill_level", 0)))
 		# Set abilities: equipped sets may also carry their own element
 		# (BDe Set_Fire / Set_Toxic / Set_Shock badges) on every strike.
 		for set_element in a_fx.get("strike_elements", []):
@@ -592,21 +601,27 @@ func _strike(attacker: Dictionary, defender: Dictionary, attacker_side: String,
 						defender_side, defender_slot)
 
 
-func _apply_element(defender: Dictionary, element: String, side: String, slot: int) -> void:
+func _apply_element(defender: Dictionary, element: String, side: String, slot: int,
+		skill_level: int = 0) -> void:
 	if not ELEMENTS.has(element):
 		return
 	if defender.get("element", "") == element:
 		log_lines.append("%s is immune to %s." % [defender["name"], element])
 		return
+	var rank := clampi(skill_level, 0, DATA.CARD_SKILL_MAX_LEVEL)
 	var duration := DOT_TURNS
 	if element == "frost":
-		duration = FROST_TURNS
+		duration = FROST_TURNS + rank
 	elif element == "lightning":
-		duration = LIGHTNING_TURNS
+		duration = LIGHTNING_TURNS + rank
 	var effects: Dictionary = defender["effects"]
-	# Reapplication refreshes rather than stacks.
+	var effect_power: Dictionary = defender.get("effect_power", {})
+	# Reapplication refreshes rather than stacks; the latest hit sets the
+	# skill strength carried by its ongoing status.
 	effects[element] = duration
-	log_lines.append("%s suffers %s." % [defender["name"], element])
+	effect_power[element] = rank
+	log_lines.append("%s suffers %s for %d turn%s." % [
+			defender["name"], element, duration, "" if duration == 1 else "s"])
 	_emit_fx(side, "status", duration, element, {"slot": slot})
 
 

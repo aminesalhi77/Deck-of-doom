@@ -75,7 +75,7 @@ func _initialize() -> void:
 	_check(legacy.owned.size() == 10 and legacy.artifacts_owned.size() == 3, "v3 save migrates to the starter collection")
 	_check(not legacy.opening_seen, "v3 save defaults the new opening flag to unseen")
 	_check(legacy.completed == 2 and legacy.campaign_stage_cleared(0) and legacy.campaign_stage_cleared(1), "v3 linear clears map to stable node IDs")
-	_check(legacy.campaign_next_stage() == 3, "migrated progress unlocks the connected route guardian")
+	_check(legacy.campaign_next_stage() == 3, "migrated progress unlocks the first long-road stage")
 	_check(legacy.save(), "migrated v3 save writes")
 	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(legacy.save_path))
 	_check(int(written.get("version", 0)) == GAME.SAVE_VERSION, "migration upgrades the save version")
@@ -86,22 +86,56 @@ func _initialize() -> void:
 	file.close()
 	version_four.load_save()
 	_check(not version_four.opening_seen, "v4 save defaults the new opening flag to unseen")
-	_check(version_four.completed == 4 and version_four.campaign_next_stage() == 4, "v4 progress carries through the biome guardian")
-	_check(version_four.campaign_stage_cleared(3) and version_four.campaign_stage_unlocked(4), "v4 campaign clears migrate without loss")
+	_check(version_four.completed == 4 and version_four.campaign_next_stage() == 3, "v4 progress retains the old guardian and surfaces new optional roads")
+	_check(version_four.campaign_stage_cleared(9) and version_four.campaign_stage_unlocked(10), "v4 guardian clear still opens the next biome")
 	_check(version_four.save(), "migrated v4 save writes")
 	written = JSON.parse_string(FileAccess.get_file_as_string(version_four.save_path))
 	_check(int(written.get("version", 0)) == GAME.SAVE_VERSION, "v4 migration upgrades the save version")
 	var version_five = GAME.new()
 	version_five.save_path = SAVE + ".v5"
 	file = FileAccess.open(version_five.save_path, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"version": 5, "coins": 123, "campaign_cleared": {"city_entry": true, "city_north": true}}))
+	file.store_string(JSON.stringify({"version": 5, "coins": 123,
+			"campaign_cleared": {"city_entry": true, "city_north": true}, "stars": {"0": 3, "3": 2}}))
 	file.close()
 	version_five.load_save()
 	_check(version_five.completed == 2 and not version_five.opening_seen, "v5 campaign progress migrates and intro defaults unseen")
+	_check(int(version_five.stars.get("city_entry", 0)) == 3 and int(version_five.stars.get("city_boss", 0)) == 2,
+			"legacy numeric star indices map through the original stable-ID list")
 	_check(version_five.save(), "migrated v5 save writes")
 	written = JSON.parse_string(FileAccess.get_file_as_string(version_five.save_path))
 	_check(int(written.get("version", 0)) == GAME.SAVE_VERSION and written.has("opening_seen")
-			and not bool(written.get("opening_seen", true)), "v5 migration writes version 6 with the opening flag")
+			and not bool(written.get("opening_seen", true))
+			and written.get("stars", {}).has("city_entry"), "v5 migration writes stable stars in the current format")
+	var version_six = GAME.new()
+	version_six.save_path = SAVE + ".v6"
+	file = FileAccess.open(version_six.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({
+		"version": 6, "coins": 1234, "owned": ["warden", "archer"],
+		"campaign_cleared": {"city_entry": true, "city_north": true, "city_boss": true},
+		"stars": {"0": 3, "1": 2, "3": 1},
+		"card_ranks": {"warden": 4, "archer": 2, "ash_colossus": 5},
+		"card_skill_levels": {"archer": 2, "ash_colossus": 3},
+	}))
+	file.close()
+	version_six.load_save()
+	_check(version_six.completed == 3 and version_six.campaign_stage_unlocked(10),
+			"v6 stable clears preserve the next-biome unlock")
+	_check(int(version_six.stars.get("city_entry", 0)) == 3
+			and int(version_six.stars.get("city_north", 0)) == 2
+			and int(version_six.stars.get("city_boss", 0)) == 1,
+			"v6 stage-indexed stars survive the 100-stage reorder")
+	_check(version_six.card_rank("warden") == 4 and version_six.card_rank("archer") == 2
+			and not version_six.card_ranks.has("ash_colossus"),
+			"card ranks migrate only for owned cards")
+	_check(version_six.card_skill_level("archer") == 2
+			and not version_six.card_skill_levels.has("ash_colossus"),
+			"skill levels migrate only for owned cards")
+	_check(version_six.save(), "migrated v6 save writes")
+	written = JSON.parse_string(FileAccess.get_file_as_string(version_six.save_path))
+	_check(int(written.get("version", 0)) == GAME.SAVE_VERSION
+			and written.get("stars", {}).has("city_boss")
+			and written.get("card_ranks", {}).get("warden", 0) == 4,
+			"v6 migration writes stable campaign and per-card progression state")
 
 	# --- pass-10 C: sigil banners, tokens and per-banner pity ---
 	state.tokens = 5000
@@ -142,7 +176,7 @@ func _initialize() -> void:
 	quit(1 if failures > 0 else 0)
 
 func _cleanup() -> void:
-	for path in [SAVE, SAVE + ".tmp", SAVE + ".craft", SAVE + ".craft.tmp", SAVE + ".failing", SAVE + ".failing.tmp", SAVE + ".legacy", SAVE + ".legacy.tmp", SAVE + ".v4", SAVE + ".v4.tmp", SAVE + ".v5", SAVE + ".v5.tmp"]:
+	for path in [SAVE, SAVE + ".tmp", SAVE + ".craft", SAVE + ".craft.tmp", SAVE + ".failing", SAVE + ".failing.tmp", SAVE + ".legacy", SAVE + ".legacy.tmp", SAVE + ".v4", SAVE + ".v4.tmp", SAVE + ".v5", SAVE + ".v5.tmp", SAVE + ".v6", SAVE + ".v6.tmp"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
