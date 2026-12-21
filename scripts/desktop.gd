@@ -32,7 +32,6 @@ const PORTAL_VORTEX_SHADER = preload("res://shaders/portal_vortex.gdshader")
 const PORTAL_ARCH = preload("res://assets/production/models/summon-portal-arch.glb")
 const SUMMON_CORE = preload("res://assets/production/models/summon-core.glb")
 const DOOM_CHEST = preload("res://assets/production/models/doom-chest.glb")
-const FX_DIRECTOR = preload("res://scripts/fx_director.gd")
 const BUTTON_PRIMARY_PRESSED = preload("res://assets/ui/buttons/primary-pressed.png")
 const BUTTON_SECONDARY_PRESSED = preload("res://assets/ui/buttons/secondary-pressed.png")
 const CHEST_CLOSED = preload("res://assets/production/fx/chest-closed.png")
@@ -1109,7 +1108,7 @@ func _draw_more_menu() -> void:
 	_text(SERIF_BOLD, "Journeys & settings", Rect2(1370, 581, 465, 26), 19, INK)
 	var daily := game.daily_variant()
 	var relic_total := GAME_STATE.ARTIFACTS.size()
-	var recovered := game.artifacts_owned.size()
+	var recovered: int = game.artifacts_owned.size()
 	var labels := ["DAILY REWARDS", "FIELD CODEX", "ARTIFACTS", "MOTION"]
 	var details := [
 		("READY  ·  %d TOKENS  +  %d COINS" % [int(daily["tokens"]), int(daily["coins"])]) if game.can_claim_daily() else "CLAIMED TODAY  ·  FREE OFFER",
@@ -1416,12 +1415,15 @@ func _draw_world_lanterns() -> void:
 		var panel := _world_panel_rect(page)
 		var outer := Rect2(center - Vector2.ONE * radius * 1.65, Vector2.ONE * radius * 3.3)
 		var inner := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
-		for pass_rect in [outer, inner]:
-			var visible := pass_rect.intersection(WORLD_VIEW).intersection(panel)
+		var pass_rects: Array[Rect2] = [outer, inner]
+		for pass_index in range(pass_rects.size()):
+			var pass_rect: Rect2 = pass_rects[pass_index]
+			var visible: Rect2 = pass_rect.intersection(WORLD_VIEW).intersection(panel)
 			if visible.size.x <= 0.0 or visible.size.y <= 0.0:
 				continue
-			var source_pos := (visible.position - pass_rect.position) / pass_rect.size * WORLD_LIGHT.get_size()
-			var source_size := visible.size / pass_rect.size * WORLD_LIGHT.get_size()
+			var source_scale: Vector2 = Vector2(WORLD_LIGHT.get_size()) / pass_rect.size
+			var source_pos: Vector2 = (visible.position - pass_rect.position) * source_scale
+			var source_size: Vector2 = visible.size * source_scale
 			var warm := Color(1.0, 0.61, 0.28, 0.18 * intensity) if pass_rect == outer \
 					else Color(1.0, 0.72, 0.38, 0.39 * intensity)
 			draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), warm)
@@ -2494,7 +2496,7 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 		if _ci_lineup_earlier().has_point(pos):
 			if game.move_unit(id, -1):
 				notice = "Lineup order saved."
-				var moved_to := game.selected.find(id)
+				var moved_to: int = game.selected.find(id)
 				if moved_to >= 0:
 					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
@@ -2503,7 +2505,7 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 		if _ci_lineup_later().has_point(pos):
 			if game.move_unit(id, 1):
 				notice = "Lineup order saved."
-				var moved_to := game.selected.find(id)
+				var moved_to: int = game.selected.find(id)
 				if moved_to >= 0:
 					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
@@ -2519,7 +2521,7 @@ func _desktop_card_info_click(pos: Vector2) -> void:
 	elif _ci_lineup_add().has_point(pos):
 		if game.toggle_unit(id):
 			notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
-			var unit_slot := game.selected.find(id)
+			var unit_slot: int = game.selected.find(id)
 			var feedback_point := _ci_lineup_add().get_center()
 			if unit_slot >= 0:
 				feedback_point = _deck_grid_rect(unit_slot).get_center()
@@ -4483,18 +4485,18 @@ func _codex_biome_data(category_id: String) -> Dictionary:
 	return {}
 
 func _draw_codex_filters() -> void:
-	var kinds := ["all", "heroes", "units"]
+	var kinds: Array[String] = ["all", "heroes", "units"]
 	for index in range(CODEX_KIND_RECTS.size()):
 		var rect: Rect2 = CODEX_KIND_RECTS[index]
-		var active := codex_kind == kinds[index]
+		var active: bool = codex_kind == kinds[index]
 		_draw_box(rect, Color("294044") if active else Color("14242a"),
 				Color(GOLD, 0.82 if active else 0.34))
 		_text(SANS, CODEX_KIND_BUTTONS[index], Rect2(rect.position.x, rect.position.y + 10, rect.size.x, 20),
 				11, GOLD if active else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	var statuses := ["all", "discovered", "undiscovered"]
+	var statuses: Array[String] = ["all", "discovered", "undiscovered"]
 	for index in range(CODEX_STATUS_RECTS.size()):
 		var rect: Rect2 = CODEX_STATUS_RECTS[index]
-		var active := codex_status == statuses[index]
+		var active: bool = codex_status == statuses[index]
 		_draw_box(rect, Color("294044") if active else Color("14242a"),
 				Color(GOLD, 0.82 if active else 0.34))
 		_text(SANS, CODEX_STATUS_BUTTONS[index], Rect2(rect.position.x, rect.position.y + 10, rect.size.x, 20),
@@ -5127,7 +5129,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 			if Rect2(1510, 764, 160, 44).has_point(pos):
 				if game.move_unit(focus, -1):
 					notice = "Lineup order saved."
-					var moved_to := game.selected.find(focus)
+					var moved_to: int = game.selected.find(focus)
 					if moved_to >= 0:
 						_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 				else:
@@ -5136,7 +5138,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 			if Rect2(1690, 764, 160, 44).has_point(pos):
 				if game.move_unit(focus, 1):
 					notice = "Lineup order saved."
-					var moved_to := game.selected.find(focus)
+					var moved_to: int = game.selected.find(focus)
 					if moved_to >= 0:
 						_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 				else:
@@ -5151,7 +5153,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 		elif game.owned.has(focus) and not game.selected.has(focus) and Rect2(1510, 780, 340, 56).has_point(pos):
 			if game.toggle_unit(focus):
 				notice = "Lineup saved." if game.last_save_ok else "Could not save on this device."
-				var unit_slot := game.selected.find(focus)
+				var unit_slot: int = game.selected.find(focus)
 				var feedback_point := Rect2(1510, 780, 340, 56).get_center()
 				if unit_slot >= 0:
 					feedback_point = _deck_grid_rect(unit_slot).get_center()
@@ -5213,7 +5215,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 		if Rect2(grid_rect.position + Vector2(82, 6), Vector2(32, 24)).has_point(pos):
 			if game.move_unit(grid_id, -1):
 				notice = "Lineup order saved."
-				var moved_to := game.selected.find(grid_id)
+				var moved_to: int = game.selected.find(grid_id)
 				if moved_to >= 0:
 					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
@@ -5222,7 +5224,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 		if Rect2(grid_rect.position + Vector2(118, 6), Vector2(32, 24)).has_point(pos):
 			if game.move_unit(grid_id, 1):
 				notice = "Lineup order saved."
-				var moved_to := game.selected.find(grid_id)
+				var moved_to: int = game.selected.find(grid_id)
 				if moved_to >= 0:
 					_fx_page_ping(_deck_grid_rect(moved_to).get_center(), TEAL, 118.0)
 			else:
