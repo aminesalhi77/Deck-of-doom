@@ -12,6 +12,7 @@ func _run() -> void:
 	await process_frame
 	desktop.game = GAME.new()
 	desktop.game.save_path = "user://deck_of_doom_probe.json"
+	desktop.fx.game = desktop.game
 	desktop.game.load_save()
 	desktop.transitions_enabled = false
 	desktop._navigate("deck")

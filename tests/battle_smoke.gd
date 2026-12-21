@@ -13,6 +13,7 @@ func _initialize() -> void:
 	var battle = BATTLE.new()
 	_check(game.deck_ready(), "starter deck has eight units")
 	_check(battle.start(game, 0), "valid battle starts")
+	_check(not battle.start(game, 9), "travel events are not entered as battles")
 	_check(battle.player_field.size() == 6 and battle.player_reserve.size() == 3,
 			"six cards on the field, three in reserve")
 	_check(battle.enemy_field.size() == 6 and battle.enemy_reserve.size() == 3,
@@ -21,6 +22,20 @@ func _initialize() -> void:
 			"nine cards per side (hero + eight units)")
 	_check(str(battle.player_field[3]["id"]) == str(GAME.HERO["id"]),
 			"the hero anchors the back-left slot")
+	var elite_preview: Array = battle.campaign_enemy_sources(2)
+	_check(elite_preview.size() == 9, "pre-battle inspection lists the leader and all eight enemies")
+	var preview_leader: Dictionary = elite_preview[0]
+	_check(str(preview_leader["name"]) == "Court Revenant" and int(preview_leader["strength"]) == 20,
+			"elite preview includes the named leader and Strength bonus")
+	_check(battle.start(game, 2), "elite route node starts")
+	_check(str(battle.enemy_roster[0]["name"]) == str(preview_leader["name"]),
+			"the battle uses the same leader shown in its preview")
+	_check(int(battle.enemy_roster[0]["strength"]) == 20, "elite route applies its declared +2 leader Strength")
+	_check(int(battle.enemy_roster[1]["strength"]) == int(GAME.STAGES[2]["units"][0]) + 2,
+			"elite bonus also strengthens the supporting lineup")
+	_check(str(battle.enemy_roster[1]["name"]) == str(elite_preview[1]["name"])
+			and int(battle.enemy_roster[1]["strength"]) == int(elite_preview[1]["strength"]),
+			"enemy roster details match the pre-battle preview")
 	_check(battle.start(game, 3), "fourth stage starts")
 	_check(battle.enemy_roster[3].get("element") == "frost"
 			and battle.enemy_roster[4].get("element") == "poison",

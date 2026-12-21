@@ -33,7 +33,7 @@ func _initialize() -> void:
 	_check(restored.upgrades.get("ash_blade") == 1, "upgrade persists")
 	_check(restored.mark_stage_won(0) == 60, "first clear reward")
 	_check(restored.mark_stage_won(0) == 20, "replay reward")
-	_check(restored.mark_stage_won(2) == 0, "locked stage cannot award coins")
+	_check(restored.mark_stage_won(3) == 0, "guardian cannot award coins before either fork")
 	_check(restored.completed == 1 and restored.coins == 155, "rewards and progression")
 	var again = GAME.new()
 	again.save_path = TEST_SAVE

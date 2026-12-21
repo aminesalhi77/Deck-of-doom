@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Deck of Doom — Cleave Prototype</title>
+    <style>
+      @font-face {
+        font-family: DoomSerif;
+        src: url("assets/fonts/DejaVuSerif-Bold.ttf") format("truetype");
+        font-weight: 700;
+        font-display: block;
+      }
+      @font-face {
+        font-family: DoomSans;
+        src: url("assets/fonts/DejaVuSans.ttf") format("truetype");
+        font-weight: 400;
+        font-display: block;
+      }
+
+      :root {
+        --ink: #e9e0c4;
+        --muted: #aab5b1;
+        --gold: #d7b774;
+        --teal: #83c3c6;
+        --deep: #0a1215;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        margin: 0;
+        overflow: hidden;
+        background: var(--deep);
+      }
+
+      body {
+        color: var(--ink);
+        font-family: DoomSans, sans-serif;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #101b1d;
+      }
+
+      #backdrop {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform-origin: center center;
+      }
+
+      #world-veil {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(90deg, rgba(5, 13, 16, 0.86) 0%, rgba(5, 13, 16, 0.66) 34%, rgba(5, 13, 16, 0.2) 72%, rgba(5, 13, 16, 0.48) 100%),
+          linear-gradient(0deg, rgba(3, 9, 11, 0.74) 0%, transparent 44%, rgba(4, 11, 13, 0.27) 100%);
+        pointer-events: none;
+      }
+
+      #opening-copy {
+        position: absolute;
+        left: 148px;
+        top: 124px;
+        width: 1080px;
+      }
+
+      .kicker {
+        margin: 0 0 23px;
+        color: var(--gold);
+        font: 400 19px/1.2 DoomSans, sans-serif;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+      }
+
+      #opening-title {
+        margin: 0;
+        color: #f1e7c9;
+        font: 700 82px/0.99 DoomSerif, serif;
+        letter-spacing: -0.035em;
+        text-shadow: 0 5px 22px rgba(0, 0, 0, 0.55);
+      }
+
+      #opening-title span {
+        display: block;
+      }
+
+      #battle-line {
+        position: absolute;
+        left: 270px;
+        top: 572px;
+        width: 1380px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, rgba(215, 183, 116, 0.56), rgba(131, 195, 198, 0.5), transparent);
+        opacity: 0;
+      }
+
+      .card {
+        position: absolute;
+        top: 333px;
+        width: 302px;
+        height: 476px;
+        padding: 8px;
+        background: linear-gradient(145deg, #c4a76a, #63553a 38%, #252a28 72%, #a78d57);
+        border: 1px solid rgba(244, 226, 180, 0.72);
+        box-shadow: 0 30px 88px rgba(0, 0, 0, 0.62);
+        opacity: 0;
+        overflow: hidden;
+      }
+
+      #player-card {
+        left: 430px;
+      }
+
+      #enemy-card {
+        left: 1192px;
+      }
+
+      .card-art {
+        position: absolute;
+        inset: 8px 8px 88px;
+        overflow: hidden;
+        background: #172124;
+        border: 1px solid rgba(5, 10, 11, 0.9);
+      }
+
+      .card-art img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 36%;
+      }
+
+      .card-art::after {
+        position: absolute;
+        inset: 0;
+        content: "";
+        background: linear-gradient(0deg, rgba(7, 13, 15, 0.2), transparent 50%, rgba(8, 15, 17, 0.12));
+      }
+
+      .card-footer {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        left: 8px;
+        display: flex;
+        height: 72px;
+        padding: 8px 15px;
+        flex-direction: column;
+        justify-content: center;
+        background: linear-gradient(90deg, rgba(10, 17, 18, 0.97), rgba(21, 29, 28, 0.95));
+        border-top: 1px solid rgba(215, 183, 116, 0.72);
+      }
+
+      .card-name {
+        margin: 0 0 22px;
+        color: #e6d8b3;
+        font: 700 16px/1.1 DoomSerif, serif;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .card-role {
+        margin: 0;
+        color: #98a7a6;
+        font: 400 9px/1 DoomSans, sans-serif;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      #attack-trail {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      #attack-trail path {
+        fill: none;
+        stroke: #f1dca5;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-dasharray: 920;
+        stroke-dashoffset: 920;
+        filter: drop-shadow(0 0 8px rgba(131, 195, 198, 0.5));
+      }
+
+      #impact-ring {
+        position: absolute;
+        left: 1217px;
+        top: 355px;
+        width: 256px;
+        height: 256px;
+        border: 2px solid rgba(221, 194, 133, 0.78);
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #impact {
+        position: absolute;
+        left: 1087px;
+        top: 225px;
+        width: 512px;
+        height: 512px;
+        background-image: url("assets/fx/cleave-sequence.png");
+        background-repeat: no-repeat;
+        background-position: 0 0;
+        background-size: 2048px 512px;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #battle-copy {
+        position: absolute;
+        left: 148px;
+        bottom: 135px;
+        color: #e8dfc4;
+        font: 700 32px/1.1 DoomSerif, serif;
+        letter-spacing: 0.035em;
+        text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+        opacity: 0;
+      }
+
+      #close-card {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        text-align: center;
+        opacity: 0;
+      }
+
+      #close-sigil {
+        position: absolute;
+        top: 255px;
+        left: 704px;
+        width: 512px;
+        height: 512px;
+        object-fit: contain;
+        opacity: 0.32;
+      }
+
+      #close-title {
+        position: relative;
+        margin: 12px 0 0;
+        color: #f0e3c2;
+        font: 700 94px/1 DoomSerif, serif;
+        letter-spacing: 0.018em;
+        text-shadow: 0 6px 32px rgba(0, 0, 0, 0.82);
+      }
+
+      #close-rule {
+        position: relative;
+        width: 482px;
+        height: 2px;
+        margin: 27px 0 20px;
+        background: linear-gradient(90deg, transparent, var(--gold), var(--teal), transparent);
+      }
+
+      #close-subtitle {
+        position: relative;
+        margin: 0;
+        color: #c9c1a7;
+        font: 400 22px/1.2 DoomSans, sans-serif;
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+      }
+
+      #close-tagline {
+        position: relative;
+        margin: 31px 0 0;
+        color: #aebbb7;
+        font: 400 20px/1.25 DoomSans, sans-serif;
+        letter-spacing: 0.04em;
+      }
+    </style>
+    <script src="assets/vendor/gsap.min.js"></script>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    >
+      <img id="backdrop" src="assets/world/battlefield.png" alt="" />
+      <div id="world-veil"></div>
+
+      <section id="opening-copy" class="clip" data-start="0.15" data-duration="1.75" data-track-index="1">
+        <p id="kicker" class="kicker">A road forged in ruin</p>
+        <h1 id="opening-title"><span>BUILD YOUR DECK.</span><span>HOLD THE LINE.</span></h1>
+      </section>
+
+      <div id="battle-line" class="clip" data-start="1.35" data-duration="2.55" data-track-index="2"></div>
+
+      <svg id="attack-trail" class="clip" data-start="2.05" data-duration="0.72" data-track-index="3" viewBox="0 0 1920 1080" aria-hidden="true">
+        <path d="M 685 574 C 816 519, 1002 522, 1225 552" />
+      </svg>
+
+      <div id="player-card" class="card clip" data-start="1.2" data-duration="2.65" data-track-index="4">
+        <div class="card-art"><img src="assets/cards/warden.png" alt="" /></div>
+        <div class="card-footer">
+          <h2 class="card-name">Warden</h2>
+          <div class="card-role">Front line</div>
+        </div>
+      </div>
+
+      <div id="enemy-card" class="card clip" data-start="1.25" data-duration="2.65" data-track-index="5">
+        <div class="card-art"><img src="assets/cards/hollow.png" alt="" /></div>
+        <div class="card-footer">
+          <h2 class="card-name">Road Hollow</h2>
+          <div class="card-role">Enemy</div>
+        </div>
+      </div>
+
+      <div id="impact-ring" class="clip" data-start="2.25" data-duration="0.6" data-track-index="6"></div>
+      <div id="impact" class="clip" data-start="2.25" data-duration="0.6" data-track-index="7" aria-hidden="true"></div>
+      <p id="battle-copy" class="clip" data-start="2.9" data-duration="0.82" data-track-index="8">READ THE FIGHT. STRIKE WITH INTENT.</p>
+
+      <section id="close-card" class="clip" data-start="3.65" data-duration="2.35" data-track-index="9">
+        <img id="close-sigil" src="assets/world/road-sigil.png" alt="" />
+        <h2 id="close-title">DECK OF DOOM</h2>
+        <div id="close-rule"></div>
+        <p id="close-subtitle">TACTICAL CARD BATTLES</p>
+        <p id="close-tagline">Forge your path. Break the line.</p>
+      </section>
+
+      <script>
+        window.__timelines = window.__timelines || {};
+        const timeline = gsap.timeline({paused: true});
+
+        timeline.fromTo(
+          "#backdrop",
+          {scale: 1.055, x: 18},
+          {scale: 1.02, x: -14, duration: 6, ease: "none"},
+          0,
+        );
+        timeline.fromTo(
+          "#kicker",
+          {x: -26, opacity: 0},
+          {x: 0, opacity: 1, duration: 0.32, ease: "power2.out"},
+          0.22,
+        );
+        timeline.fromTo(
+          "#opening-title",
+          {y: 24, opacity: 0},
+          {y: 0, opacity: 1, duration: 0.58, ease: "power3.out"},
+          0.34,
+        );
+        timeline.to("#opening-copy", {opacity: 0, duration: 0.26, ease: "power2.in"}, 1.2);
+
+        timeline.fromTo(
+          "#battle-line",
+          {scaleX: 0.12, opacity: 0},
+          {scaleX: 1, opacity: 1, duration: 0.52, ease: "power2.out"},
+          1.38,
+        );
+        timeline.fromTo(
+          "#player-card",
+          {x: -510, rotation: -13, scale: 0.9, opacity: 0},
+          {x: 0, rotation: -5, scale: 1, opacity: 1, duration: 0.58, ease: "power3.out"},
+          1.28,
+        );
+        timeline.fromTo(
+          "#enemy-card",
+          {x: 510, rotation: 13, scale: 0.9, opacity: 0},
+          {x: 0, rotation: 6, scale: 1, opacity: 1, duration: 0.58, ease: "power3.out"},
+          1.36,
+        );
+        timeline.to("#player-card", {x: 150, rotation: 1, duration: 0.18, ease: "power2.in"}, 2.06);
+        timeline.to("#player-card", {x: 0, rotation: -5, duration: 0.34, ease: "power3.out"}, 2.24);
+        timeline.to("#enemy-card", {x: 54, rotation: 10, duration: 0.13, ease: "power2.out"}, 2.27);
+        timeline.to("#enemy-card", {x: 18, rotation: 6, duration: 0.3, ease: "power2.out"}, 2.4);
+
+        timeline.to("#attack-trail path", {strokeDashoffset: 0, duration: 0.27, ease: "power2.out"}, 2.04);
+        timeline.to("#attack-trail path", {opacity: 0, duration: 0.24, ease: "power2.in"}, 2.34);
+        timeline.fromTo(
+          "#impact-ring",
+          {scale: 0.28, opacity: 0.8},
+          {scale: 1.52, opacity: 0, duration: 0.46, ease: "power2.out"},
+          2.25,
+        );
+        timeline.fromTo(
+          "#impact",
+          {scale: 0.58, opacity: 0},
+          {scale: 0.93, opacity: 1, duration: 0.1, ease: "power2.out"},
+          2.25,
+        );
+        timeline.set("#impact", {backgroundPosition: "-512px 0px"}, 2.333);
+        timeline.set("#impact", {backgroundPosition: "-1024px 0px"}, 2.416);
+        timeline.set("#impact", {backgroundPosition: "-1536px 0px"}, 2.499);
+        timeline.to("#impact", {scale: 1.04, duration: 0.2, ease: "power1.out"}, 2.35);
+        timeline.to("#impact", {opacity: 0, duration: 0.18, ease: "power2.in"}, 2.68);
+        timeline.fromTo(
+          "#battle-copy",
+          {y: 16, opacity: 0},
+          {y: 0, opacity: 1, duration: 0.35, ease: "power2.out"},
+          2.92,
+        );
+
+        timeline.to("#player-card", {y: 26, opacity: 0, duration: 0.3, ease: "power2.in"}, 3.56);
+        timeline.to("#enemy-card", {y: 20, opacity: 0, duration: 0.3, ease: "power2.in"}, 3.56);
+        timeline.to("#battle-line", {opacity: 0, duration: 0.25}, 3.55);
+        timeline.to("#battle-copy", {opacity: 0, duration: 0.18}, 3.52);
+        timeline.fromTo(
+          "#close-card",
+          {opacity: 0},
+          {opacity: 1, duration: 0.45, ease: "power2.out"},
+          3.82,
+        );
+        timeline.fromTo(
+          "#close-sigil",
+          {rotation: -18, scale: 0.82, opacity: 0},
+          {rotation: 0, scale: 1, opacity: 0.32, duration: 0.78, ease: "power2.out"},
+          3.82,
+        );
+        timeline.fromTo(
+          "#close-title",
+          {y: 24, opacity: 0},
+          {y: 0, opacity: 1, duration: 0.52, ease: "power3.out"},
+          4.1,
+        );
+        timeline.fromTo(
+          "#close-rule",
+          {scaleX: 0.16, opacity: 0},
+          {scaleX: 1, opacity: 1, duration: 0.42, ease: "power2.out"},
+          4.48,
+        );
+        timeline.fromTo(
+          "#close-subtitle",
+          {y: 12, opacity: 0},
+          {y: 0, opacity: 1, duration: 0.38, ease: "power2.out"},
+          4.7,
+        );
+        timeline.fromTo(
+          "#close-tagline",
+          {y: 10, opacity: 0},
+          {y: 0, opacity: 1, duration: 0.36, ease: "power2.out"},
+          4.94,
+        );
+
+        window.__timelines["main"] = timeline;
+        timeline.seek(0);
+      </script>
+    </div>
+  </body>
+</html>

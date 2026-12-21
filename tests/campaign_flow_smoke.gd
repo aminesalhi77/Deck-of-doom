@@ -9,12 +9,30 @@ func _initialize() -> void:
 	_cleanup()
 	var state = GAME.new()
 	state.save_path = SAVE
-	state.rng.seed = 97531          # deterministic autoplay across runs
-	_check(_win(state, 0), "starter lineup can win the opening stage")
-	_check(state.mark_stage_won(0) == 60, "first stage rewards and unlocks")
+	state.rng.seed = 97531
+	_check(GAME.CAMPAIGN_BIOMES.size() == 10, "campaign spans ten category biomes")
+	_check(GAME.STAGES.size() == 40, "campaign contains four connected nodes per biome")
+	var categories: Array = []
+	for biome in GAME.CAMPAIGN_BIOMES:
+		categories.append(str(biome["id"]))
+	_check(categories == ["CITY", "WASTELAND", "FOREST", "DESERT", "MOUNTAIN", "SWAMP", "TEMPLE", "CRYPT", "ISLAND", "ABYSS"], "each existing category has one biome")
+	_check(state.campaign_next_stage() == 0 and state.campaign_stage_unlocked(0), "the trailhead is the first frontier")
+	_check(not state.campaign_stage_unlocked(1) and not state.campaign_stage_unlocked(4), "unconnected route and biome begin sealed")
+	_check(state.mark_stage_won(1) == 0, "a sealed route cannot award progress")
+	_check(_win(state, 0), "starter lineup can win the opening encounter")
+	_check(state.mark_stage_won(0) == 60, "first encounter rewards and unlocks routes")
+	_check(state.campaign_stage_unlocked(1) and state.campaign_stage_unlocked(2), "both forks open from the trailhead")
+	_check(not state.campaign_stage_unlocked(3), "guardian waits for a cleared route")
+	_check(state.mark_stage_won(1) == 90, "route encounter pays its first-clear reward")
+	_check(state.campaign_stage_unlocked(2) and state.campaign_stage_unlocked(3), "either fork opens the guardian while the other remains optional")
+	_check(state.campaign_next_stage() == 3, "the main-road guide points to the guardian after one route")
+	_check(state.mark_stage_won(3) == 150, "guardian victory opens the next biome")
+	_check(state.campaign_next_stage() == 2 and state.campaign_stage_unlocked(2), "the remaining side route stays discoverable after a guardian")
+	_check(state.campaign_stage_is_optional_route(2), "the remaining route is labeled optional after guardian victory")
+	_check(state.mark_stage_won(0) == GAME.REPLAY_REWARD, "a cleared encounter can be replayed")
 	# Replays fund upgrades without injecting currency or progression.
-	for replay in range(12):
-		_check(_win(state, 0), "opening stage replay %d" % replay)
+	for replay in range(11):
+		_check(_win(state, 0), "opening encounter replay %d" % replay)
 		_check(state.mark_stage_won(0) == GAME.REPLAY_REWARD, "replay reward")
 	_check(state.toggle_unit("lancer") and state.toggle_unit("hunter"), "replace lancer with hunter")
 	var desired := ["scout", "bowyer", "hunter", "archer", "slinger", "warden", "guard", "veteran"]
@@ -30,14 +48,40 @@ func _initialize() -> void:
 	for artifact in ["ash_blade", "ward_plate"]:
 		for level in range(3):
 			_check(state.upgrade_artifact(artifact), "earned coins pay for upgrade")
-	for stage in range(1, GAME.STAGES.size()):
-		_check(_win(state, stage), "stage %d is beatable with the upgraded lineup" % (stage + 1))
-		_check(state.mark_stage_won(stage) == 60 + stage * 30, "stage %d first clear reward" % (stage + 1))
-	_check(state.completed == GAME.STAGES.size(), "all stages clear")
+	_check(_win(state, 1), "upgraded deck can revisit a route battle")
+	_check(state.mark_stage_won(1) == GAME.REPLAY_REWARD, "cleared route battle pays its replay purse")
+	var event_visits := 0
+	for index in range(2, GAME.STAGES.size()):
+		if state.campaign_stage_cleared(index):
+			continue
+		_check(state.campaign_stage_unlocked(index), "node %d unlocks from the connected path" % (index + 1))
+		var kind := state.campaign_stage_kind(index)
+		if state.campaign_stage_is_battle(index):
+			_check(state.mark_stage_won(index) == 60 + index * 30, "battle node %d first-clear reward" % (index + 1))
+		elif kind == "event":
+			var before_coins: int = state.coins
+			var missing_choice: Dictionary = state.resolve_campaign_node(index)
+			_check(not bool(missing_choice.get("ok", false)) and bool(missing_choice.get("choice_required", false)), "event requires a player choice")
+			var choice := "aid" if event_visits % 2 == 0 else "toll"
+			var event_result: Dictionary = state.resolve_campaign_node(index, choice)
+			_check(bool(event_result.get("ok", false)) and bool(event_result.get("first_clear", false)), "event choice resolves once")
+			_check(state.coins == before_coins + int(event_result.get("reward", 0)), "event reward is transactional")
+			var coins_after: int = state.coins
+			_check(int(state.resolve_campaign_node(index, "toll").get("reward", -1)) == 0 and state.coins == coins_after,
+					"a resolved event cannot be farmed with another choice")
+			event_visits += 1
+		else:
+			var node_result: Dictionary = state.resolve_campaign_node(index)
+			var expected := GAME.CAMPAIGN_TREASURE_BASE + int(index / GAME.CAMPAIGN_NODES_PER_BIOME) * 10 if kind == "treasure" else GAME.CAMPAIGN_REST_BASE + int(index / GAME.CAMPAIGN_NODES_PER_BIOME) * 5
+			_check(bool(node_result.get("ok", false)) and int(node_result.get("reward", -1)) == expected, "%s node resolves its one-time reward" % kind)
+	_check(event_visits >= 4, "events appear across the connected world")
+	_check(state.campaign_main_route_complete() and state.campaign_next_stage() == -1, "the last guardian completes the main road")
+	_check(state.completed == GAME.STAGES.size(), "all campaign nodes clear")
 	var restored = GAME.new()
 	restored.save_path = SAVE
 	restored.load_save()
 	_check(restored.completed == GAME.STAGES.size() and restored.selected == state.selected, "campaign and lineup persist after reload")
+	_check(restored.campaign_cleared == state.campaign_cleared, "stable cleared-node IDs persist")
 	_check(restored.coins == state.coins and int(restored.upgrades.get("ash_blade", 0)) == 3 and int(restored.upgrades.get("ward_plate", 0)) == 3, "currency and upgrades persist after reload")
 	_cleanup()
 	if failures == 0:

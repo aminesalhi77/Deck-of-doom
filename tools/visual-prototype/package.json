@@ -1,0 +1,33 @@
+{
+  "name": "deck-of-doom-visual-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "motion:dev": "vite",
+    "asset:render": "node scripts/render-motion-canvas.mjs",
+    "asset:assemble": "python3 scripts/assemble-atlas.py",
+    "promo:prepare": "node scripts/prepare-promo-assets.mjs",
+    "asset:build": "npm run asset:render && npm run asset:assemble && npm run promo:prepare",
+    "promo:check": "node scripts/hyperframes.mjs check promo --no-craft --no-browser-gpu --no-cache --json",
+    "promo:render": "node scripts/hyperframes.mjs render promo --output renders/deck-of-doom-cleave-promo.mp4 --fps 30 --quality delivery --workers 1 --no-browser-gpu",
+    "prototype": "npm run asset:build && npm run promo:check && npm run promo:render"
+  },
+  "devDependencies": {
+    "@ffprobe-installer/linux-x64": "5.2.0",
+    "@motion-canvas/2d": "3.17.2",
+    "@motion-canvas/core": "3.17.2",
+    "@motion-canvas/ui": "3.17.2",
+    "@motion-canvas/vite-plugin": "3.17.2",
+    "@sparticuz/chromium": "158.0.1",
+    "ffmpeg-static-electron-v5-linux-x64": "5.2.5",
+    "gsap": "3.14.2",
+    "hyperframes": "0.10.58",
+    "puppeteer-core": "26.0.0",
+    "typescript": "5.8.3",
+    "vite": "5.4.20"
+  }
+}

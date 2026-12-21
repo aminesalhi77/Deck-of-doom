@@ -30,11 +30,23 @@ func _initialize() -> void:
 	var before_upgrades: Dictionary = failing.upgrades.duplicate()
 	_check(not failing.upgrade_artifact("ash_blade") and failing.coins == 99 and failing.upgrades == before_upgrades, "failed upgrade refunds coins and level")
 	_check(not failing.set_reduced_motion(true) and not failing.reduced_motion, "failed settings save rolls back")
+	_check(not failing.mark_opening_seen() and not failing.opening_seen, "failed opening-seen save rolls back")
 	_check(failing.mark_stage_won(0) == 0 and failing.completed == 0 and failing.coins == 99, "failed victory save rolls back progress and reward")
+	# Seed the event's prerequisite to isolate the one-time non-battle claim transaction.
+	failing.campaign_cleared["forest_entry"] = true
+	failing.completed = 1
+	var failed_event: Dictionary = failing.resolve_campaign_node(9, "aid")
+	_check(not bool(failed_event.get("ok", false)) and not failing.campaign_cleared.has("forest_north")
+			and failing.completed == 1 and failing.coins == 99, "failed event save rolls back its clear and coin reward")
 	var restored = GAME.new()
 	restored.save_path = TEST_SAVE
 	restored.load_save()
 	_check(restored.coins == 42 and not restored.save_blocked, "previous save can be loaded")
+	_check(restored.mark_opening_seen(), "opening completion saves successfully")
+	var opening_reload = GAME.new()
+	opening_reload.save_path = TEST_SAVE
+	opening_reload.load_save()
+	_check(opening_reload.opening_seen, "opening completion survives restart")
 	var file := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
 	file.store_string("{broken json")
 	file.close()

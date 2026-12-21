@@ -16,6 +16,7 @@ const BURSTS := {
 	"frost": preload("res://assets/production/fx/burst-frost.png"),
 	"lightning": preload("res://assets/production/fx/burst-lightning.png"),
 	"poison": preload("res://assets/production/fx/burst-poison.png"),
+	"cleave": preload("res://assets/production/fx/burst-cleave.png"),
 }
 const SPARK := preload("res://assets/production/fx/hit-spark.png")
 const STAR := preload("res://assets/production/fx/star-burst.png")
@@ -70,6 +71,8 @@ const POOL_DISSOLVE := 4
 const FRAME_GLOW_SHADER := preload("res://shaders/frame_glow.gdshader")
 const GLOW_TEX := preload("res://assets/production/fx/fx-glow-steel.png")
 const SPARK_TEX := preload("res://assets/production/fx/fx-spark.png")
+const UI_PING_RING := preload("res://assets/production/fx/fx-ring.png")
+const POOL_PINGS := 12
 
 var game = null
 
@@ -78,6 +81,7 @@ var _bursts: Array = []
 var _coins: Array = []
 var _texts: Array = []
 var _glows: Array = []
+var _pings: Array = []
 var _dissolves: Array = []
 var _flights: Array = []
 var _shake_native: Object = null
@@ -182,6 +186,16 @@ func _build_pools() -> void:
 		s.material = _glow_mat
 		add_child(s)
 		_glows.append(s)
+	for i in range(POOL_PINGS):
+		var s := Sprite2D.new()
+		s.visible = false
+		s.z_index = 7
+		s.texture = UI_PING_RING
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		s.material = mat
+		add_child(s)
+		_pings.append(s)
 	_frame_mat = ShaderMaterial.new()
 	_frame_mat.shader = FRAME_GLOW_SHADER
 	for i in range(POOL_DISSOLVE):
@@ -219,6 +233,7 @@ func _process(delta: float) -> void:
 		_time += delta
 	_update_flights(delta)
 	_update_bursts(delta)
+	_update_pings(delta)
 	_update_shake(delta)
 	_update_glows(delta)
 	_update_frame_beams()
@@ -237,7 +252,7 @@ func _process(delta: float) -> void:
 # --- Public FX entry points -------------------------------------------------
 
 func burst(kind: String, pos: Vector2, scale := 1.0) -> void:
-	# Elemental bursts play a 4-frame strip; combat sprites show one frame.
+	# Every registered burst strip plays four frames; symbols stay on one frame.
 	var sprite: Sprite2D = _pop(_bursts)
 	if sprite == null:
 		return
@@ -368,6 +383,24 @@ func projectile(from: Vector2, to: Vector2, kind: String, done: Callable = Calla
 	_burst_life.erase(sprite)
 
 
+func ping(pos: Vector2, tint: Color, size := 96.0, duration := 0.38) -> void:
+	# A restrained selection/confirmation echo for non-combat screens. This is
+	# a presentation-only ring, pooled separately from combat bursts.
+	if _reduced() or size <= 0.0:
+		return
+	var sprite: Sprite2D = _pop(_pings)
+	if sprite == null:
+		return
+	sprite.texture = UI_PING_RING
+	sprite.position = pos
+	sprite.scale = Vector2.ONE * (size / 512.0 * 0.42)
+	sprite.modulate = Color(tint, 0.8)
+	sprite.visible = true
+	_ping_life[sprite] = {
+		"t": 0.0, "dur": maxf(0.08, duration), "size": size, "tint": tint,
+	}
+
+
 func glow(kind: String, pos: Vector2, size := 220.0, duration := 0.9) -> void:
 	var sprite: Sprite2D = null
 	for s in _glows:
@@ -467,13 +500,14 @@ func shake_offset() -> Vector2:
 
 
 func clear_all() -> void:
-	for s in _bursts + _coins + _glows + _dissolves:
+	for s in _bursts + _coins + _glows + _pings + _dissolves:
 		s.visible = false
 	for t in _texts:
 		t.visible = false
 	_flights.clear()
 	_burst_life.clear()
 	_glow_life.clear()
+	_ping_life.clear()
 	_dissolve_life.clear()
 	if _shake_native != null:
 		_shake_native.clear()
@@ -488,6 +522,7 @@ func clear_all() -> void:
 
 var _burst_life: Dictionary = {}
 var _glow_life: Dictionary = {}
+var _ping_life: Dictionary = {}
 var _dissolve_life: Dictionary = {}
 
 
@@ -724,6 +759,27 @@ func _update_glows(delta: float) -> void:
 		var s := base * (0.6 + 0.55 * minf(t * 3.0, 1.0))
 		sprite.scale = Vector2.ONE * s
 		sprite.modulate = Color(1, 1, 1, (1.0 - t) * 0.95)
+
+
+func _update_pings(delta: float) -> void:
+	if _reduced():
+		for sprite in _pings:
+			sprite.visible = false
+		_ping_life.clear()
+		return
+	for sprite in _pings.duplicate():
+		if not sprite.visible or not _ping_life.has(sprite):
+			continue
+		var life: Dictionary = _ping_life[sprite]
+		life["t"] = float(life["t"]) + delta
+		var t := clampf(float(life["t"]) / float(life["dur"]), 0.0, 1.0)
+		var eased := 1.0 - pow(1.0 - t, 3.0)
+		var diameter := float(life["size"])
+		sprite.scale = Vector2.ONE * (diameter / 512.0 * lerpf(0.42, 1.08, eased))
+		sprite.modulate = Color(life["tint"], 0.78 * pow(1.0 - t, 1.25))
+		if t >= 1.0:
+			sprite.visible = false
+			_ping_life.erase(sprite)
 
 
 func _update_dissolves(delta: float) -> void:

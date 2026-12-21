@@ -12,6 +12,9 @@ func _run() -> void:
 	await process_frame
 	desktop.game = GAME.new()
 	desktop.game.save_path = "user://deck_of_doom_summon_ui_test.json"
+	desktop.fx.game = desktop.game
+	desktop.opening_intro_active = false
+	desktop.opening_intro_closing = false
 	desktop.transitions_enabled = false
 	_check(desktop.summon_viewport != null and desktop.summon_gate != null, "3D gate scene builds at startup")
 	_check(desktop.summon_viewport.get_child_count() >= 2, "gate viewport contains gate and camera")
@@ -55,6 +58,12 @@ func _run() -> void:
 	desktop.game.tokens = 0
 	desktop._desktop_click(Vector2(800, 860))
 	_check(desktop.notice != "" and desktop.summon_phase == "idle" and desktop.game.summon_count == 0, "insufficient funds refuses the rite")
+	_check(desktop.fx._ping_life.is_empty(), "failed summon does not emit success feedback")
+	var failed_spend_visible := false
+	for label in desktop.fx._texts:
+		if label.visible and label.text == "-10 TOKENS":
+			failed_spend_visible = true
+	_check(not failed_spend_visible, "failed summon does not show a token debit")
 	# Exact funds: commit happens before the reveal phase begins.
 	desktop.game.coins = 100
 	desktop.game.tokens = 100
@@ -62,6 +71,11 @@ func _run() -> void:
 	_check(desktop.game.summon_count == 1, "receipt commits during the channel phase")
 	_check(desktop.summon_phase == "channel", "channel phase plays after commit")
 	_check(desktop.summon_reveal_i == 0, "reveal has not started during channel")
+	var summon_spend_visible := false
+	for label in desktop.fx._texts:
+		if label.visible and label.text == "-10 TOKENS":
+			summon_spend_visible = true
+	_check(summon_spend_visible, "a committed pull shows its exact token spend")
 	# Advance the channel: camera dollies in, light ramps, vortex time advances.
 	var cam_z_idle: float = desktop.summon_camera.position.z
 	var vortex_t0: float = desktop.summon_vortex_time
@@ -89,11 +103,18 @@ func _run() -> void:
 	_check(desktop.summon_phase == "idle", "close returns the rite to idle")
 	_check(desktop.summon_arrivals.is_empty(), "close clears arrival state")
 	_check(desktop.summon_shock_t >= desktop.SUMMON_SHOCK_TIME, "burst parked after close")
-	# Reduced motion: instant reveal, no flash.
+	# Reduced motion: instant reveal, no flash or travelling UI ring.
+	desktop.fx.clear_all()
 	desktop.game.reduced_motion = true
 	desktop.game.coins = 100
 	desktop._desktop_click(Vector2(800, 860))
 	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == desktop.summon_receipt["results"].size(), "reduced motion reveals instantly")
+	_check(desktop.fx._ping_life.is_empty(), "reduced motion suppresses summon button pings")
+	var reduced_spend_static := false
+	for label in desktop.fx._texts:
+		if label.visible and label.text == "-10 TOKENS" and label.rise == 0.0 and not label.pop:
+			reduced_spend_static = true
+	_check(reduced_spend_static, "reduced motion keeps the spend cue static")
 	_check(desktop.summon_flash == 0.0, "reduced motion skips the flash")
 	_check(desktop.summon_shock_t >= desktop.SUMMON_SHOCK_TIME, "reduced motion skips the burst")
 	_check(desktop.summon_arrivals.size() == desktop.summon_receipt["results"].size(), "reduced motion lands cards instantly")
@@ -154,12 +175,32 @@ func _run() -> void:
 	desktop._desktop_click(Vector2(1200, 1010))
 	_check(desktop.modal == "shop", "nav opens the market")
 	desktop.game.coins = 200
-	desktop._desktop_click(Vector2(500, 690))
+	desktop.fx.clear_all()
+	var ember_buy_pos: Vector2 = desktop._market_buy_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_click(ember_buy_pos)
 	_check(desktop.game.artifacts_owned.has("ember_idol") and desktop.game.coins == 20, "market buy commits from the screen")
 	_check("acquired" in desktop.notice, "market confirms the purchase")
-	desktop._desktop_click(Vector2(1050, 690))
+	_check(desktop.fx._ping_life.size() == 1, "committed market purchase emits its confirmation")
+	_check(desktop.shop_fx_index == 0, "committed market purchase starts its card flourish")
+	desktop.game.reduced_motion = true
+	desktop._update_shop_fx(0.01)
+	_check(desktop.shop_fx_index == -1, "enabling reduced motion cancels the active market flourish")
+	desktop.game.reduced_motion = false
+	desktop.fx.clear_all()
+	var tide_buy_pos: Vector2 = desktop._market_buy_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_click(tide_buy_pos)
 	_check(not desktop.game.artifacts_owned.has("tide_charm"), "market refuses a purchase without funds")
 	_check("Not enough" in desktop.notice, "market explains the refusal")
+	_check(desktop.fx._ping_life.is_empty(), "failed market purchase emits no success confirmation")
+	desktop.game.reduced_motion = true
+	desktop.game.coins = 1000
+	desktop.fx.clear_all()
+	desktop._desktop_click(tide_buy_pos)
+	_check(desktop.game.artifacts_owned.has("tide_charm") and "acquired" in desktop.notice,
+			"reduced motion retains the committed market confirmation")
+	_check(desktop.fx._ping_life.is_empty() and desktop.shop_fx_index == -1,
+			"reduced motion keeps the market confirmation static")
+	desktop.game.reduced_motion = false
 	# Deck filters round-trip through the new screen.
 	desktop._desktop_click(Vector2(700, 1010))
 	_check(desktop.modal == "deck", "nav opens the deck")

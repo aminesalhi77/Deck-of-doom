@@ -81,13 +81,65 @@ const UNITS = [
 	{"id": "sentinel", "category": "ABYSS", "name": "Mist Sentinel", "strength": 10, "type": "melee", "rarity": "common"},
 	{"id": "hunter", "category": "SWAMP", "name": "Marsh Hunter", "strength": 9, "type": "ranged", "element": "fire", "rarity": "rare"},
 ]
+const CAMPAIGN_BIOMES = [
+	{"id": "CITY", "name": "Crownfall City", "subtitle": "A broken capital still guards its last lanterns.", "tint": "d9b978", "shade": "252c2b", "pattern": "city", "foes": "Crown Guard", "elements": ["lightning", "poison", "fire"]},
+	{"id": "WASTELAND", "name": "The Ashen Expanse", "subtitle": "Wind-carved ruins lead toward a crown of cinders.", "tint": "e58e65", "shade": "302522", "pattern": "waste", "foes": "Ashbound Raider", "elements": ["fire", "poison", "lightning"]},
+	{"id": "FOREST", "name": "Greenwake Wilds", "subtitle": "Old roots braid over paths that never stay still.", "tint": "91bf82", "shade": "202d26", "pattern": "forest", "foes": "Rootbound Stalker", "elements": ["poison", "frost", "fire"]},
+	{"id": "DESERT", "name": "The Glasswind Desert", "subtitle": "A sea of shifting dunes hides the old roads.", "tint": "dfbd73", "shade": "302b20", "pattern": "desert", "foes": "Glasswind Nomad", "elements": ["fire", "lightning", "poison"]},
+	{"id": "MOUNTAIN", "name": "Stormpeak Range", "subtitle": "Thin air and old thunder guard every pass.", "tint": "8eb7d1", "shade": "202a33", "pattern": "mountain", "foes": "Cragwatch Raider", "elements": ["frost", "lightning", "fire"]},
+	{"id": "SWAMP", "name": "Mirefen Marshes", "subtitle": "The fen keeps every name swallowed by its waters.", "tint": "a6c47d", "shade": "252d23", "pattern": "swamp", "foes": "Mirefen Warden", "elements": ["poison", "frost", "lightning"]},
+	{"id": "TEMPLE", "name": "Dawnspire Sanctum", "subtitle": "A pilgrimage through a city of sealed bells.", "tint": "edd38a", "shade": "302b24", "pattern": "temple", "foes": "Sunveil Disciple", "elements": ["fire", "lightning", "frost"]},
+	{"id": "CRYPT", "name": "Boneveil Necropolis", "subtitle": "Candles gutter where the dead remember the way.", "tint": "b49acb", "shade": "282333", "pattern": "crypt", "foes": "Gravebound Keeper", "elements": ["poison", "frost", "fire"]},
+	{"id": "ISLAND", "name": "Blacktide Isles", "subtitle": "Salt roads and reef gates split the storm-dark sea.", "tint": "72c6c7", "shade": "1d3033", "pattern": "island", "foes": "Blacktide Marauder", "elements": ["frost", "lightning", "poison"]},
+	{"id": "ABYSS", "name": "The Gloam Abyss", "subtitle": "The last road descends beneath the world's edge.", "tint": "b39ce8", "shade": "292238", "pattern": "abyss", "foes": "Gloam-Touched", "elements": ["fire", "frost", "poison", "lightning"]},
+]
+const CAMPAIGN_NODES_PER_BIOME := 4
+const CAMPAIGN_ROUTE_LABELS := ["TRAILHEAD", "NORTH PATH", "SOUTH PATH", "GUARDIAN"]
+const CAMPAIGN_TREASURE_BASE := 100
+const CAMPAIGN_REST_BASE := 35
+const CAMPAIGN_EVENT_AID_BASE := 30
+const CAMPAIGN_EVENT_TOLL_BASE := 80
 const STAGES = [
-	{"name": "The Broken Road", "subtitle": "The first crossing", "hero": 10, "units": [5, 6, 5, 7, 6, 6, 7, 8]},
-	{"name": "Lantern Keep", "subtitle": "Through the old gates", "hero": 14, "units": [7, 8, 7, 9, 8, 8, 9, 10]},
-	{"name": "The Hollow Court", "subtitle": "The guardian awaits", "hero": 18, "units": [9, 9, 10, 9, 10, 11, 10, 12]},
-	{"name": "The Drowned Ford", "subtitle": "A crossing under mist", "enemy_elements": {2: "frost", 3: "poison", 6: "lightning"}, "hero": 19, "units": [9, 10, 9, 11, 10, 11, 10, 12]},
-	{"name": "The Ember Vault", "subtitle": "Ash beneath the stone", "enemy_elements": {2: "fire", 3: "fire", 5: "frost", 6: "poison"}, "hero": 20, "units": [10, 10, 11, 10, 11, 12, 11, 13]},
-	{"name": "Throne of Cinders", "subtitle": "The road's last sentinel", "enemy_elements": {2: "fire", 3: "poison", 5: "frost", 6: "lightning"}, "hero": 22, "units": [10, 11, 11, 12, 11, 12, 12, 14]},
+	{"id": "city_entry", "kind": "battle", "biome": "CITY", "route": "entry", "name": "The Broken Road", "subtitle": "The first crossing", "hero": 10, "units": [5, 6, 5, 7, 6, 6, 7, 8], "enemy_hero": "Road Hollow", "enemy_prefix": "Road Hollow", "hero_element": "", "rarity": "common"},
+	{"id": "city_north", "kind": "battle", "biome": "CITY", "route": "north", "name": "Lantern Keep", "subtitle": "Through the old gates", "hero": 14, "units": [7, 8, 7, 9, 8, 8, 9, 10], "enemy_hero": "Keep Watcher", "enemy_prefix": "Lantern Guard", "hero_element": "lightning", "rarity": "uncommon"},
+	{"id": "city_south", "kind": "elite", "elite_bonus": 2, "biome": "CITY", "route": "south", "name": "The Hollow Court", "subtitle": "The guardian awaits", "hero": 18, "units": [9, 9, 10, 9, 10, 11, 10, 12], "enemy_hero": "Court Revenant", "enemy_prefix": "Court Revenant", "hero_element": "lightning", "rarity": "rare"},
+	{"id": "city_boss", "kind": "boss", "biome": "CITY", "route": "boss", "name": "The Drowned Ford", "subtitle": "A crossing under mist", "hero": 19, "units": [9, 10, 9, 11, 10, 11, 10, 12], "enemy_hero": "Drowned Shade", "enemy_prefix": "Drowned Shade", "hero_element": "lightning", "rarity": "rare", "enemy_elements": {2: "frost", 3: "poison", 6: "lightning"}},
+	{"id": "wasteland_entry", "kind": "battle", "biome": "WASTELAND", "route": "entry", "name": "The Ember Vault", "subtitle": "Ash beneath the stone", "hero": 20, "units": [10, 10, 11, 10, 11, 12, 11, 13], "enemy_hero": "Vault Ashling", "enemy_prefix": "Vault Ashling", "hero_element": "fire", "rarity": "rare", "enemy_elements": {2: "fire", 3: "fire", 5: "frost", 6: "poison"}},
+	{"id": "wasteland_north", "kind": "elite", "elite_bonus": 2, "biome": "WASTELAND", "route": "north", "name": "Throne of Cinders", "subtitle": "The road's last sentinel", "hero": 22, "units": [10, 11, 11, 12, 11, 12, 12, 14], "enemy_hero": "Cinder Sentinel", "enemy_prefix": "Cinder Sentinel", "hero_element": "fire", "rarity": "epic", "enemy_elements": {2: "fire", 3: "poison", 5: "frost", 6: "lightning"}},
+	{"id": "wasteland_south", "kind": "treasure", "biome": "WASTELAND", "route": "south", "name": "Ashfall Causeway", "subtitle": "Caravans vanish along the glass-black causeway.", "hero": 22, "units": [11, 12, 10, 13, 12, 14, 13, 15], "enemy_hero": "Ashfall Marauder", "enemy_prefix": "Ashfall Raider", "hero_element": "fire", "rarity": "rare", "enemy_elements": {2: "fire", 5: "poison", 6: "lightning"}},
+	{"id": "wasteland_boss", "kind": "boss", "biome": "WASTELAND", "route": "boss", "name": "The Cinder Regent", "subtitle": "The regent waits beneath a crown of flame.", "hero": 25, "units": [14, 15, 13, 16, 15, 17, 16, 18], "enemy_hero": "The Cinder Regent", "enemy_prefix": "Cinderbound", "hero_element": "fire", "rarity": "rare", "enemy_elements": {2: "fire", 5: "poison", 6: "lightning"}},
+	{"id": "forest_entry", "kind": "battle", "biome": "FOREST", "route": "entry", "name": "Greenwake Trail", "subtitle": "Roots reclaim the trail beyond the city wall.", "hero": 22, "units": [10, 11, 9, 12, 11, 13, 12, 14], "enemy_hero": "Rootwake Scout", "enemy_prefix": "Rootbound Stalker", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "forest_north", "kind": "event", "biome": "FOREST", "route": "north", "name": "Hollowbark Crossing", "subtitle": "A timber fort watches the northern canopy.", "hero": 24, "units": [12, 13, 11, 14, 13, 15, 14, 16], "enemy_hero": "Hollowbark Keeper", "enemy_prefix": "Hollowbark Guard", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "forest_south", "kind": "battle", "biome": "FOREST", "route": "south", "name": "Thornsong Path", "subtitle": "Thorn and mist hide the southern trail.", "hero": 24, "units": [12, 13, 11, 14, 13, 15, 14, 16], "enemy_hero": "Thornsong Stalker", "enemy_prefix": "Thornsong Hunter", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "forest_boss", "kind": "boss", "biome": "FOREST", "route": "boss", "name": "The Oldroot Warden", "subtitle": "The oldest tree stirs beneath the green hush.", "hero": 27, "units": [15, 16, 14, 17, 16, 18, 17, 19], "enemy_hero": "The Oldroot Warden", "enemy_prefix": "Gloamroot", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "desert_entry", "kind": "battle", "biome": "DESERT", "route": "entry", "name": "Glasswind Pass", "subtitle": "Heat-shimmer bends the path ahead.", "hero": 24, "units": [11, 12, 10, 13, 12, 14, 13, 15], "enemy_hero": "Glasswind Seer", "enemy_prefix": "Glasswind Nomad", "hero_element": "fire", "rarity": "epic", "enemy_elements": {2: "fire", 5: "lightning", 6: "poison"}},
+	{"id": "desert_north", "kind": "treasure", "biome": "DESERT", "route": "north", "name": "Saffron Outpost", "subtitle": "A brass outpost clings to the northern ridge.", "hero": 26, "units": [13, 14, 12, 15, 14, 16, 15, 17], "enemy_hero": "Saffron Marshal", "enemy_prefix": "Saffron Guard", "hero_element": "fire", "rarity": "epic", "enemy_elements": {2: "fire", 5: "lightning", 6: "poison"}},
+	{"id": "desert_south", "kind": "rest", "biome": "DESERT", "route": "south", "name": "The Shifting Dunes", "subtitle": "The dunes move when the wind falls silent.", "hero": 26, "units": [13, 14, 12, 15, 14, 16, 15, 17], "enemy_hero": "Dune Wraith", "enemy_prefix": "Dune Stalker", "hero_element": "fire", "rarity": "epic", "enemy_elements": {2: "fire", 5: "lightning", 6: "poison"}},
+	{"id": "desert_boss", "kind": "boss", "biome": "DESERT", "route": "boss", "name": "The Mirage Sultan", "subtitle": "The Sultan's mirage guards the buried well.", "hero": 29, "units": [16, 17, 15, 18, 17, 19, 18, 20], "enemy_hero": "The Mirage Sultan", "enemy_prefix": "Mirage-Bound", "hero_element": "fire", "rarity": "epic", "enemy_elements": {2: "fire", 5: "lightning", 6: "poison"}},
+	{"id": "mountain_entry", "kind": "battle", "biome": "MOUNTAIN", "route": "entry", "name": "Stormpeak Ascent", "subtitle": "A narrow stair winds into high blue air.", "hero": 26, "units": [12, 13, 11, 14, 13, 15, 14, 16], "enemy_hero": "Peakbound Scout", "enemy_prefix": "Peakbound Raider", "hero_element": "frost", "rarity": "epic", "enemy_elements": {2: "frost", 5: "lightning", 6: "fire"}},
+	{"id": "mountain_north", "kind": "elite", "elite_bonus": 3, "biome": "MOUNTAIN", "route": "north", "name": "Cragwatch Hold", "subtitle": "The northern keep watches the storm line.", "hero": 28, "units": [14, 15, 13, 16, 15, 17, 16, 18], "enemy_hero": "Cragwatch Captain", "enemy_prefix": "Cragwatch Guard", "hero_element": "frost", "rarity": "epic", "enemy_elements": {2: "frost", 5: "lightning", 6: "fire"}},
+	{"id": "mountain_south", "kind": "event", "biome": "MOUNTAIN", "route": "south", "name": "Thunder Bridge", "subtitle": "Lightning bridges the southern ravine.", "hero": 28, "units": [14, 15, 13, 16, 15, 17, 16, 18], "enemy_hero": "Stormbridge Duelist", "enemy_prefix": "Stormbridge Warden", "hero_element": "frost", "rarity": "epic", "enemy_elements": {2: "frost", 5: "lightning", 6: "fire"}},
+	{"id": "mountain_boss", "kind": "boss", "biome": "MOUNTAIN", "route": "boss", "name": "The Thunder Titan", "subtitle": "A titan sleeps beneath the peak's crown.", "hero": 31, "units": [17, 18, 16, 19, 18, 20, 19, 21], "enemy_hero": "The Thunder Titan", "enemy_prefix": "Thunderbound", "hero_element": "frost", "rarity": "epic", "enemy_elements": {2: "frost", 5: "lightning", 6: "fire"}},
+	{"id": "swamp_entry", "kind": "battle", "biome": "SWAMP", "route": "entry", "name": "Mirefen Crossing", "subtitle": "Black water parts around a half-sunken road.", "hero": 28, "units": [13, 14, 12, 15, 14, 16, 15, 17], "enemy_hero": "Mirefen Lookout", "enemy_prefix": "Mirefen Warden", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "lightning"}},
+	{"id": "swamp_north", "kind": "rest", "biome": "SWAMP", "route": "north", "name": "The Sunken Bell", "subtitle": "A bell tolls below the northern reed beds.", "hero": 30, "units": [15, 16, 14, 17, 16, 18, 17, 19], "enemy_hero": "Bell-Ringer", "enemy_prefix": "Bell Keeper", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "lightning"}},
+	{"id": "swamp_south", "kind": "battle", "biome": "SWAMP", "route": "south", "name": "The Reed Maze", "subtitle": "The southern maze shifts with each step.", "hero": 30, "units": [15, 16, 14, 17, 16, 18, 17, 19], "enemy_hero": "Reedmaze Hunter", "enemy_prefix": "Reedmaze Stalker", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "lightning"}},
+	{"id": "swamp_boss", "kind": "boss", "biome": "SWAMP", "route": "boss", "name": "The Mire Sovereign", "subtitle": "The mire sovereign rises from the drowned throne.", "hero": 33, "units": [18, 19, 17, 20, 19, 21, 20, 22], "enemy_hero": "The Mire Sovereign", "enemy_prefix": "Mirebound", "hero_element": "poison", "rarity": "epic", "enemy_elements": {2: "poison", 5: "frost", 6: "lightning"}},
+	{"id": "temple_entry", "kind": "battle", "biome": "TEMPLE", "route": "entry", "name": "Pilgrim's Steps", "subtitle": "Pilgrim stones climb toward the first gate.", "hero": 30, "units": [14, 15, 13, 16, 15, 17, 16, 18], "enemy_hero": "Pilgrim Guard", "enemy_prefix": "Pilgrim Shade", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "lightning", 6: "frost"}},
+	{"id": "temple_north", "kind": "event", "biome": "TEMPLE", "route": "north", "name": "Veiled Sanctuary", "subtitle": "A veiled sanctuary bars the northern stair.", "hero": 32, "units": [16, 17, 15, 18, 17, 19, 18, 20], "enemy_hero": "Veilbound Priest", "enemy_prefix": "Sunveil Disciple", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "lightning", 6: "frost"}},
+	{"id": "temple_south", "kind": "treasure", "biome": "TEMPLE", "route": "south", "name": "The Censer Hall", "subtitle": "Incense coils through the southern hall.", "hero": 32, "units": [16, 17, 15, 18, 17, 19, 18, 20], "enemy_hero": "Censer Keeper", "enemy_prefix": "Censer Keeper", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "lightning", 6: "frost"}},
+	{"id": "temple_boss", "kind": "boss", "biome": "TEMPLE", "route": "boss", "name": "The Dawn Arbiter", "subtitle": "The arbiter keeps the sanctum's final seal.", "hero": 35, "units": [19, 20, 18, 21, 20, 22, 21, 23], "enemy_hero": "The Dawn Arbiter", "enemy_prefix": "Dawnbound", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "lightning", 6: "frost"}},
+	{"id": "crypt_entry", "kind": "battle", "biome": "CRYPT", "route": "entry", "name": "Boneveil Gate", "subtitle": "A bone arch marks the silent descent.", "hero": 32, "units": [15, 16, 14, 17, 16, 18, 17, 19], "enemy_hero": "Boneveil Sentry", "enemy_prefix": "Boneveil Keeper", "hero_element": "poison", "rarity": "legendary", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "crypt_north", "kind": "elite", "elite_bonus": 3, "biome": "CRYPT", "route": "north", "name": "Candleless Hall", "subtitle": "Candleless halls open along the northern wall.", "hero": 34, "units": [17, 18, 16, 19, 18, 20, 19, 21], "enemy_hero": "Grave Cantor", "enemy_prefix": "Grave Cantor", "hero_element": "poison", "rarity": "legendary", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "crypt_south", "kind": "rest", "biome": "CRYPT", "route": "south", "name": "The Mourner's Walk", "subtitle": "The mourners' path curls through old names.", "hero": 34, "units": [17, 18, 16, 19, 18, 20, 19, 21], "enemy_hero": "Mourner's Shade", "enemy_prefix": "Mourner's Shade", "hero_element": "poison", "rarity": "legendary", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "crypt_boss", "kind": "boss", "biome": "CRYPT", "route": "boss", "name": "The Crypt Regent", "subtitle": "The crypt regent waits beyond the final door.", "hero": 37, "units": [20, 21, 19, 22, 21, 23, 22, 24], "enemy_hero": "The Crypt Regent", "enemy_prefix": "Gravebound", "hero_element": "poison", "rarity": "legendary", "enemy_elements": {2: "poison", 5: "frost", 6: "fire"}},
+	{"id": "island_entry", "kind": "battle", "biome": "ISLAND", "route": "entry", "name": "Blacktide Shoals", "subtitle": "Black surf breaks over the first shoal.", "hero": 34, "units": [16, 17, 15, 18, 17, 19, 18, 20], "enemy_hero": "Shoal Reaver", "enemy_prefix": "Shoal Reaver", "hero_element": "frost", "rarity": "legendary", "enemy_elements": {2: "frost", 5: "lightning", 6: "poison"}},
+	{"id": "island_north", "kind": "battle", "biome": "ISLAND", "route": "north", "name": "Coral Crown", "subtitle": "A coral crown marks the northern reef.", "hero": 36, "units": [18, 19, 17, 20, 19, 21, 20, 22], "enemy_hero": "Coral Sentinel", "enemy_prefix": "Coral Guard", "hero_element": "frost", "rarity": "legendary", "enemy_elements": {2: "frost", 5: "lightning", 6: "poison"}},
+	{"id": "island_south", "kind": "event", "biome": "ISLAND", "route": "south", "name": "The Drowned Causeway", "subtitle": "The southern causeway sinks with the tide.", "hero": 36, "units": [18, 19, 17, 20, 19, 21, 20, 22], "enemy_hero": "Tideway Corsair", "enemy_prefix": "Tideway Corsair", "hero_element": "frost", "rarity": "legendary", "enemy_elements": {2: "frost", 5: "lightning", 6: "poison"}},
+	{"id": "island_boss", "kind": "boss", "biome": "ISLAND", "route": "boss", "name": "The Tide King", "subtitle": "The tide king commands the storm-lit deep.", "hero": 39, "units": [21, 22, 20, 23, 22, 24, 23, 25], "enemy_hero": "The Tide King", "enemy_prefix": "Blacktide", "hero_element": "frost", "rarity": "legendary", "enemy_elements": {2: "frost", 5: "lightning", 6: "poison"}},
+	{"id": "abyss_entry", "kind": "battle", "biome": "ABYSS", "route": "entry", "name": "The Last Lantern", "subtitle": "One lantern burns at the world's edge.", "hero": 36, "units": [17, 18, 16, 19, 18, 20, 19, 21], "enemy_hero": "Gloam Watcher", "enemy_prefix": "Gloam-Touched", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "frost", 6: "poison"}},
+	{"id": "abyss_north", "kind": "treasure", "biome": "ABYSS", "route": "north", "name": "Shattered Spire", "subtitle": "The shattered spire pierces a colorless sky.", "hero": 38, "units": [19, 20, 18, 21, 20, 22, 21, 23], "enemy_hero": "Spire Revenant", "enemy_prefix": "Spire Revenant", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "frost", 6: "poison"}},
+	{"id": "abyss_south", "kind": "elite", "elite_bonus": 3, "biome": "ABYSS", "route": "south", "name": "The Unmoored Gate", "subtitle": "The last gate drifts above the void.", "hero": 38, "units": [19, 20, 18, 21, 20, 22, 21, 23], "enemy_hero": "Unmoored Knight", "enemy_prefix": "Unmoored Knight", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "frost", 6: "poison"}},
+	{"id": "abyss_boss", "kind": "boss", "biome": "ABYSS", "route": "boss", "name": "Heart of the Gloam", "subtitle": "The heart of the Gloam waits below.", "hero": 41, "units": [22, 23, 21, 24, 23, 25, 24, 26], "enemy_hero": "The Gloam Heart", "enemy_prefix": "Abyssal Echo", "hero_element": "fire", "rarity": "legendary", "enemy_elements": {2: "fire", 5: "frost", 6: "poison"}},
 ]
 
 # The Ashen Circuit: three fixed exhibition bouts with fixed purses.
@@ -544,7 +596,7 @@ const SUMMON_UNITS = [
 	{"id": "peak_raider", "category": "MOUNTAIN", "name": "Peak Raider", "strength": 11, "type": "ranged", "element": "lightning", "rarity": "rare"},
 ]
 # Original provisional summon values; disclosed in the UI and GAME_RULES.md.
-const SAVE_VERSION := 4
+const SAVE_VERSION := 6
 const SUMMON_COST_ONE := 100
 const SUMMON_COST_TEN := 900
 # Pass-10 (C): four sigil banners, each with its own featured tier, its own
@@ -573,11 +625,16 @@ const RARITY_ORDER := ["common", "uncommon", "rare", "epic", "legendary"]
 const SUMMON_HISTORY_LIMIT := 12
 const MAX_ARTIFACTS_PER_CARD = 6
 const MAX_UPGRADE = 3
+const CAMPAIGN_BATTLE_FIRST_CLEAR_BASE := 60
+const CAMPAIGN_BATTLE_NODE_BONUS := 30
+const CAMPAIGN_BATTLE_STAR_BONUS := 10
 const REPLAY_REWARD = 20
 
 var save_path: String = SAVE_PATH
 var selected: Array = []
+# Number of uniquely cleared campaign nodes (not a linear unlock index).
 var completed: int = 0
+var campaign_cleared: Dictionary = {}
 var coins: int = 0
 var gems: int = 0
 var equipment: Dictionary = {}
@@ -606,6 +663,7 @@ var dungeon_boss_claimed: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var last_save_ok := true
 var reduced_motion := false
+var opening_seen := false                         # first-run cinematic has been completed or skipped
 # Do not overwrite a corrupt or newer-format save without explicit recovery.
 var save_blocked := false
 var load_error := ""
@@ -623,6 +681,7 @@ func _init() -> void:
 func load_save() -> void:
 	save_blocked = false
 	load_error = ""
+	opening_seen = false
 	if not FileAccess.file_exists(save_path):
 		return
 	var file := FileAccess.open(save_path, FileAccess.READ)
@@ -737,8 +796,22 @@ func load_save() -> void:
 				faction_levels[key] = clampi(int(value), 0, FACTION_MAX_LEVEL)
 	if data.get("completed") is float or data.get("completed") is int:
 		completed = clampi(int(data["completed"]), 0, STAGES.size())
+	campaign_cleared = {}
+	if data.get("campaign_cleared") is Dictionary:
+		for node_id in data["campaign_cleared"]:
+			if data["campaign_cleared"][node_id] is bool and data["campaign_cleared"][node_id]:
+				if campaign_stage_index(str(node_id)) >= 0:
+					campaign_cleared[str(node_id)] = true
+	# Older saves stored only the sequential cleared count. Map that prefix to
+	# stable node IDs so existing campaign progress opens the connected map.
+	if campaign_cleared.is_empty() and completed > 0:
+		for index in range(mini(completed, STAGES.size())):
+			campaign_cleared[str(STAGES[index]["id"])] = true
+	completed = campaign_cleared.size()
 	if data.get("reduced_motion") is bool:
 		reduced_motion = data["reduced_motion"]
+	if data.get("opening_seen") is bool:
+		opening_seen = data["opening_seen"]
 	if data.get("coins") is float or data.get("coins") is int:
 		coins = clampi(int(data["coins"]), 0, 999999999)
 	if data.get("gems") is float or data.get("gems") is int:
@@ -770,8 +843,10 @@ func save() -> bool:
 	file.store_string(JSON.stringify({
 		"version": SAVE_VERSION,
 		"reduced_motion": reduced_motion,
+		"opening_seen": opening_seen,
 		"selected": selected,
 		"completed": completed,
+		"campaign_cleared": campaign_cleared,
 		"coins": coins,
 		"gems": gems,
 		"tokens": tokens,
@@ -883,6 +958,16 @@ func set_reduced_motion(value: bool) -> bool:
 	reduced_motion = value
 	if not save():
 		reduced_motion = previous
+		return false
+	return true
+
+func mark_opening_seen() -> bool:
+	if opening_seen:
+		return true
+	var previous := opening_seen
+	opening_seen = true
+	if not save():
+		opening_seen = previous
 		return false
 	return true
 
@@ -1076,13 +1161,15 @@ func _snapshot_progress() -> Dictionary:
 		"owned": owned.duplicate(), "artifacts": artifacts_owned.duplicate(),
 		"summon_count": summon_count, "history": summon_history.duplicate(true),
 		"equipment": equipment.duplicate(), "upgrades": upgrades.duplicate(),
-		"selected": selected.duplicate(), "completed": completed, "stars": stars.duplicate(),
+		"selected": selected.duplicate(), "completed": completed,
+		"campaign_cleared": campaign_cleared.duplicate(), "stars": stars.duplicate(),
 		"tokens": tokens, "banner_pity": banner_pity.duplicate(),
 		"daily": daily_claimed, "weekly": weekly_claimed,
 		"sparring_unlocked": sparring_unlocked, "sparring_slots": sparring_slots.duplicate(true),
 		"unit_levels": unit_levels.duplicate(), "faction_levels": faction_levels.duplicate(),
 		"dungeon_progress": dungeon_progress.duplicate(), "dungeon_wins": dungeon_wins.duplicate(),
 		"dungeon_boss_claimed": dungeon_boss_claimed.duplicate(),
+		"opening_seen": opening_seen,
 	}
 
 func _restore_progress(snapshot: Dictionary) -> void:
@@ -1096,6 +1183,7 @@ func _restore_progress(snapshot: Dictionary) -> void:
 	upgrades = snapshot["upgrades"]
 	selected = snapshot["selected"]
 	completed = snapshot["completed"]
+	campaign_cleared = snapshot["campaign_cleared"]
 	stars = snapshot["stars"]
 	tokens = snapshot["tokens"]
 	banner_pity = snapshot["banner_pity"]
@@ -1108,6 +1196,7 @@ func _restore_progress(snapshot: Dictionary) -> void:
 	dungeon_progress = snapshot["dungeon_progress"]
 	dungeon_wins = snapshot["dungeon_wins"]
 	dungeon_boss_claimed = snapshot["dungeon_boss_claimed"]
+	opening_seen = bool(snapshot.get("opening_seen", opening_seen))
 
 func _commit_batch(count: int, price: int, ids: Array) -> Dictionary:
 	for id in ids:
@@ -1694,6 +1783,94 @@ func stars_for(units_remaining: int) -> int:
 		return 2
 	return 1
 
+func campaign_stage_index(node_id: String) -> int:
+	for index in range(STAGES.size()):
+		if str(STAGES[index].get("id", "")) == node_id:
+			return index
+	return -1
+
+func campaign_stage_cleared(index: int) -> bool:
+	if index < 0 or index >= STAGES.size():
+		return false
+	return bool(campaign_cleared.get(str(STAGES[index]["id"]), false))
+
+func campaign_stage_kind(index: int) -> String:
+	if index < 0 or index >= STAGES.size():
+		return ""
+	return str(STAGES[index].get("kind", "battle"))
+
+func campaign_stage_is_battle(index: int) -> bool:
+	return campaign_stage_kind(index) in ["battle", "elite", "boss"]
+
+func campaign_stage_is_optional_route(index: int) -> bool:
+	var optional := false
+	if index >= 0 and index < STAGES.size() and not campaign_stage_cleared(index):
+		var route_slot := index % CAMPAIGN_NODES_PER_BIOME
+		if route_slot in [1, 2]:
+			var first := index - route_slot
+			optional = campaign_stage_cleared(first + CAMPAIGN_NODES_PER_BIOME - 1)
+	return optional
+
+func campaign_stage_requirements(index: int) -> Array:
+	if index < 0 or index >= STAGES.size():
+		return []
+	var route_slot := index % CAMPAIGN_NODES_PER_BIOME
+	if index == 0:
+		return []
+	if route_slot == 0:
+		# The next biome's trailhead follows the previous guardian.
+		return [index - 1]
+	if route_slot in [1, 2]:
+		# The two route choices share the biome trailhead.
+		return [index - route_slot]
+	# Either northern or southern route opens the biome guardian.
+	return [index - 2, index - 1]
+
+func campaign_stage_unlocked(index: int) -> bool:
+	if index < 0 or index >= STAGES.size():
+		return false
+	if campaign_stage_cleared(index):
+		return true
+	var requirements := campaign_stage_requirements(index)
+	if requirements.is_empty():
+		return index == 0
+	for requirement in requirements:
+		if campaign_stage_cleared(int(requirement)):
+			return true
+	return false
+
+func campaign_next_stage() -> int:
+	# Prioritize the main road: approach, one route, then guardian. If the
+	# guardian is already clear, surface an optional sibling route before
+	# moving on so post-boss content remains discoverable.
+	var frontier := -1
+	for biome_index in range(CAMPAIGN_BIOMES.size()):
+		var first := biome_index * CAMPAIGN_NODES_PER_BIOME
+		if not campaign_stage_cleared(first):
+			frontier = first if campaign_stage_unlocked(first) else -1
+			break
+		var guardian := first + 3
+		if not campaign_stage_cleared(guardian):
+			if campaign_stage_cleared(first + 1) or campaign_stage_cleared(first + 2):
+				frontier = guardian if campaign_stage_unlocked(guardian) else -1
+			elif campaign_stage_unlocked(first + 1):
+				frontier = first + 1
+			elif campaign_stage_unlocked(first + 2):
+				frontier = first + 2
+			break
+		for route_index in range(first + 1, first + 3):
+			if not campaign_stage_cleared(route_index):
+				frontier = route_index if campaign_stage_unlocked(route_index) else -1
+				break
+		if frontier >= 0:
+			break
+	return frontier
+
+func campaign_main_route_complete() -> bool:
+	if STAGES.is_empty():
+		return false
+	return campaign_stage_cleared(STAGES.size() - 1)
+
 func _dungeon_by_id(id: String) -> Dictionary:
 	for wing in DUNGEON_WINGS:
 		if str(wing.get("id", "")) == id:
@@ -1757,27 +1934,58 @@ func claim_dungeon_victory(id: String, room_index: int) -> Dictionary:
 		"first_clear": first_clear, "boss_clear": is_boss,
 	}
 
+func resolve_campaign_node(index: int, choice: String = "") -> Dictionary:
+	last_save_ok = true
+	var unlocked := campaign_stage_unlocked(index)
+	if save_blocked or not unlocked:
+		var gate_error := "Saving is disabled; campaign actions are unavailable." if save_blocked else "That campaign node is still sealed."
+		return {"ok": false, "error": gate_error}
+	var kind := campaign_stage_kind(index)
+	if campaign_stage_is_battle(index):
+		return {"ok": false, "error": "This node must be cleared in battle."}
+	if campaign_stage_cleared(index):
+		return {"ok": true, "first_clear": false, "reward": 0, "kind": kind}
+	var choice_required := kind == "event" and choice not in ["aid", "toll"]
+	if kind not in ["event", "treasure", "rest"] or choice_required:
+		var node_error := "Choose how to resolve this event." if choice_required else "Unknown campaign node type."
+		return {"ok": false, "choice_required": choice_required, "error": node_error}
+	var biome_index := int(index / CAMPAIGN_NODES_PER_BIOME)
+	var reward := 0
+	match kind:
+		"treasure":
+			reward = CAMPAIGN_TREASURE_BASE + biome_index * 10
+		"rest":
+			reward = CAMPAIGN_REST_BASE + biome_index * 5
+		"event":
+			reward = CAMPAIGN_EVENT_AID_BASE + biome_index * 5 if choice == "aid" else CAMPAIGN_EVENT_TOLL_BASE + biome_index * 10
+	var snapshot := _snapshot_progress()
+	campaign_cleared[str(STAGES[index]["id"])] = true
+	completed = campaign_cleared.size()
+	coins = mini(999999999, coins + reward)
+	if not save():
+		_restore_progress(snapshot)
+		return {"ok": false, "error": "Could not save; the campaign action was rolled back."}
+	return {"ok": true, "first_clear": true, "reward": reward, "kind": kind, "choice": choice}
+
 func mark_stage_won(index: int, units_remaining: int = -1) -> int:
 	last_save_ok = true
-	if index < 0 or index >= STAGES.size() or index > completed:
+	if not campaign_stage_is_battle(index) or not campaign_stage_unlocked(index):
 		return 0
-	var old_completed := completed
-	var old_coins := coins
-	var old_stars := stars.duplicate()
+	var snapshot := _snapshot_progress()
 	var earned: int = stars_for(units_remaining)
-	var first_clear := index == completed
+	var first_clear := not campaign_stage_cleared(index)
 	var reward := REPLAY_REWARD
 	if first_clear:
-		# First clear pays base plus 10 per star above the first.
-		reward = 60 + index * 30 + 10 * (earned - 1)
-		completed += 1
+		# Original project balance: first clear pays base plus 10 per extra star.
+		reward = CAMPAIGN_BATTLE_FIRST_CLEAR_BASE + index * CAMPAIGN_BATTLE_NODE_BONUS \
+				+ CAMPAIGN_BATTLE_STAR_BONUS * (earned - 1)
+		campaign_cleared[str(STAGES[index]["id"])] = true
+		completed = campaign_cleared.size()
 	coins = mini(999999999, coins + reward)
 	var key := str(index)
 	stars[key] = maxi(int(stars.get(key, 0)), earned)
 	if not save():
-		completed = old_completed
-		coins = old_coins
-		stars = old_stars
+		_restore_progress(snapshot)
 		return 0
 	return reward
 
