@@ -255,11 +255,41 @@ func _run() -> void:
 	desktop._build_shop_showcases()
 	desktop._sync_viewport_updates()
 	var showcase_materials_start_on_fallback: bool = not desktop.shop_showcases.is_empty()
+	var showcase_pedestals_materialized: bool = not desktop.shop_showcases.is_empty()
+	var showcase_pedestals_stay_dark: bool = not desktop.shop_showcases.is_empty()
+	var showcase_lights_are_bounded: bool = not desktop.shop_showcases.is_empty()
 	for showcase_value in desktop.shop_showcases:
 		var showcase: Dictionary = showcase_value
 		var icon_material := showcase.get("icon_material") as StandardMaterial3D
 		showcase_materials_start_on_fallback = showcase_materials_start_on_fallback \
 				and icon_material != null and icon_material.albedo_texture == desktop.ICONS["shop"]
+		var pedestal_root := showcase.get("pedestal_root") as Node3D
+		var pedestal_material := showcase.get("pedestal_material") as StandardMaterial3D
+		var pedestal_mesh_count := 0
+		var pedestal_overrides_match := pedestal_root != null and pedestal_material != null
+		if pedestal_root is MeshInstance3D and pedestal_material != null:
+			pedestal_mesh_count += 1
+			pedestal_overrides_match = (pedestal_root as MeshInstance3D).material_override == pedestal_material
+		if pedestal_root != null and pedestal_material != null:
+			for mesh_value in pedestal_root.find_children("*", "MeshInstance3D", true, false):
+				var mesh_node := mesh_value as MeshInstance3D
+				if mesh_node != null:
+					pedestal_mesh_count += 1
+					pedestal_overrides_match = pedestal_overrides_match \
+							and mesh_node.material_override == pedestal_material
+		var pedestal_color := pedestal_material.albedo_color if pedestal_material != null else Color.WHITE
+		showcase_pedestals_materialized = showcase_pedestals_materialized \
+				and pedestal_mesh_count > 0 and pedestal_overrides_match
+		showcase_pedestals_stay_dark = showcase_pedestals_stay_dark \
+				and pedestal_color.r < 0.35 and pedestal_color.g < 0.4 and pedestal_color.b < 0.45
+		var warm_light := showcase.get("warm_light") as OmniLight3D
+		var cool_light := showcase.get("cool_light") as OmniLight3D
+		showcase_lights_are_bounded = showcase_lights_are_bounded \
+				and warm_light != null and cool_light != null \
+				and warm_light.light_energy <= 1.35 and cool_light.light_energy <= 0.95
+	_check(showcase_pedestals_materialized and showcase_pedestals_stay_dark
+			and showcase_lights_are_bounded,
+			"Market pedestal GLBs receive a dark-stone override and restrained warm/cool lights instead of washing to pale material")
 	var showcase_icons_refreshed := false
 	for _showcase_icon_wait in range(600):
 		desktop._poll_async_textures()
@@ -287,23 +317,28 @@ func _run() -> void:
 				and showcase_view.render_target_update_mode == SubViewport.UPDATE_ONCE
 		showcase_worlds_isolated = showcase_worlds_isolated \
 				and showcase_view != null and showcase_view.own_world_3d
-	await RenderingServer.frame_post_draw
-	var showcase_view_images_distinct: bool = not desktop.shop_showcases.is_empty()
-	var showcase_image_signatures := {}
-	for showcase_value in desktop.shop_showcases:
-		var showcase: Dictionary = showcase_value
-		var showcase_view := showcase.get("view") as SubViewport
-		var view_texture := showcase_view.get_texture() as Texture2D if showcase_view != null else null
-		var view_image: Image = view_texture.get_image() if view_texture != null else null
-		var image_signature := view_image.get_data().hex_encode() if view_image != null else ""
-		showcase_view_images_distinct = showcase_view_images_distinct \
-				and not image_signature.is_empty() \
-				and not showcase_image_signatures.has(image_signature)
-		showcase_image_signatures[image_signature] = true
+	var showcase_view_images_distinct := false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		showcase_view_images_distinct = not desktop.shop_showcases.is_empty()
+		var showcase_image_signatures := {}
+		for showcase_value in desktop.shop_showcases:
+			var showcase: Dictionary = showcase_value
+			var showcase_view := showcase.get("view") as SubViewport
+			var view_texture := showcase_view.get_texture() as Texture2D if showcase_view != null else null
+			var view_image: Image = view_texture.get_image() if view_texture != null else null
+			var image_signature := view_image.get_data().hex_encode() if view_image != null else ""
+			showcase_view_images_distinct = showcase_view_images_distinct \
+					and not image_signature.is_empty() \
+					and not showcase_image_signatures.has(image_signature)
+			showcase_image_signatures[image_signature] = true
+		_check(showcase_view_images_distinct,
+				"Market showcase viewports render distinct relic images")
+	else:
+		print("Skipping Market viewport pixel-signature assertion: headless mode does not draw frame_post_draw")
 	_check(showcase_materials_start_on_fallback and showcase_icons_refreshed
-			and reduced_showcase_viewports_rearmed and showcase_worlds_isolated
-			and showcase_view_images_distinct,
-			"Market 3D showcases replace the lazy fallback, isolate each relic world, and render distinct icons in reduced motion")
+			and reduced_showcase_viewports_rearmed and showcase_worlds_isolated,
+			"Market 3D showcases replace the lazy fallback and isolate each relic world in reduced motion")
 	for showcase_value in desktop.shop_showcases:
 		var showcase: Dictionary = showcase_value
 		var showcase_view := showcase.get("view") as SubViewport
