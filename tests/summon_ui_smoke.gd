@@ -40,10 +40,43 @@ func _run() -> void:
 			vortex_disc = child as MeshInstance3D
 	_check(arch_found, "original GLB portal arch instantiates in the gate")
 	_check(disc_found, "vortex disc carries the portal shader")
+	var arch_parts_are_spatially_separated := false
+	var arch_fills_the_gate := false
+	if desktop.summon_portal_arch != null:
+		var left_shaft := desktop.summon_portal_arch.find_child("PillarShaftL", true, false) as MeshInstance3D
+		var right_shaft := desktop.summon_portal_arch.find_child("PillarShaftR", true, false) as MeshInstance3D
+		var keystone := desktop.summon_portal_arch.find_child("Keystone", true, false) as MeshInstance3D
+		var arch_bounds: AABB = desktop._node_bounds(desktop.summon_portal_arch)
+		arch_parts_are_spatially_separated = left_shaft != null and right_shaft != null \
+				and keystone != null and left_shaft.global_position.x < -1.0 \
+				and right_shaft.global_position.x > 1.0 \
+				and right_shaft.global_position.x - left_shaft.global_position.x > 2.0 \
+				and keystone.global_position.y > 2.0
+		arch_fills_the_gate = arch_bounds.size.x > 3.0 \
+				and arch_bounds.size.y >= 3.55 and arch_bounds.size.y <= 3.65
+	_check(arch_parts_are_spatially_separated and arch_fills_the_gate,
+			"portal GLB places its pillars, raised keystone, and frame across the aperture instead of stacking all meshes at the origin")
+	var portal_face_layers_aligned := false
+	if vortex_disc != null and desktop.summon_portal_arch != null:
+		var authored_inner_ring := desktop.summon_portal_arch.find_child("InnerRing", true, false) as Node3D
+		portal_face_layers_aligned = is_equal_approx(vortex_disc.position.y, desktop.SUMMON_PORTAL_CENTER_Y) \
+				and authored_inner_ring != null \
+				and absf(authored_inner_ring.global_position.y - desktop.SUMMON_PORTAL_CENTER_Y) < 0.05
+		for ring_node in desktop.summon_portal_ring_nodes:
+			if absf(ring_node.rotation.x) > 1.0:
+				portal_face_layers_aligned = portal_face_layers_aligned \
+						and ring_node.position.z > vortex_disc.position.z
+	_check(portal_face_layers_aligned,
+			"vortex, authored rim, and luminous orbit rings align at the camera-facing aperture")
+	var camera_focus_y: float = desktop.summon_camera.position.y \
+			- tan(deg_to_rad(-desktop.summon_camera.rotation_degrees.x)) * desktop.summon_camera.position.z
+	_check(absf(camera_focus_y - desktop.SUMMON_PORTAL_CENTER_Y) < 0.02,
+			"the pitched Summon camera axis meets the aperture center beneath the 2D face overlay")
 	var portal_face_clear := false
 	var portal_scale_ok := false
 	var core_aperture_ok := false
 	var core_translucent := false
+	var core_material_is_tinted := false
 	if vortex_disc != null and desktop.summon_portal_arch != null and desktop.summon_portal_core != null:
 		var arch_bounds: AABB = desktop._node_bounds(desktop.summon_portal_arch)
 		var disc_mesh := vortex_disc.mesh as CylinderMesh
@@ -61,10 +94,16 @@ func _run() -> void:
 				core_translucent = core_material != null \
 						and core_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA \
 						and core_material.albedo_color.a < 0.5
+				var core_tint := core_material.albedo_color if core_material != null else Color.WHITE
+				var tint_spread := maxf(core_tint.r, maxf(core_tint.g, core_tint.b)) \
+						- minf(core_tint.r, minf(core_tint.g, core_tint.b))
+				core_material_is_tinted = core_material != null and tint_spread > 0.18 \
+						and core_material.emission_energy_multiplier <= 0.78
 	_check(portal_face_clear, "vortex face and emissive core sit in front of the arch instead of being occluded")
 	_check(portal_scale_ok, "vortex disc uses the authored readable portal-aperture radius")
 	_check(core_aperture_ok, "the focal core stays small enough to leave the vortex aperture readable")
-	_check(core_translucent, "the emissive core eye allows the portal field to remain visible through it")
+	_check(core_translucent and core_material_is_tinted,
+			"the portal core is a low-energy tier-tinted lens that leaves the vortex visible instead of reading as a white bulb")
 	var shadow_image: Image = desktop.SUMMON_CONTACT_SHADOW.get_image()
 	var shadow_mask_ok := shadow_image != null and shadow_image.get_width() == 512 \
 			and shadow_image.get_height() == 256
@@ -330,11 +369,19 @@ func _run() -> void:
 	# Advance the channel: camera dollies in, light ramps, vortex time advances.
 	var cam_z_idle: float = desktop.summon_camera.position.z
 	var vortex_t0: float = desktop.summon_vortex_time
+	var portal_light_idle := float(desktop._summon_portal_profile().get("light_idle", 0.9))
+	var portal_light_channel := float(desktop._summon_portal_profile().get("light_channel", 3.2))
 	desktop._process(0.5)
 	_check(desktop.summon_phase == "channel", "channel still plays halfway through")
 	desktop._process(0.5)
 	_check(desktop.summon_camera.position.z < cam_z_idle, "camera dollies toward the portal during the channel")
-	_check(desktop.summon_portal_light.light_energy > 2.2, "portal light ramps with the channel")
+	var camera_focus_y_after_dolly: float = desktop.summon_camera.position.y \
+			- tan(deg_to_rad(-desktop.summon_camera.rotation_degrees.x)) * desktop.summon_camera.position.z
+	_check(absf(camera_focus_y_after_dolly - desktop.SUMMON_PORTAL_CENTER_Y) < 0.02,
+			"the channel dolly keeps the aperture center on the camera axis")
+	_check(desktop.summon_portal_light.light_energy > portal_light_idle + 0.1
+			and desktop.summon_portal_light.light_energy < portal_light_channel,
+			"portal light rises above its idle value without blowing past the tier's channel target")
 	_check(desktop.summon_vortex_time > vortex_t0, "vortex time advances with the rite")
 	_check(desktop.summon_phase == "reveal", "reveal follows the channel")
 	_check(desktop.summon_shock_t == 0.0, "portal burst starts with the reveal")

@@ -153,26 +153,26 @@ const SUMMON_PORTAL_PROFILES := {
 	"verdant": {"motif": "leaf", "accent": "d7f5a5", "secondary": "84d59d", "warm": "f4d78f", "stone": "40594a", "inner": "b9f39a",
 		"flow": 0.68, "twist": 1.25, "pattern": 5.0, "gate_spin": 0.13, "ring_spin": 0.20, "camera_offset": -0.08,
 		"mote_amount": 34, "mote_speed": 0.48, "mote_velocity": 0.72, "mote_spread": 22.0, "mote_bias": 1.0, "mote_gravity": 0.82, "ambient_count": 14,
-		"spark_amount": 16, "spark_speed": 0.42, "spark_spread": 48.0, "spark_gravity": 0.0, "anchor_count": 8, "anchor_shape": "orb", "anchor_radius": 1.62,
-		"light_idle": 1.8, "light_channel": 4.8, "light_range": 9.0, "fill_energy": 0.38, "rim_energy": 1.0,
+		"spark_amount": 16, "spark_speed": 0.42, "spark_spread": 48.0, "spark_gravity": 0.0, "anchor_count": 8, "anchor_shape": "orb", "anchor_radius": 1.28,
+		"light_idle": 0.90, "light_channel": 3.2, "light_range": 9.0, "fill_energy": 0.24, "rim_energy": 1.0,
 		"orbit_count": 8, "orbit_speed": 0.10, "orbit_radius": 230.0},
 	"azure": {"motif": "crystal", "accent": "d9f8ff", "secondary": "71bff5", "warm": "a9d9ff", "stone": "3d566b", "inner": "95e7ff",
 		"flow": 0.96, "twist": 1.85, "pattern": 7.0, "gate_spin": -0.10, "ring_spin": 0.28, "camera_offset": 0.12,
 		"mote_amount": 42, "mote_speed": 0.30, "mote_velocity": 0.48, "mote_spread": 8.0, "mote_bias": 0.34, "mote_gravity": -0.12, "ambient_count": 18,
-		"spark_amount": 22, "spark_speed": 0.56, "spark_spread": 18.0, "spark_gravity": -0.08, "anchor_count": 6, "anchor_shape": "crystal", "anchor_radius": 1.80,
-		"light_idle": 2.0, "light_channel": 5.4, "light_range": 10.0, "fill_energy": 0.46, "rim_energy": 1.25,
+		"spark_amount": 22, "spark_speed": 0.56, "spark_spread": 18.0, "spark_gravity": -0.08, "anchor_count": 6, "anchor_shape": "crystal", "anchor_radius": 1.34,
+		"light_idle": 1.0, "light_channel": 3.5, "light_range": 10.0, "fill_energy": 0.28, "rim_energy": 1.25,
 		"orbit_count": 6, "orbit_speed": 0.07, "orbit_radius": 252.0},
 	"violet": {"motif": "sigil", "accent": "eed1ff", "secondary": "b879ea", "warm": "ffc3e9", "stone": "4b3c62", "inner": "cf9eff",
 		"flow": 1.20, "twist": 2.45, "pattern": 9.0, "gate_spin": 0.09, "ring_spin": -0.38, "camera_offset": -0.14,
 		"mote_amount": 38, "mote_speed": 0.62, "mote_velocity": 0.94, "mote_spread": 68.0, "mote_bias": 0.82, "mote_gravity": 0.10, "ambient_count": 12,
-		"spark_amount": 28, "spark_speed": 0.78, "spark_spread": 128.0, "spark_gravity": 0.04, "anchor_count": 9, "anchor_shape": "rune", "anchor_radius": 1.66,
-		"light_idle": 1.9, "light_channel": 5.8, "light_range": 9.5, "fill_energy": 0.42, "rim_energy": 1.55,
+		"spark_amount": 28, "spark_speed": 0.78, "spark_spread": 128.0, "spark_gravity": 0.04, "anchor_count": 9, "anchor_shape": "rune", "anchor_radius": 1.30,
+		"light_idle": 0.95, "light_channel": 3.8, "light_range": 9.5, "fill_energy": 0.27, "rim_energy": 1.55,
 		"orbit_count": 9, "orbit_speed": 0.15, "orbit_radius": 234.0},
 	"rainbow": {"motif": "prism", "accent": "fff0c4", "secondary": "ff8d94", "warm": "fff8ee", "stone": "5a493f", "inner": "fff1b3",
 		"flow": 1.58, "twist": 3.20, "pattern": 11.0, "gate_spin": 0.18, "ring_spin": 0.54, "camera_offset": 0.0,
 		"mote_amount": 52, "mote_speed": 0.86, "mote_velocity": 1.18, "mote_spread": 132.0, "mote_bias": 0.58, "mote_gravity": 0.18, "ambient_count": 24,
-		"spark_amount": 36, "spark_speed": 1.12, "spark_spread": 174.0, "spark_gravity": 0.0, "anchor_count": 12, "anchor_shape": "prism", "anchor_radius": 1.74,
-		"light_idle": 2.2, "light_channel": 7.1, "light_range": 11.0, "fill_energy": 0.58, "rim_energy": 2.0,
+		"spark_amount": 36, "spark_speed": 1.12, "spark_spread": 174.0, "spark_gravity": 0.0, "anchor_count": 12, "anchor_shape": "prism", "anchor_radius": 1.36,
+		"light_idle": 1.1, "light_channel": 4.4, "light_range": 11.0, "fill_energy": 0.36, "rim_energy": 2.0,
 		"orbit_count": 12, "orbit_speed": 0.21, "orbit_radius": 258.0},
 }
 const SUMMON_PORTAL_GLOWS := {
@@ -196,7 +196,11 @@ const SUMMON_REVEAL_SKIP_RECT := Rect2(1440, 866, 190, 50)
 const SUMMON_REVEAL_CLOSE_RECT := Rect2(940, 866, 300, 56)
 const SUMMON_RESULTS_KEYBOARD_HINT_RECT := Rect2(660, 930, 800, 16)
 const SUMMON_VORTEX_RADIUS := 1.02
+const SUMMON_PORTAL_CENTER_Y := 0.94
 const SUMMON_PORTAL_SURFACE_CLEARANCE := 0.06
+const SUMMON_CAMERA_IDLE_DISTANCE := 5.8
+const SUMMON_CAMERA_CHANNEL_DOLLY := 0.65
+const SUMMON_CAMERA_PITCH_DEGREES := -8.0
 const SUMMON_CORE_MAX_EXTENT := 0.58
 const SUMMON_CORE_FORWARD_OFFSET := 0.07
 const SUMMON_CONTACT_SHADOW = preload("res://assets/production/fx/summon-contact-shadow.png")
@@ -648,6 +652,7 @@ var summon_sparks: CPUParticles3D = null
 var summon_spark_material: StandardMaterial3D = null
 var summon_vortex_mat: ShaderMaterial = null
 var summon_portal_profile_id := ""
+var summon_portal_front_z := 0.5
 var summon_portal_arch: Node3D = null
 var summon_portal_core: Node3D = null
 var summon_portal_ring_nodes: Array[MeshInstance3D] = []
@@ -5845,31 +5850,31 @@ func _summon_ring_layout(banner_id: String) -> Array:
 	match banner_id:
 		"azure":
 			return [
-				{"radius": 1.78, "width": 0.055, "position": Vector3(0, 0.94, 0.15), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": -0.16},
-				{"radius": 1.35, "width": 0.040, "position": Vector3(0, 0.94, 0.06), "rotation": Vector3(PI * 0.5, 0.74, 0.12), "axis": Vector3(0, 0, 1), "speed": 0.24},
-				{"radius": 1.92, "width": 0.045, "position": Vector3(0, -0.72, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.10},
-				{"radius": 1.10, "width": 0.035, "position": Vector3(0, 1.52, 0.05), "rotation": Vector3(PI * 0.5, -0.62, 0), "axis": Vector3(0, 0, 1), "speed": -0.30},
+				{"radius": 1.24, "width": 0.055, "position": Vector3(0, 0.94, 0.15), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": -0.16},
+				{"radius": 0.98, "width": 0.040, "position": Vector3(0, 0.94, 0.06), "rotation": Vector3(PI * 0.5, 0.74, 0.12), "axis": Vector3(0, 0, 1), "speed": 0.24},
+				{"radius": 1.72, "width": 0.045, "position": Vector3(0, -0.72, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.10},
+				{"radius": 0.86, "width": 0.035, "position": Vector3(0, 1.52, 0.05), "rotation": Vector3(PI * 0.5, -0.62, 0), "axis": Vector3(0, 0, 1), "speed": -0.30},
 			]
 		"violet":
 			return [
-				{"radius": 1.66, "width": 0.065, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.24},
-				{"radius": 1.42, "width": 0.040, "position": Vector3(0, 0.94, 0.05), "rotation": Vector3(PI * 0.5, 0.96, 0), "axis": Vector3(0, 0, 1), "speed": -0.38},
-				{"radius": 1.08, "width": 0.032, "position": Vector3(0, 0.94, -0.02), "rotation": Vector3(PI * 0.5, -0.52, 0), "axis": Vector3(0, 0, 1), "speed": 0.46},
-				{"radius": 1.76, "width": 0.042, "position": Vector3(0, -0.74, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": -0.18},
+				{"radius": 1.26, "width": 0.065, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.24},
+				{"radius": 1.05, "width": 0.040, "position": Vector3(0, 0.94, 0.05), "rotation": Vector3(PI * 0.5, 0.96, 0), "axis": Vector3(0, 0, 1), "speed": -0.38},
+				{"radius": 0.82, "width": 0.032, "position": Vector3(0, 0.94, -0.02), "rotation": Vector3(PI * 0.5, -0.52, 0), "axis": Vector3(0, 0, 1), "speed": 0.46},
+				{"radius": 1.68, "width": 0.042, "position": Vector3(0, -0.74, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": -0.18},
 			]
 		"rainbow":
 			return [
-				{"radius": 1.66, "width": 0.060, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.22},
-				{"radius": 1.66, "width": 0.045, "position": Vector3(0, 0.94, 0.08), "rotation": Vector3(PI * 0.5, 1.02, 0), "axis": Vector3(0, 0, 1), "speed": -0.34},
-				{"radius": 1.66, "width": 0.038, "position": Vector3(0, 0.94, 0.02), "rotation": Vector3(PI * 0.5, -1.02, 0), "axis": Vector3(0, 0, 1), "speed": 0.48},
-				{"radius": 1.98, "width": 0.050, "position": Vector3(0, -0.73, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.26},
+				{"radius": 1.30, "width": 0.060, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.22},
+				{"radius": 1.16, "width": 0.045, "position": Vector3(0, 0.94, 0.08), "rotation": Vector3(PI * 0.5, 1.02, 0), "axis": Vector3(0, 0, 1), "speed": -0.34},
+				{"radius": 0.98, "width": 0.038, "position": Vector3(0, 0.94, 0.02), "rotation": Vector3(PI * 0.5, -1.02, 0), "axis": Vector3(0, 0, 1), "speed": 0.48},
+				{"radius": 1.78, "width": 0.050, "position": Vector3(0, -0.73, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.26},
 			]
 		_:
 			return [
-				{"radius": 1.62, "width": 0.055, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.18},
-				{"radius": 1.16, "width": 0.036, "position": Vector3(0, 0.94, 0.04), "rotation": Vector3(PI * 0.5, 0.44, 0), "axis": Vector3(0, 0, 1), "speed": -0.26},
-				{"radius": 1.80, "width": 0.040, "position": Vector3(0, -0.72, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.14},
-				{"radius": 1.38, "width": 0.032, "position": Vector3(0, -0.62, 0.04), "rotation": Vector3(0.25, 0.0, 0.38), "axis": Vector3(0, 1, 0), "speed": -0.11},
+				{"radius": 1.18, "width": 0.055, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.18},
+				{"radius": 0.94, "width": 0.036, "position": Vector3(0, 0.94, 0.04), "rotation": Vector3(PI * 0.5, 0.44, 0), "axis": Vector3(0, 0, 1), "speed": -0.26},
+				{"radius": 1.72, "width": 0.040, "position": Vector3(0, -0.72, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.14},
+				{"radius": 1.08, "width": 0.032, "position": Vector3(0, -0.62, 0.04), "rotation": Vector3(0.25, 0.0, 0.38), "axis": Vector3(0, 1, 0), "speed": -0.11},
 			]
 
 
@@ -5920,6 +5925,8 @@ func _apply_summon_portal_profile() -> void:
 		torus.outer_radius = float(spec.get("radius", 1.4)) + float(spec.get("width", 0.04))
 		var ring_position: Vector3 = spec.get("position", Vector3.ZERO)
 		var ring_rotation: Vector3 = spec.get("rotation", Vector3.ZERO)
+		if absf(ring_rotation.x) > 1.0:
+			ring_position.z = summon_portal_front_z + 0.12
 		ring_node.position = ring_position
 		ring_node.rotation = ring_rotation
 		ring_node.visible = true
@@ -5960,7 +5967,11 @@ func _apply_summon_portal_profile() -> void:
 			continue
 		var angle := TAU * float(i) / float(anchor_count) - PI * 0.5
 		var height_wave := sin(angle) * (0.48 if summon_banner == "azure" else 0.38)
-		anchor.position = Vector3(cos(angle) * anchor_radius, 0.92 + height_wave, 0.12 + 0.16 * cos(angle * 2.0))
+		anchor.position = Vector3(
+			cos(angle) * anchor_radius,
+			SUMMON_PORTAL_CENTER_Y + height_wave,
+			summon_portal_front_z + 0.18 + 0.05 * cos(angle * 2.0)
+		)
 		anchor.rotation = Vector3(0.0, 0.0, angle + PI * 0.5)
 		var scale_factor := 1.0 if summon_banner != "rainbow" else 0.86 + 0.24 * float(i % 3)
 		anchor.scale = Vector3.ONE * scale_factor
@@ -6024,29 +6035,37 @@ func _style_arch(root: Node3D, profile: Dictionary) -> void:
 
 func _style_summon_core(root: Node3D, profile: Dictionary) -> void:
 	var accent := Color(str(profile.get("accent", "78ce9b")))
+	var secondary := Color(str(profile.get("secondary", "66c9e8")))
 	var inner := Color(str(profile.get("inner", "95e7ff")))
 	var warm := Color(str(profile.get("warm", "ffd9a0")))
+	var rim_energy := float(profile.get("rim_energy", 1.0))
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
 		if mesh_node == null:
 			continue
 		var mesh_name := String(mesh_node.name).to_lower()
 		var mat := StandardMaterial3D.new()
-		mat.metallic = 0.22
-		mat.roughness = 0.30
+		mat.metallic = 0.12
+		mat.roughness = 0.34
 		mat.emission_enabled = true
-		if "halo" in mesh_name or "spark" in mesh_name:
+		if "halo" in mesh_name:
 			mat.albedo_color = accent
 			mat.emission = accent
-			mat.emission_energy_multiplier = float(profile.get("rim_energy", 1.0)) * 1.25
+			mat.emission_energy_multiplier = clampf(rim_energy * 0.72, 0.45, 1.25)
+		elif "spark" in mesh_name:
+			mat.albedo_color = warm.lerp(inner, 0.34)
+			mat.emission = warm.lerp(inner, 0.52)
+			mat.emission_energy_multiplier = clampf(rim_energy * 0.78, 0.5, 1.3)
 		else:
-			mat.albedo_color = warm.lerp(inner, 0.48)
-			mat.emission = warm.lerp(inner, 0.72)
-			mat.emission_energy_multiplier = float(profile.get("rim_energy", 1.0)) * 1.7
+			# The core is a tinted glass lens, not a white emissive bulb; the
+			# shader-driven vortex should remain visible through its silhouette.
+			var core_tint := secondary.darkened(0.12)
+			mat.albedo_color = core_tint
+			mat.emission = secondary
+			mat.emission_energy_multiplier = clampf(rim_energy * 0.42, 0.25, 0.78)
 			if mesh_name == "core":
-				# Keep the focal eye luminous without filling the vortex aperture.
 				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				mat.albedo_color.a = 0.34
+				mat.albedo_color = Color(core_tint, 0.26)
 				mat.metallic = 0.0
 		mesh_node.material_override = mat
 
@@ -8313,8 +8332,12 @@ func _update_summon_portal(delta: float) -> void:
 	if summon_camera != null:
 		# Each gate has its own camera angle and a restrained phase dolly.
 		var camera_profile_offset := float(profile.get("camera_offset", 0.0))
-		summon_camera.position.z = 7.2 - 1.3 * minf(summon_portal_progress, 1.0)
+		var camera_distance := SUMMON_CAMERA_IDLE_DISTANCE \
+				- SUMMON_CAMERA_CHANNEL_DOLLY * minf(summon_portal_progress, 1.0)
+		var camera_pitch_down := deg_to_rad(-SUMMON_CAMERA_PITCH_DEGREES)
+		summon_camera.position.z = camera_distance
 		summon_camera.position.x = camera_profile_offset
+		summon_camera.position.y = SUMMON_PORTAL_CENTER_Y + tan(camera_pitch_down) * camera_distance
 		summon_camera.rotation_degrees.y = -camera_profile_offset * 2.8
 	if summon_portal_light != null:
 		summon_portal_light.light_color = accent.lerp(warm, heat)
@@ -8850,6 +8873,7 @@ func _draw_summon_ritual() -> void:
 			Color(1.0, 1.0, 1.0, SUMMON_CONTACT_SHADOW_OPACITY))
 	if summon_viewport != null:
 		draw_texture_rect(summon_viewport.get_texture(), Rect2(center.x - 260, center.y - 260, 520, 520), false)
+	_draw_summon_portal_face(center, profile)
 	if summon_phase == "channel":
 		var p := clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
 		var size := 180.0 + p * 560.0
@@ -8923,6 +8947,68 @@ func _draw_summon_portal_signature(center: Vector2, profile: Dictionary) -> void
 				draw_arc(center, 282.0, start, finish, 10, Color(tint, 0.66), 2.4, true)
 				if i % 2 == 0:
 					_draw_portal_diamond(center, (start + finish) * 0.5, 288.0, 6.0, tint)
+
+
+func _draw_summon_portal_face(center: Vector2, profile: Dictionary) -> void:
+	# The face ring sits in front of the 3D viewport: it makes the aperture read
+	# as a portal at normal desktop scale even when bloom/lighting differ by GPU.
+	var motif := str(profile.get("motif", "leaf"))
+	var accent := Color(str(profile.get("accent", "78ce9b")))
+	var secondary := Color(str(profile.get("secondary", "66c9e8")))
+	var time := _ambience_time()
+	var spin := time * float(profile.get("orbit_speed", 0.1))
+	var pulse := 0.82 + 0.18 * sin(time * 1.35)
+	if game.reduced_motion:
+		pulse = 0.86
+	if summon_phase == "channel":
+		pulse = minf(1.0, pulse + 0.12 * clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0))
+	var face_center := center + Vector2(0.0, -2.0)
+	var radius := 112.0
+
+	if motif == "prism":
+		var spectrum: Array[Color] = [
+			Color("ff8178"), Color("ffcc68"), Color("8be6b1"),
+			Color("80cfff"), Color("c79aff"),
+		]
+		for i in range(18):
+			var start := TAU * float(i) / 18.0 + spin
+			var finish := start + TAU / 18.0 * 0.72
+			draw_arc(face_center, radius + 8.0, start, finish, 8,
+					Color(spectrum[i % spectrum.size()], 0.84 * pulse), 2.8, true)
+	else:
+		draw_arc(face_center, radius + 8.0, 0.0, TAU, 96,
+				Color(secondary, 0.36 * pulse), 1.4, true)
+		draw_arc(face_center, radius, spin, TAU + spin, 96,
+				Color(accent, 0.92 * pulse), 3.0, true)
+		draw_arc(face_center, radius - 9.0, -spin * 0.72, TAU - spin * 0.72, 96,
+				Color(secondary, 0.72 * pulse), 1.6, true)
+		draw_arc(face_center, radius - 26.0, spin * 0.42, TAU + spin * 0.42, 80,
+				Color(accent, 0.30 * pulse), 1.0, true)
+
+	for i in range(24):
+		var angle := TAU * float(i) / 24.0 - PI * 0.5 - spin
+		var radial := Vector2(cos(angle), sin(angle))
+		var inner_radius := radius - 10.0
+		var outer_radius := radius + (7.0 if i % 3 != 0 else 18.0)
+		var tint := accent if i % 2 == 0 else secondary
+		var alpha := (0.48 if i % 3 != 0 else 0.88) * pulse
+		draw_line(face_center + radial * inner_radius, face_center + radial * outer_radius,
+				Color(tint, alpha), 1.4 if i % 3 != 0 else 2.2, true)
+		if i % 3 == 0:
+			_draw_portal_diamond(face_center, angle, radius + 17.0, 4.0, tint)
+
+	for i in range(8):
+		var angle := TAU * float(i) / 8.0 + spin * 0.55
+		var bead := face_center + Vector2(cos(angle), sin(angle)) * (radius - 18.0)
+		var bead_tint := accent if i % 2 == 0 else secondary
+		draw_circle(bead, 2.6, Color(bead_tint, 0.84 * pulse))
+	draw_arc(face_center, 31.0, -spin, TAU - spin, 64, Color(secondary, 0.76 * pulse), 1.8, true)
+	draw_arc(face_center, 23.0, spin, TAU + spin, 64, Color(accent, 0.92 * pulse), 2.0, true)
+	var sigil := SUMMON_SIGILS.get(summon_banner, SUMMON_SIGILS["verdant"]) as Texture2D
+	if sigil != null:
+		draw_texture_rect(sigil, Rect2(face_center - Vector2(19.0, 19.0), Vector2(38.0, 38.0)),
+				false, Color(accent, 0.44 * pulse))
+	draw_circle(face_center, 3.2, Color("fff2c4", 0.9 * pulse))
 
 
 func _draw_chamber_motes() -> void:
@@ -10162,11 +10248,24 @@ func _build_shop_showcases() -> void:
 		view.add_child(scene_root)
 		var spin := Node3D.new()
 		scene_root.add_child(spin)
-		var pedestal := PEDESTAL
-		if pedestal is PackedScene:
-			var instance: Node = pedestal.instantiate()
+		var pedestal_root: Node3D = null
+		var pedestal_material := StandardMaterial3D.new()
+		pedestal_material.albedo_color = Color("1b2a31")
+		pedestal_material.roughness = 0.84
+		pedestal_material.metallic = 0.08
+		pedestal_material.vertex_color_use_as_albedo = false
+		var pedestal_scene := PEDESTAL
+		if pedestal_scene is PackedScene:
+			var instance: Node = pedestal_scene.instantiate()
 			if instance is Node3D:
 				var plinth := instance as Node3D
+				pedestal_root = plinth
+				if plinth is MeshInstance3D:
+					(plinth as MeshInstance3D).material_override = pedestal_material
+				for mesh_value in plinth.find_children("*", "MeshInstance3D", true, false):
+					var plinth_mesh := mesh_value as MeshInstance3D
+					if plinth_mesh != null:
+						plinth_mesh.material_override = pedestal_material
 				spin.add_child(plinth)
 				var bounds := _node_bounds(plinth)
 				var longest: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
@@ -10196,15 +10295,21 @@ func _build_shop_showcases() -> void:
 		view.add_child(camera)
 		camera.current = true
 		_begin_light_group(0)
-		var warm := _make_omni_light(Color("ffd9a0"), 9.0, 6.0, Vector3(1.6, 2.2, 1.6))
+		var warm := _make_omni_light(Color("ffd9a0"), 1.3, 4.6, Vector3(1.6, 2.2, 1.6))
+		warm.name = "MarketWarmKey"
 		view.add_child(warm)
-		var cool := _make_omni_light(Color("7ec8de"), 7.0, 6.0, Vector3(-1.7, 2.4, -1.2))
+		var cool := _make_omni_light(Color("7ec8de"), 0.9, 4.4, Vector3(-1.7, 2.4, -1.2))
+		cool.name = "MarketCoolFill"
 		view.add_child(cool)
 		shop_showcases.append({
 			"view": view,
 			"spin": spin,
 			"icon_id": icon_id,
 			"icon_material": icon_mat,
+			"pedestal_root": pedestal_root,
+			"pedestal_material": pedestal_material,
+			"warm_light": warm,
+			"cool_light": cool,
 		})
 	_viewport_sync_key = ""
 
@@ -10262,8 +10367,9 @@ func _build_summon_gate() -> void:
 	summon_gate.name = "SummonGate"
 	summon_viewport.add_child(summon_gate)
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("39474d")
-	stone.roughness = 0.9
+	stone.albedo_color = Color("25343a")
+	stone.roughness = 0.92
+	stone.metallic = 0.02
 	var portal_front_z := 0.5
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = Color("65c9d8")
@@ -10271,14 +10377,28 @@ func _build_summon_gate() -> void:
 	glow.emission = Color("3fa8b8")
 	glow.emission_energy_multiplier = 1.5
 	var floor_mesh := CylinderMesh.new()
-	floor_mesh.top_radius = 2.35
-	floor_mesh.bottom_radius = 2.5
-	floor_mesh.height = 0.22
+	floor_mesh.top_radius = 1.68
+	floor_mesh.bottom_radius = 1.82
+	floor_mesh.height = 0.16
 	var floor_node := MeshInstance3D.new()
+	floor_node.name = "PortalDais"
 	floor_node.mesh = floor_mesh
 	floor_node.material_override = stone
-	floor_node.position.y = -0.9
+	floor_node.position.y = -0.87
 	summon_gate.add_child(floor_node)
+	var dais_trim_mesh := TorusMesh.new()
+	dais_trim_mesh.inner_radius = 1.67
+	dais_trim_mesh.outer_radius = 1.73
+	var dais_trim := MeshInstance3D.new()
+	dais_trim.name = "PortalDaisTrim"
+	dais_trim.mesh = dais_trim_mesh
+	var dais_trim_material := StandardMaterial3D.new()
+	dais_trim_material.albedo_color = Color("987443")
+	dais_trim_material.metallic = 0.58
+	dais_trim_material.roughness = 0.42
+	dais_trim.material_override = dais_trim_material
+	dais_trim.position.y = -0.78
+	summon_gate.add_child(dais_trim)
 	# Original portal arch (GLB), normalized and seated on the floor disc.
 	var arch := PORTAL_ARCH
 	if arch is PackedScene:
@@ -10309,6 +10429,7 @@ func _build_summon_gate() -> void:
 			pillar_node.material_override = stone
 			pillar_node.position = Vector3(x, 0.9, 0.0)
 			summon_gate.add_child(pillar_node)
+	summon_portal_front_z = portal_front_z
 	# Floating core orb (original GLB): emissive heart of the portal.
 	var core := SUMMON_CORE
 	if core is PackedScene:
@@ -10324,7 +10445,7 @@ func _build_summon_gate() -> void:
 				core_3d.scale = Vector3.ONE * (SUMMON_CORE_MAX_EXTENT / core_longest)
 			# Keep the glow/orbit assembly just forward of the portal face so the
 			# arch's stonework cannot occlude the focal core.
-			core_3d.position = Vector3(0, 0.62, portal_front_z + SUMMON_CORE_FORWARD_OFFSET)
+			core_3d.position = Vector3(0, SUMMON_PORTAL_CENTER_Y, portal_front_z + SUMMON_CORE_FORWARD_OFFSET)
 	# Vortex disc: the portal surface inside the arch.
 	var disc := MeshInstance3D.new()
 	disc.name = "VortexDisc"
@@ -10334,7 +10455,7 @@ func _build_summon_gate() -> void:
 	disc_mesh.height = 0.02
 	disc.mesh = disc_mesh
 	disc.rotation_degrees = Vector3(90, 0, 0)
-	disc.position = Vector3(0, 0.62, portal_front_z)
+	disc.position = Vector3(0, SUMMON_PORTAL_CENTER_Y, portal_front_z)
 	summon_vortex_mat = ShaderMaterial.new()
 	summon_vortex_mat.shader = PORTAL_VORTEX_SHADER
 	disc.material_override = summon_vortex_mat
@@ -10374,15 +10495,21 @@ func _build_summon_gate() -> void:
 		anchor.material_override = summon_portal_anchor_material
 		summon_portal_anchor_nodes.append(anchor)
 		summon_gate.add_child(anchor)
-	for corner in [Vector2(1.6, 1.6), Vector2(-1.6, 1.6), Vector2(1.6, -1.6), Vector2(-1.6, -1.6)]:
+	var cap_positions: Array[Vector3] = [
+		Vector3(-1.22, SUMMON_PORTAL_CENTER_Y - 0.58, portal_front_z + 0.10),
+		Vector3(-1.22, SUMMON_PORTAL_CENTER_Y + 0.58, portal_front_z + 0.10),
+		Vector3(1.22, SUMMON_PORTAL_CENTER_Y - 0.58, portal_front_z + 0.10),
+		Vector3(1.22, SUMMON_PORTAL_CENTER_Y + 0.58, portal_front_z + 0.10),
+	]
+	for cap_position in cap_positions:
 		var cap := SphereMesh.new()
-		cap.radius = 0.13
-		cap.height = 0.26
+		cap.radius = 0.095
+		cap.height = 0.20
 		var cap_node := MeshInstance3D.new()
 		cap_node.name = "PortalCap_%d" % summon_portal_cap_nodes.size()
 		cap_node.mesh = cap
 		cap_node.material_override = glow.duplicate() as StandardMaterial3D
-		cap_node.position = Vector3(corner.x, 1.62, corner.y)
+		cap_node.position = cap_position
 		summon_portal_cap_nodes.append(cap_node)
 		summon_gate.add_child(cap_node)
 	# Rising rune motes through the portal; speed follows the phase progress.
@@ -10391,8 +10518,8 @@ func _build_summon_gate() -> void:
 	summon_motes.lifetime = 2.4
 	summon_motes.preprocess = 2.4
 	summon_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	summon_motes.emission_box_extents = Vector3(1.3, 0.25, 0.4)
-	summon_motes.position = Vector3(0, 0.35, 0.12)
+	summon_motes.emission_box_extents = Vector3(1.15, 0.25, 0.12)
+	summon_motes.position = Vector3(0, 0.35, portal_front_z + 0.24)
 	summon_motes.direction = Vector3(0, 1, 0)
 	summon_motes.spread = 26.0
 	summon_motes.gravity = Vector3(0, 0.7, 0)
@@ -10421,8 +10548,8 @@ func _build_summon_gate() -> void:
 	summon_sparks.lifetime = 1.45
 	summon_sparks.preprocess = 1.45
 	summon_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	summon_sparks.emission_box_extents = Vector3(1.55, 1.45, 0.22)
-	summon_sparks.position = Vector3(0, 0.92, 0.30)
+	summon_sparks.emission_box_extents = Vector3(1.40, 1.25, 0.12)
+	summon_sparks.position = Vector3(0, SUMMON_PORTAL_CENTER_Y, portal_front_z + 0.32)
 	summon_sparks.direction = Vector3(0, 1, 0)
 	summon_sparks.spread = 165.0
 	summon_sparks.gravity = Vector3(0, 0.0, 0)
@@ -10452,20 +10579,25 @@ func _build_summon_gate() -> void:
 	summon_portal_key_light.name = "PortalShadowKey"
 	summon_gate.add_child(summon_portal_key_light)
 	summon_portal_light = _make_omni_light(
-		Color("7fd4de"), 2.2, 9.0, Vector3(0, 1.6, 0.6)
+		Color("7fd4de"), 1.2, 8.5, Vector3(0, SUMMON_PORTAL_CENTER_Y + 0.34, 0.6)
 	)
 	summon_portal_light.name = "PortalCoreLight"
 	summon_gate.add_child(summon_portal_light)
 	for i in range(2):
 		var fill := _make_omni_light(
-			Color.WHITE, 0.4, 6.5, Vector3(-2.05 if i == 0 else 2.05, 1.48, 0.38)
+			Color.WHITE, 0.25, 6.2, Vector3(-1.55 if i == 0 else 1.55, SUMMON_PORTAL_CENTER_Y + 0.30, 0.48)
 		)
 		fill.name = "PortalRimLight_%d" % i
 		summon_portal_fill_lights.append(fill)
 		summon_gate.add_child(fill)
 	summon_camera = Camera3D.new()
-	summon_camera.position = Vector3(0, 1.7, 7.2)
-	summon_camera.rotation_degrees = Vector3(-8, 0, 0)
+	var camera_pitch_down := deg_to_rad(-SUMMON_CAMERA_PITCH_DEGREES)
+	summon_camera.position = Vector3(
+		0,
+		SUMMON_PORTAL_CENTER_Y + tan(camera_pitch_down) * SUMMON_CAMERA_IDLE_DISTANCE,
+		SUMMON_CAMERA_IDLE_DISTANCE
+	)
+	summon_camera.rotation_degrees = Vector3(SUMMON_CAMERA_PITCH_DEGREES, 0, 0)
 	summon_camera.fov = 45.0
 	summon_viewport.add_child(summon_camera)
 	summon_camera.current = true
