@@ -23,7 +23,12 @@ func _run() -> void:
 	var state = ControlledSave.new()
 	state.save_path = SAVE
 	desktop.game = state
+	desktop.fx.game = state
 	desktop.transitions_enabled = false
+	# The scene may start its first-run intro before the isolated save fixture is
+	# assigned; dismiss it so subsequent clicks exercise the battle overlays.
+	desktop.opening_intro_active = false
+	desktop.opening_intro_closing = false
 	_check(desktop.battle.start(state, 0), "battle starts")
 	desktop.modal = "battle"
 	desktop.stage_index = 0

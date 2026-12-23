@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deck of Doom · Battle Element FX Atlas</title>
+<style>
+  :root { color-scheme: dark; font: 13px/1.5 system-ui, sans-serif; background: #101319; color: #e8e2d5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; padding: 24px; }
+  header { max-width: 1080px; margin: 0 auto 18px; }
+  h1 { margin: 0 0 4px; font: 700 22px/1.2 Georgia, serif; color: #f2c775; }
+  p { margin: 0; color: #aeb6c2; }
+  #stage { max-width: 1080px; margin: auto; padding: 18px; border: 1px solid #343b45; border-radius: 12px; background: #171b22; }
+  #atlas { display: block; width: min(100%, 768px); height: auto; margin: auto; background-color: #20252d; background-image: linear-gradient(45deg,#2b3038 25%,transparent 25%),linear-gradient(-45deg,#2b3038 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#2b3038 75%),linear-gradient(-45deg,transparent 75%,#2b3038 75%); background-size: 24px 24px; background-position: 0 0,0 12px,12px -12px,-12px 0; image-rendering: auto; }
+  #status { max-width: 1080px; margin: 12px auto 0; color: #8fe2aa; font: 12px/1.5 ui-monospace,monospace; }
+  #labels { max-width: 1080px; margin: 12px auto; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px 14px; color: #c4ccd6; font: 11px/1.4 ui-monospace,monospace; }
+  #render { position: fixed; left: -2048px; top: -2048px; width: 128px; height: 128px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Deck of Doom · Element Battle FX</h1>
+  <p>Three.js-generated transparent spritesheet: elemental ranged projectiles and impacts, plus warrior melee slashes.</p>
+</header>
+<div id="stage"><canvas id="atlas" width="1024" height="1536"></canvas></div>
+<div id="labels"></div>
+<div id="status">Rendering deterministic frames…</div>
+<canvas id="render" width="128" height="128"></canvas>
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+const CELL = 128;
+const FRAMES = 8;
+const COLUMNS = 8;
+const ROWS = [
+  { element: 'fire', mode: 'projectile', color: 0xff7138, pale: 0xffd27a },
+  { element: 'frost', mode: 'projectile', color: 0x67d9ff, pale: 0xe5fbff },
+  { element: 'poison', mode: 'projectile', color: 0x71d44a, pale: 0xc4ff79 },
+  { element: 'lightning', mode: 'projectile', color: 0xb08aff, pale: 0xf2e5ff },
+  { element: 'fire', mode: 'ranged_impact', color: 0xff7138, pale: 0xffd27a },
+  { element: 'frost', mode: 'ranged_impact', color: 0x67d9ff, pale: 0xe5fbff },
+  { element: 'poison', mode: 'ranged_impact', color: 0x71d44a, pale: 0xc4ff79 },
+  { element: 'lightning', mode: 'ranged_impact', color: 0xb08aff, pale: 0xf2e5ff },
+  { element: 'fire', mode: 'melee', color: 0xff7138, pale: 0xffd27a },
+  { element: 'frost', mode: 'melee', color: 0x67d9ff, pale: 0xe5fbff },
+  { element: 'poison', mode: 'melee', color: 0x71d44a, pale: 0xc4ff79 },
+  { element: 'lightning', mode: 'melee', color: 0xb08aff, pale: 0xf2e5ff },
+];
+const clamp01 = value => Math.max(0, Math.min(1, value));
+const smooth = value => { const t = clamp01(value); return t * t * (3 - 2 * t); };
+const renderer = new THREE.WebGLRenderer({
+  canvas: document.querySelector('#render'), alpha: true, antialias: true,
+  preserveDrawingBuffer: true, premultipliedAlpha: false,
+});
+renderer.setSize(CELL, CELL, false);
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+camera.position.set(0, 0, 8);
+const root = new THREE.Group();
+scene.add(root);
+
+function makeRadialTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(64, 64, 2, 64, 64, 63);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.95)');
+  gradient.addColorStop(0.18, 'rgba(255,255,255,0.72)');
+  gradient.addColorStop(0.48, 'rgba(255,255,255,0.24)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const radialTexture = makeRadialTexture();
+const tempGeometries = [];
+const tempMaterials = [];
+
+function material(color, opacity = 1, additive = true) {
+  const mat = new THREE.MeshBasicMaterial({
+    color, transparent: opacity < 1, opacity, depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  tempMaterials.push(mat);
+  return mat;
+}
+function mesh(geometry, color, opacity = 1, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1) {
+  tempGeometries.push(geometry);
+  const object = new THREE.Mesh(geometry, material(color, opacity));
+  object.position.set(...position);
+  object.rotation.set(...rotation);
+  object.scale.setScalar(scale);
+  root.add(object);
+  return object;
+}
+function sprite(color, size, opacity, position = [0, 0, 0]) {
+  const mat = new THREE.SpriteMaterial({
+    map: radialTexture, color, transparent: true, opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  tempMaterials.push(mat);
+  const object = new THREE.Sprite(mat);
+  object.position.set(...position);
+  object.scale.set(size, size, 1);
+  root.add(object);
+  return object;
+}
+function line(points, color, opacity = 1, radius = 0.018) {
+  const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
+  const geometry = new THREE.TubeGeometry(curve, Math.max(8, points.length * 3), radius, 5, false);
+  return mesh(geometry, color, opacity);
+}
+function ring(color, radius, thickness, opacity, scale = 1, rotation = 0) {
+  const object = mesh(new THREE.TorusGeometry(radius, thickness, 7, 40), color, opacity, [0, 0, 0], [0, 0, rotation]);
+  object.scale.setScalar(scale);
+  return object;
+}
+function clearRoot() {
+  root.clear();
+  for (const geometry of tempGeometries.splice(0)) geometry.dispose();
+  for (const mat of tempMaterials.splice(0)) mat.dispose();
+}
+function seeded(row, index) {
+  const n = Math.sin((row + 3) * 127.1 + (index + 5) * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+function burstMotes(row, color, pale, t, count = 10) {
+  const spread = 0.12 + smooth(t) * 0.68;
+  const alpha = Math.max(0.08, 1 - smooth((t - 0.35) / 0.65));
+  for (let i = 0; i < count; i++) {
+    const a = seeded(row, i) * Math.PI * 2;
+    const r = spread * (0.45 + seeded(row + 1, i) * 0.65);
+    const size = 0.045 + seeded(row + 2, i) * 0.045;
+    sprite(i % 3 === 0 ? pale : color, size * 3, alpha, [Math.cos(a) * r, Math.sin(a) * r, 0.2]);
+  }
+}
+function crystal(row, index, x, y, size, color, rotation = 0) {
+  const z = seeded(row, index) * 0.25;
+  return mesh(new THREE.OctahedronGeometry(size, 0), color, 0.9,
+    [x, y, z], [0, 0, rotation + seeded(row + 2, index) * 1.2]);
+}
+function flameTail(color, pale, t) {
+  const pulse = 0.75 + 0.25 * Math.sin(t * Math.PI * 2);
+  for (let i = 0; i < 4; i++) {
+    const x = -0.2 - i * 0.12;
+    const y = Math.sin(t * Math.PI * 2 + i) * 0.05;
+    mesh(new THREE.ConeGeometry(0.105 - i * 0.012, 0.38 - i * 0.025, 7),
+      i === 0 ? pale : color, 0.72 - i * 0.12, [x, y, -0.08], [0, 0, Math.PI / 2 + y], pulse);
+  }
+}
+function lightningPath(color, pale, t, scale = 1) {
+  const sway = Math.sin(t * Math.PI * 2) * 0.06;
+  const points = [
+    [-0.66, -0.08, 0.05], [-0.39, 0.15 + sway, 0.05],
+    [-0.19, -0.10, 0.05], [0.02, 0.22 - sway, 0.05],
+    [0.25, -0.05, 0.05], [0.48, 0.16 + sway, 0.05], [0.67, 0.01, 0.05],
+  ].map(([x, y, z]) => [x * scale, y * scale, z]);
+  line(points, color, 0.72, 0.035);
+  line(points, pale, 0.95, 0.012);
+}
+function buildProjectile(row, spec, t) {
+  sprite(spec.color, 1.35, 0.4 + Math.sin(t * Math.PI * 2) * 0.08);
+  const pulse = 0.88 + 0.16 * Math.sin(t * Math.PI * 2);
+  if (spec.element === 'fire') {
+    flameTail(spec.color, spec.pale, t);
+    mesh(new THREE.IcosahedronGeometry(0.24, 1), spec.color, 0.92, [0.16, 0, 0.12], [t * 1.2, t * 2.0, 0], pulse);
+    mesh(new THREE.IcosahedronGeometry(0.12, 0), spec.pale, 1, [0.18, 0.02, 0.28], [0, 0, t], pulse);
+    burstMotes(row, spec.color, spec.pale, (t + 0.2) % 1, 6);
+  } else if (spec.element === 'frost') {
+    mesh(new THREE.OctahedronGeometry(0.26, 1), spec.color, 0.9, [0.08, 0, 0.12], [t * 0.7, t * 1.5, t * 0.5], pulse);
+    mesh(new THREE.OctahedronGeometry(0.15, 0), spec.pale, 0.95, [0.1, 0.02, 0.25], [t, t * 0.6, t], pulse);
+    for (let i = 0; i < 5; i++) {
+      const angle = i * Math.PI * 2 / 5 + t * 0.5;
+      crystal(row, i, -0.08 + Math.cos(angle) * 0.36, Math.sin(angle) * 0.36, 0.09, spec.pale, angle);
+    }
+    burstMotes(row, spec.color, spec.pale, t, 5);
+  } else if (spec.element === 'poison') {
+    mesh(new THREE.SphereGeometry(0.25, 16, 12), spec.color, 0.8, [0.1, 0, 0.1], [t, t * 0.7, 0], pulse);
+    mesh(new THREE.SphereGeometry(0.14, 14, 10), spec.pale, 0.92, [0.12, 0.03, 0.25], [0, t, 0], pulse);
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + t * Math.PI * 2;
+      const r = 0.34 + Math.sin(t * Math.PI * 2 + i) * 0.05;
+      sprite(i % 2 ? spec.pale : spec.color, 0.14, 0.75, [0.05 + Math.cos(a) * r, Math.sin(a) * r, 0.3]);
+    }
+  } else {
+    mesh(new THREE.IcosahedronGeometry(0.19, 1), spec.color, 0.9, [0.1, 0, 0.12], [t * 1.5, t * 1.2, t * 2], pulse);
+    lightningPath(spec.color, spec.pale, t, 0.82);
+    sprite(spec.pale, 0.62, 0.7, [0.1, 0, 0.34]);
+  }
+}
+function buildImpact(row, spec, t) {
+  const scale = 0.28 + smooth(t) * 0.78;
+  const alpha = Math.max(0.12, 1 - smooth(t * 0.95));
+  sprite(spec.color, 1.5 * scale, 0.55 * alpha);
+  ring(spec.color, 0.38, 0.045, 0.75 * alpha, scale, t * 0.8);
+  if (spec.element === 'fire') {
+    ring(spec.pale, 0.22, 0.035, 0.82 * alpha, scale * 0.88, -t);
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9 + t * 0.45;
+      const r = scale * (0.25 + seeded(row, i) * 0.35);
+      mesh(new THREE.ConeGeometry(0.055, 0.22, 6), i % 2 ? spec.color : spec.pale,
+        alpha, [Math.cos(a) * r, Math.sin(a) * r, 0.25], [0, 0, a + Math.PI / 2]);
+    }
+  } else if (spec.element === 'frost') {
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9;
+      const r = scale * (0.35 + seeded(row, i) * 0.35);
+      crystal(row, i, Math.cos(a) * r, Math.sin(a) * r, 0.08 + seeded(row + 1, i) * 0.07, spec.pale, a);
+    }
+    ring(spec.pale, 0.55, 0.018, 0.8 * alpha, scale * 0.82, t);
+  } else if (spec.element === 'poison') {
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI * 2 / 10;
+      const r = scale * (0.32 + seeded(row, i) * 0.38);
+      sprite(i % 2 ? spec.pale : spec.color, 0.13 + seeded(row + 1, i) * 0.09,
+        0.74 * alpha, [Math.cos(a) * r, Math.sin(a) * r, 0.25]);
+    }
+    ring(spec.color, 0.48, 0.04, 0.7 * alpha, scale * 0.82, -t);
+  } else {
+    lightningPath(spec.color, spec.pale, t, scale);
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + t;
+      line([[0, 0, 0.2], [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.2],
+        [Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0.2]], spec.pale, alpha, 0.014);
+    }
+  }
+  burstMotes(row, spec.color, spec.pale, t, 8);
+}
+function buildSlash(row, spec, t) {
+  const grow = 0.78 + smooth(t) * 0.26;
+  const fade = Math.max(0.12, 1 - smooth((t - 0.4) / 0.6));
+  const angle = -0.88 + t * 0.5;
+  sprite(spec.color, 1.25, 0.28 * fade);
+  const arc = Math.PI * 1.18;
+  const slash = mesh(new THREE.TorusGeometry(0.52, 0.055, 8, 48, arc), spec.color, 0.94 * fade,
+    [0, 0, 0.16], [0, 0, angle], grow);
+  slash.position.x = Math.sin(t * Math.PI) * 0.04;
+  mesh(new THREE.TorusGeometry(0.48, 0.018, 6, 42, arc * 0.9), spec.pale, 0.92 * fade,
+    [0, 0, 0.2], [0, 0, angle + 0.04], grow * 0.96);
+  if (spec.element === 'fire') {
+    for (let i = 0; i < 7; i++) {
+      const a = angle - arc * 0.48 + i * arc * 0.16;
+      const r = 0.53 * grow;
+      sprite(i % 2 ? spec.pale : spec.color, 0.18, 0.72 * fade,
+        [Math.cos(a) * r, Math.sin(a) * r, 0.34]);
+    }
+  } else if (spec.element === 'frost') {
+    for (let i = 0; i < 7; i++) {
+      const a = angle - arc * 0.48 + i * arc * 0.16;
+      const r = 0.52 * grow;
+      crystal(row, i, Math.cos(a) * r, Math.sin(a) * r, 0.075 + (i % 3) * 0.018, spec.pale, a);
+    }
+  } else if (spec.element === 'poison') {
+    for (let i = 0; i < 8; i++) {
+      const a = angle - arc * 0.48 + i * arc * 0.14;
+      const r = 0.55 * grow;
+      sprite(i % 2 ? spec.color : spec.pale, 0.14 + (i % 3) * 0.02, 0.74 * fade,
+        [Math.cos(a) * r, Math.sin(a) * r, 0.35]);
+    }
+  } else {
+    const points = [];
+    for (let i = 0; i < 8; i++) {
+      const a = angle - arc * 0.48 + i * arc * 0.14;
+      const jitter = (i % 2 ? 0.06 : -0.05) * (0.6 + t * 0.4);
+      points.push([Math.cos(a) * (0.52 * grow + jitter), Math.sin(a) * (0.52 * grow + jitter), 0.32]);
+    }
+    line(points, spec.color, fade, 0.04);
+    line(points, spec.pale, fade, 0.014);
+  }
+  burstMotes(row, spec.color, spec.pale, t, 5);
+}
+function renderCell(rowIndex, frame) {
+  clearRoot();
+  const spec = ROWS[rowIndex];
+  const t = frame / (FRAMES - 1);
+  if (spec.mode === 'projectile') buildProjectile(rowIndex, spec, t);
+  else if (spec.mode === 'ranged_impact') buildImpact(rowIndex, spec, t);
+  else buildSlash(rowIndex, spec, t);
+  renderer.clear(true, true, true);
+  renderer.render(scene, camera);
+}
+
+const atlas = document.querySelector('#atlas');
+const context = atlas.getContext('2d', { alpha: true });
+context.clearRect(0, 0, atlas.width, atlas.height);
+for (let row = 0; row < ROWS.length; row++) {
+  for (let frame = 0; frame < FRAMES; frame++) {
+    renderCell(row, frame);
+    context.drawImage(renderer.domElement, frame * CELL, row * CELL, CELL, CELL);
+  }
+}
+const labelRoot = document.querySelector('#labels');
+labelRoot.innerHTML = ROWS.map((spec, index) =>
+  `<span>row ${index}: ${spec.element} ${spec.mode.replace('_', ' ')}</span>`
+).join('');
+document.querySelector('#status').textContent =
+  `Ready · ${ROWS.length} effect rows × ${FRAMES} frames · ${atlas.width}×${atlas.height} transparent PNG`;
+window.__BATTLE_FX_ROWS__ = ROWS.map((spec, index) => ({
+  row: index, key: `${spec.element}_${spec.mode}`, element: spec.element, mode: spec.mode,
+}));
+window.__BATTLE_FX_ATLAS__ = atlas.toDataURL('image/png');
+window.__BATTLE_FX_READY__ = true;
+</script>
+</body>
+</html>

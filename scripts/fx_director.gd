@@ -32,14 +32,34 @@ const GLOWS := {
 	"steel": preload("res://assets/production/fx/fx-glow-steel.png"),
 	"ember": preload("res://assets/production/fx/fx-glow-ember.png"),
 }
-# Pass-8 projectiles: dedicated original sprites (reference ships a Ball and
-# a Wave flight form per element; ours are drawn fresh in navy+gold language).
+# Original projectile sprites remain as neutral/unknown-element fallbacks;
+# four elemental flights now use the Three.js-generated atlas below.
 const PROJ_SPRITES := {
 	"default": preload("res://assets/fx/proj-default.png"),
 	"fire": preload("res://assets/fx/proj-fire.png"),
 	"lightning": preload("res://assets/fx/proj-lightning.png"),
 	"frost": preload("res://assets/fx/proj-frost.png"),
 	"poison": preload("res://assets/fx/proj-poison.png"),
+}
+# Rendered by preview/battle_element_fx.html with Three.js and consumed as a
+# native Godot Sprite2D atlas: 8 frames per row, twelve 128px effect rows.
+const BATTLE_VFX := preload("res://assets/production/fx/battle-element-vfx.png")
+const BATTLE_VFX_COLUMNS := 8
+const BATTLE_VFX_ROWS := 12
+const BATTLE_VFX_FRAMES := 8
+const BATTLE_VFX_ROW := {
+	"fire_projectile": 0,
+	"frost_projectile": 1,
+	"poison_projectile": 2,
+	"lightning_projectile": 3,
+	"fire_ranged_impact": 4,
+	"frost_ranged_impact": 5,
+	"poison_ranged_impact": 6,
+	"lightning_ranged_impact": 7,
+	"fire_melee": 8,
+	"frost_melee": 9,
+	"poison_melee": 10,
+	"lightning_melee": 11,
 }
 # Flight profiles: Ball arcs (fire/lightning) vs flat Waves (frost/poison).
 const FLIGHT := {
@@ -49,11 +69,6 @@ const FLIGHT := {
 	"frost": {"peak": 24.0, "turns": 0.0, "dur": 0.40, "scale": 1.15},
 	"poison": {"peak": 60.0, "turns": 0.0, "dur": 0.52, "scale": 1.15},
 }
-
-
-static func flight_duration(element: String) -> float:
-	var key := element if FLIGHT.has(element) else "default"
-	return float(FLIGHT[key]["dur"])
 
 
 const SHEEN_SHADER := preload("res://shaders/button_sheen.gdshader")
@@ -137,6 +152,15 @@ class FloatText:
 		draw_string(font, Vector2(-160.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 320.0,
 				font_size, Color(color, alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func flight_duration(element: String) -> float:
+	var key := element if FLIGHT.has(element) else "default"
+	return float(FLIGHT[key]["dur"])
+
+
+static func battle_vfx_row(element: String, mode: String) -> int:
+	return int(BATTLE_VFX_ROW.get("%s_%s" % [element, mode], -1))
 
 
 func setup(state) -> void:
@@ -275,13 +299,44 @@ func burst(kind: String, pos: Vector2, scale := 1.0) -> void:
 		return
 	sprite.texture = atlas
 	sprite.hframes = frames
+	sprite.vframes = 1
 	sprite.frame = 0
 	sprite.rotation = 0.0
 	sprite.position = pos
 	sprite.scale = Vector2.ONE * scale
 	sprite.modulate = Color(1, 1, 1, 1)
 	sprite.visible = true
-	_burst_life[sprite] = {"t": 0.0, "dur": 0.34 if frames > 1 else 0.45, "frames": frames}
+	_burst_life[sprite] = {
+		"t": 0.0, "dur": 0.34 if frames > 1 else 0.45, "frames": frames, "start_frame": 0
+	}
+
+
+func battle_vfx(element: String, mode: String, pos: Vector2, scale := 1.0) -> bool:
+	if _reduced():
+		return false
+	var row := battle_vfx_row(element, mode)
+	if row < 0:
+		return false
+	var sprite: Sprite2D = _pop(_bursts)
+	if sprite == null:
+		return false
+	var first_frame := row * BATTLE_VFX_FRAMES
+	sprite.texture = BATTLE_VFX
+	sprite.hframes = BATTLE_VFX_COLUMNS
+	sprite.vframes = BATTLE_VFX_ROWS
+	sprite.frame = first_frame
+	sprite.rotation = 0.0
+	sprite.position = pos
+	sprite.scale = Vector2.ONE * scale
+	sprite.modulate = Color(1, 1, 1, 1)
+	sprite.visible = true
+	_burst_life[sprite] = {
+		"t": 0.0,
+		"dur": 0.4,
+		"frames": BATTLE_VFX_FRAMES,
+		"start_frame": first_frame
+	}
+	return true
 
 
 func float_text(pos: Vector2, text: String, color: Color, size := 22) -> void:
@@ -359,12 +414,21 @@ func projectile(from: Vector2, to: Vector2, kind: String, done: Callable = Calla
 			break
 	if sprite == null:
 		return
-	sprite.texture = PROJ_SPRITES[key]
-	sprite.hframes = 1
-	sprite.vframes = 1
-	sprite.frame = 0
+	var vfx_row := battle_vfx_row(key, "projectile")
+	var uses_battle_vfx := vfx_row >= 0
+	if uses_battle_vfx:
+		sprite.texture = BATTLE_VFX
+		sprite.hframes = BATTLE_VFX_COLUMNS
+		sprite.vframes = BATTLE_VFX_ROWS
+		sprite.frame = vfx_row * BATTLE_VFX_FRAMES
+	else:
+		sprite.texture = PROJ_SPRITES[key]
+		sprite.hframes = 1
+		sprite.vframes = 1
+		sprite.frame = 0
 	sprite.position = from
-	sprite.scale = Vector2.ONE * float(profile["scale"])
+	var projectile_scale := float(profile["scale"]) * (0.75 if uses_battle_vfx else 1.0)
+	sprite.scale = Vector2.ONE * projectile_scale
 	sprite.modulate = Color(1, 1, 1, 1)
 	sprite.visible = true
 	var turns := float(profile["turns"])
@@ -378,7 +442,8 @@ func projectile(from: Vector2, to: Vector2, kind: String, done: Callable = Calla
 	_flights.append({
 		"sprite": sprite, "cfg": cfg, "native": _make_arc(cfg),
 		"t": 0.0, "kind": "projectile", "element": key,
-		"done": done, "scale": float(profile["scale"]),
+		"done": done, "scale": projectile_scale, "battle_vfx": uses_battle_vfx,
+		"battle_vfx_row": vfx_row,
 	})
 	_burst_life.erase(sprite)
 
@@ -553,8 +618,16 @@ func _sample_arc(item: Dictionary, t: float) -> Dictionary:
 	var inv := 1.0 - clamped
 	var cx := (float(cfg["x0"]) + float(cfg["x1"])) * 0.5
 	var cy := (float(cfg["y0"]) + float(cfg["y1"])) * 0.5 - float(cfg["peak"])
-	var x := inv * inv * float(cfg["x0"]) + 2.0 * inv * clamped * cx + clamped * clamped * float(cfg["x1"])
-	var y := inv * inv * float(cfg["y0"]) + 2.0 * inv * clamped * cy + clamped * clamped * float(cfg["y1"])
+	var x := (
+		inv * inv * float(cfg["x0"])
+		+ 2.0 * inv * clamped * cx
+		+ clamped * clamped * float(cfg["x1"])
+	)
+	var y := (
+		inv * inv * float(cfg["y0"])
+		+ 2.0 * inv * clamped * cy
+		+ clamped * clamped * float(cfg["y1"])
+	)
 	var alpha := 1.0 if clamped < 0.75 else clampf((1.0 - clamped) / 0.25, 0.0, 1.0)
 	return {"pos": Vector2(x, y), "spin": float(cfg["turns"]) * TAU * clamped,
 			"scale": 1.0 + 0.25 * sin(TAU * 0.5 * clamped), "alpha": alpha}
@@ -580,12 +653,18 @@ func _update_flights(delta: float) -> void:
 			sprite.frame = int(absf(spin) / TAU * 8.0) % 8
 			sprite.scale = Vector2.ONE * float(sample["scale"])
 		else:
-			# Projectile: single-frame sprite; spin rotates it along the arc.
-			sprite.frame = 0
+			# Three.js elemental projectiles animate across one atlas row while
+			# traveling; neutral shots retain their single-frame sprite.
+			if bool(item.get("battle_vfx", false)):
+				var progress := clampf(t / maxf(dur, 0.001), 0.0, 1.0)
+				var local_frame := clampi(int(progress * BATTLE_VFX_FRAMES), 0, BATTLE_VFX_FRAMES - 1)
+				sprite.frame = int(item["battle_vfx_row"]) * BATTLE_VFX_FRAMES + local_frame
+			else:
+				sprite.frame = 0
 			sprite.rotation = float(sample["spin"])
 			sprite.scale = Vector2.ONE * float(item.get("scale", 0.95))
 		if t >= dur:
-			if item["kind"] == "projectile":
+			if item["kind"] == "projectile" and not bool(item.get("battle_vfx", false)):
 				var el := str(item["element"])
 				burst(el if BURSTS.has(el) else "spark",
 					Vector2(item["cfg"]["x1"], item["cfg"]["y1"]), 1.15)
@@ -805,7 +884,9 @@ func _update_bursts(delta: float) -> void:
 		life["t"] = float(life["t"]) + delta
 		var t: float = float(life["t"]) / float(life["dur"])
 		if int(life["frames"]) > 1:
-			sprite.frame = clampi(int(t * float(life["frames"])), 0, int(life["frames"]) - 1)
+			var frame_offset := int(life.get("start_frame", 0))
+			var frame_index := clampi(int(t * float(life["frames"])), 0, int(life["frames"]) - 1)
+			sprite.frame = frame_offset + frame_index
 		sprite.modulate = Color(1, 1, 1, 1.0 - clampf((t - 0.55) / 0.45, 0.0, 1.0))
 		if t >= 1.0:
 			sprite.visible = false

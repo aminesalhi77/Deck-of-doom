@@ -35,6 +35,36 @@ func _initialize() -> void:
 	_check(not failed["ok"] and "cancelled" in str(failed["error"]), "save failure reports cancellation")
 	_check(failing.coins == 500 and not failing.artifacts_owned.has("grave_bell"), "save failure restores coins and collection")
 
+	# Shop offers share the same save-before-success contract. A failed rename
+	# must restore each currency and claimed/owned marker, not just report an error.
+	failing.coins = 2000
+	failing.tokens = 37
+	var failure_coins_before: int = failing.coins
+	var failure_tokens_before: int = failing.tokens
+	var failed_daily: Dictionary = failing.claim_daily()
+	_check(not failed_daily["ok"] and "rolled back" in str(failed_daily["error"]),
+			"daily save failure reports a rolled-back claim")
+	_check(failing.coins == failure_coins_before and failing.tokens == failure_tokens_before
+			and failing.daily_claimed == "",
+			"daily save failure restores balances and claim marker")
+	var failure_artifacts_before: Array = failing.artifacts_owned.duplicate()
+	var failed_weekly: Dictionary = failing.claim_weekly()
+	_check(not failed_weekly["ok"] and "rolled back" in str(failed_weekly["error"]),
+			"weekly save failure reports a rolled-back bundle")
+	_check(failing.coins == failure_coins_before and failing.tokens == failure_tokens_before
+			and failing.artifacts_owned == failure_artifacts_before and failing.weekly_claimed == "",
+			"weekly save failure restores balances, relic ownership, and claim marker")
+	var failed_supply: Dictionary = failing.buy_supply("supply_10")
+	_check(not failed_supply["ok"] and "rolled back" in str(failed_supply["error"]),
+			"supply save failure reports a rolled-back purchase")
+	_check(failing.coins == failure_coins_before and failing.tokens == failure_tokens_before,
+			"supply save failure restores both balances")
+	var failed_pack: Dictionary = failing.buy_token_pack("crate_small")
+	_check(not failed_pack["ok"] and "rolled back" in str(failed_pack["error"]),
+			"token-pack save failure reports a rolled-back purchase")
+	_check(failing.coins == failure_coins_before and failing.tokens == failure_tokens_before,
+			"token-pack save failure restores both balances")
+
 	# --- pass-10 D: daily, weekly, supplies, token crates ---
 	state.coins = 2000
 	var c0: int = state.coins
@@ -124,6 +154,7 @@ func _initialize() -> void:
 	_check(int(state.modified_card(state.unit_by_id("warden"))["strength"]) == warden_plain,
 			"faction percent skips non-matching units")
 	state.faction_levels["fire"] = GAME_STATE_FACTION_MAX()
+	_check(state.save(), "maxed-faction persistence fixture is written before reload")
 	_check(state.faction_cost("fire") == -1, "a maxed binding cannot be bought")
 	_check(not state.level_faction("fire")["ok"], "maxed binding refused")
 	state.load_save()

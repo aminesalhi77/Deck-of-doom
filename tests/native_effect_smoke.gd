@@ -43,6 +43,54 @@ func _initialize() -> void:
 	_check(is_equal_approx(atmosphere.sample_lantern(2, 0.0, true), atmosphere.sample_lantern(2, 90.0, true)), "reduced-motion lanterns remain still")
 	_check(atmosphere.sample_lantern(-1, 0.0, false) == 0.0 and atmosphere.sample_lantern(9, 0.0, false) == 0.0, "invalid lantern indices are rejected")
 	atmosphere = null
+	_check(ClassDB.class_exists("DeckLightRig"), "native light rig class registered")
+	if ClassDB.class_exists("DeckLightRig"):
+		var light_rig: Object = ClassDB.instantiate("DeckLightRig")
+		light_rig.begin_group(1)
+		var key_light: Object = light_rig.make_directional_light(
+			Color("ffe2b0"), 1.4, Vector3(-40, -30, 0), true
+		)
+		var fill_light: Object = light_rig.make_omni_light(
+			Color("6fd0de"), 14.0, 8.0, Vector3(-2.5, 2.5, -1.5), true
+		)
+		_check(key_light is DirectionalLight3D and fill_light is OmniLight3D,
+			"native rig creates real Godot directional and omni lights")
+		if key_light is DirectionalLight3D and fill_light is OmniLight3D:
+			_check(is_equal_approx(key_light.light_energy, 1.4)
+					and (key_light.rotation_degrees - Vector3(-40, -30, 0)).length() < 0.01,
+				"native directional-light parameters preserve the authored profile")
+			_check(is_equal_approx(fill_light.light_energy, 14.0)
+					and is_equal_approx(fill_light.omni_range, 8.0)
+					and (fill_light.position - Vector3(-2.5, 2.5, -1.5)).length() < 0.01,
+				"native omni-light parameters preserve the authored profile")
+			_check(key_light.shadow_enabled and not fill_light.shadow_enabled
+					and light_rig.shadow_lights_used() == 1,
+				"native shadow quota enables only one requested shadow light")
+			_check(is_equal_approx(key_light.shadow_bias, 0.04)
+					and is_equal_approx(key_light.shadow_normal_bias, 0.20)
+					and is_equal_approx(key_light.shadow_opacity, 0.52)
+					and is_equal_approx(key_light.shadow_blur, 0.70)
+					and key_light.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+					and is_equal_approx(key_light.directional_shadow_max_distance, 12.0),
+				"native shadow key uses bounded, soft, single-split preview settings")
+		if key_light != null:
+			key_light.free()
+		if fill_light != null:
+			fill_light.free()
+		light_rig.begin_group(0)
+		var unshadowed: Object = light_rig.make_omni_light(
+			Color.WHITE, 100.0, 400.0, Vector3.ZERO, true
+		)
+		if unshadowed is OmniLight3D:
+			_check(not unshadowed.shadow_enabled
+					and is_equal_approx(unshadowed.light_energy, 64.0)
+					and is_equal_approx(unshadowed.omni_range, 128.0),
+				"zero-shadow rigs and native light limits guard decorative viewports")
+		else:
+			_check(false, "native light rig returns a Godot omni light")
+		if unshadowed != null:
+			unshadowed.free()
+		light_rig = null
 	# Pass-7 motion adapters share the same presentation-only contract.
 	_check(ClassDB.class_exists("DeckArcMotion"), "arc motion class registered")
 	if ClassDB.class_exists("DeckArcMotion"):

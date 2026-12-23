@@ -9,6 +9,7 @@
   "scripts": {
     "motion:dev": "vite",
     "asset:render": "node scripts/render-motion-canvas.mjs",
+    "battle-fx:build": "node scripts/render-battle-vfx-atlas.mjs",
     "asset:assemble": "python3 scripts/assemble-atlas.py",
     "promo:prepare": "node scripts/prepare-promo-assets.mjs",
     "asset:build": "npm run asset:render && npm run asset:assemble && npm run promo:prepare",

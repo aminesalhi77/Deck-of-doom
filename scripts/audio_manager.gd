@@ -73,19 +73,21 @@ func play_sfx(sound_id: String, pitch_scale: float = 1.0, gain_db: float = 0.0) 
 	player.volume_db = maxf(MUTED_DB, _linear_to_db(sfx_volume) + gain_db)
 	player.play()
 
-func set_music_volume(value: float) -> void:
+func set_music_volume(value: float, persist: bool = true) -> void:
 	music_volume = clampf(value, 0.0, 1.0)
 	if music_player != null:
 		music_player.volume_db = _music_gain_db()
-	_save_settings()
+	if persist:
+		_save_settings()
 
-func set_sfx_volume(value: float) -> void:
+func set_sfx_volume(value: float, persist: bool = true) -> void:
 	sfx_volume = clampf(value, 0.0, 1.0)
 	var gain := MUTED_DB if muted or sfx_volume <= 0.0 else _linear_to_db(sfx_volume)
 	for player in _sfx_players:
 		if player.playing:
 			player.volume_db = gain
-	_save_settings()
+	if persist:
+		_save_settings()
 
 func set_muted(value: bool) -> void:
 	muted = value

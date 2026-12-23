@@ -5,5 +5,5 @@ env.Append(CPPPATH=["."])
 library = env.SharedLibrary("bin/libdeck_effects{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
     source=["impact_burst.cpp", "godot_impact_effect.cpp", "arc_motion.cpp",
             "shake_field.cpp", "spring_motion.cpp", "frame_beam.cpp", "godot_fx_motion.cpp",
-            "offer_rng.cpp", "godot_offer_rng.cpp", "register_types.cpp"])
+            "godot_light_rig.cpp", "offer_rng.cpp", "godot_offer_rng.cpp", "register_types.cpp"])
 Default(library)
