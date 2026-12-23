@@ -242,6 +242,25 @@ func _run() -> void:
 	_check(weights_ok, "section weights mirror the live banner rates")
 	_check(pools_ok, "section pools mirror the live rarity pools")
 	_check(chances_ok, "per-card chance equals weight over pool size")
+	var pool_copy_fonts_ok: bool = desktop.SUMMON_POOL_CHANCE_FONT_SIZE >= 14 \
+			and desktop.SUMMON_POOL_COUNT_FONT_SIZE >= 12 \
+			and desktop.SUMMON_POOL_HINT_FONT_SIZE >= 12 \
+			and desktop.SUMMON_POOL_SUMMARY_FONT_SIZE >= 12
+	var chance_labels_fit := true
+	for sec in sections:
+		var chance_text: String = desktop._summon_card_chance_text(float(sec["each"]))
+		var chance_width: float = desktop.SANS.get_string_size(
+			chance_text, HORIZONTAL_ALIGNMENT_LEFT, -1, desktop.SUMMON_POOL_CHANCE_FONT_SIZE
+		).x
+		chance_labels_fit = chance_labels_fit and chance_width <= 68.0
+	_check(pool_copy_fonts_ok, "drop odds, pool counts, and guidance meet the minimum design-copy sizes")
+	_check(chance_labels_fit, "enlarged per-card odds fit below each pool portrait without clipping")
+	var pool_header_geometry_ok: bool = desktop.SUMMON_POOL_WINDOW.encloses(desktop.SUMMON_POOL_ODDS_HEADER_RECT) \
+			and desktop.SUMMON_POOL_WINDOW.encloses(desktop.SUMMON_POOL_HINT_HEADER_RECT) \
+			and not desktop.SUMMON_POOL_ODDS_HEADER_RECT.intersects(desktop.SUMMON_POOL_HINT_HEADER_RECT) \
+			and desktop.SUMMON_POOL_ODDS_HEADER_RECT.end.y <= 596.0 \
+			and desktop.SUMMON_POOL_HINT_HEADER_RECT.end.y <= 596.0
+	_check(pool_header_geometry_ok, "drop-rate title wells fit above the rarity shelves without overlap")
 	# Pool details are a live-data modal and never alter summon state.
 	_page_click(desktop, desktop.SUMMON_POOL_OPEN_RECT.get_center())
 	_check(desktop.summon_pool_open, "drop-rate button opens the live pool window")

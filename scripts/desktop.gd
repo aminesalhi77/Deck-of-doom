@@ -183,6 +183,12 @@ const SUMMON_PORTAL_GLOWS := {
 }
 const SUMMON_CIRCLE_PATH := "res://assets/production/summon/summon-circle.png"
 const SUMMON_POOL_WINDOW := Rect2(195, 484, 1790, 350)
+const SUMMON_POOL_ODDS_HEADER_RECT := Rect2(262, 568, 760, 22)
+const SUMMON_POOL_HINT_HEADER_RECT := Rect2(1138, 568, 820, 22)
+const SUMMON_POOL_CHANCE_FONT_SIZE := 14
+const SUMMON_POOL_COUNT_FONT_SIZE := 12
+const SUMMON_POOL_HINT_FONT_SIZE := 12
+const SUMMON_POOL_SUMMARY_FONT_SIZE := 12
 const SUMMON_POOL_OPEN_RECT := Rect2(290, 832, 300, 52)
 const SUMMON_POOL_CLOSE_RECT := Rect2(1941, 494, 42, 40)
 const SUMMON_POOL_KEYBOARD_HINT_RECT := Rect2(235, 810, 1710, 16)
@@ -8482,7 +8488,7 @@ func _draw_desktop_summon() -> void:
 		if weight > 0:
 			rate_labels.append("%s %d%%" % [str(section.get("rarity", "")).substr(0, 3).to_upper(), weight])
 	_draw_button(SUMMON_POOL_OPEN_RECT, "VIEW DROP RATES & POOL", false)
-	_text(SANS, "  ·  ".join(rate_labels), Rect2(290, 889, 460, 18), 9, MUTED)
+	_text(SANS, "  ·  ".join(rate_labels), Rect2(290, 889, 460, 18), SUMMON_POOL_SUMMARY_FONT_SIZE, MUTED)
 
 	var ledger := "LAST RITES  ·  no pulls recorded yet"
 	if not game.summon_history.is_empty():
@@ -8513,7 +8519,7 @@ func _draw_desktop_summon() -> void:
 		if summon_pool_keyboard_focus:
 			draw_rect(SUMMON_POOL_CLOSE_RECT.grow(4.0), Color(TEAL, 0.96), false, 1.5)
 		_text(SANS, "TAB / ARROWS FOCUS  ·  ENTER CLOSE  ·  ESC BACK",
-				SUMMON_POOL_KEYBOARD_HINT_RECT, 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+				SUMMON_POOL_KEYBOARD_HINT_RECT, SUMMON_POOL_HINT_FONT_SIZE, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if summon_phase == "reveal":
 		_draw_summon_overlay()
 	if summon_flash > 0.0:
@@ -8556,10 +8562,19 @@ func _draw_summon_vault(selected: Dictionary) -> void:
 	var tint := Color(str(selected.get("tint", "a9b9c5")))
 	_draw_ornate_panel(Rect2(200, 566, 1780, 242))
 	_draw_box(Rect2(218, 596, 1744, 196), Color("10171e", 0.70), Color(tint, 0.20))
+	# Give the fine-print legend its own quiet title wells instead of laying it
+	# over the ornate rail; odds and card-by-card meaning stay easy to scan.
+	for header_rect in [SUMMON_POOL_ODDS_HEADER_RECT, SUMMON_POOL_HINT_HEADER_RECT]:
+		draw_rect(header_rect, Color("0d1a20", 0.99))
+		draw_rect(Rect2(header_rect.position.x, header_rect.end.y - 1.0,
+				header_rect.size.x, 1.0), Color(tint, 0.58))
 	_text(SANS, "PULL ODDS BY RARITY  ·  %s" % str(selected.get("name", "")).to_upper(),
-			Rect2(270, 574, 760, 18), 11, tint)
+			Rect2(SUMMON_POOL_ODDS_HEADER_RECT.position + Vector2(10, 3),
+				SUMMON_POOL_ODDS_HEADER_RECT.size - Vector2(20, 6)), SUMMON_POOL_CHANCE_FONT_SIZE, tint)
 	_text(SANS, "each card's chance sits under its portrait  ·  before pity",
-			Rect2(1150, 574, 680, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+			Rect2(SUMMON_POOL_HINT_HEADER_RECT.position + Vector2(10, 3),
+				SUMMON_POOL_HINT_HEADER_RECT.size - Vector2(20, 6)), SUMMON_POOL_HINT_FONT_SIZE,
+				MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	var sections: Array = _summon_pool_sections()
 	for i in range(sections.size()):
 		var sec: Dictionary = sections[i]
@@ -8573,7 +8588,7 @@ func _draw_summon_vault(selected: Dictionary) -> void:
 				Rect2(box.position.x + 210, box.position.y + 6, 128, 24), 18, glow, HORIZONTAL_ALIGNMENT_RIGHT)
 		var pool: Array = sec["pool"]
 		_text(SANS, "%d IN POOL" % pool.size(),
-				Rect2(box.position.x + 10, box.position.y + 30, 328, 14), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+				Rect2(box.position.x + 10, box.position.y + 30, 328, 14), SUMMON_POOL_COUNT_FONT_SIZE, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 		var shown := mini(4, pool.size())
 		for j in range(shown):
 			var cell := Rect2(box.position.x + 12 + j * 66, box.position.y + 50, 60, 86)
@@ -8586,7 +8601,7 @@ func _draw_summon_vault(selected: Dictionary) -> void:
 			draw_texture_rect(CARD_FRAMES.get(frame_key, UNIT_FRAME), cell, false)
 			_draw_frame_beam(cell, glow, _rarity_tier(rarity))
 			_text(SANS, _summon_card_chance_text(float(sec["each"])),
-					Rect2(cell.position.x - 4, cell.position.y + 90, 68, 14), 9, glow, HORIZONTAL_ALIGNMENT_CENTER)
+					Rect2(cell.position.x - 4, cell.position.y + 90, 68, 14), SUMMON_POOL_CHANCE_FONT_SIZE, glow, HORIZONTAL_ALIGNMENT_CENTER)
 		if pool.size() > shown:
 			var more := Rect2(box.position.x + 12 + shown * 66, box.position.y + 50, 60, 86)
 			draw_rect(more, Color("16272d"))
