@@ -202,6 +202,22 @@ func _warm_page(frames: int = 5) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 
+func _wait_for_requested_textures(max_frames: int = 120) -> void:
+	# Standalone Summon captures do not inherit the portrait cache warmed by
+	# the earlier Deck suite. Let every texture requested by the current modal
+	# resolve before taking evidence, rather than preserving fallback placeholders.
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var waited := 0
+	while not desktop._async_texture_pending.is_empty() and waited < max_frames:
+		await process_frame
+		await RenderingServer.frame_post_draw
+		waited += 1
+	if not desktop._async_texture_pending.is_empty():
+		_fail("lazy textures did not settle before capture (%d pending after %d frames)" % [
+			desktop._async_texture_pending.size(), waited
+		])
+
 func _capture(label: String, detail: String = "") -> void:
 	if desktop == null or not is_instance_valid(desktop):
 		_fail("desktop instance is unavailable for %s" % label)
@@ -397,7 +413,7 @@ func _capture_summon() -> void:
 	desktop.summon_banner = "verdant"
 	desktop._apply_summon_portal_profile()
 	desktop.summon_pool_open = true
-	await _warm_page(2)
+	await _wait_for_requested_textures()
 	await _capture("04-summon-drop-rates-pool-modal")
 	desktop.summon_pool_open = false
 	desktop.game.rng.seed = SEED
