@@ -59,13 +59,14 @@ The hub uses the existing transparent radial light mask at nine image-space poin
 
 | File | Purpose | Provenance and status |
 |---|---|---|
-| `summon/summon-chamber-source.png` | Summon screen backdrop (altar chamber) | Generated individually from prompt; viewed once; not reviewed in-engine. |
+| `summon/summon-chamber-source.png` | Legacy/default summon screen backdrop | Generated individually from prompt; retained as a safe lazy-load fallback; not reviewed in-engine. |
+| `summon/summon-chamber-{verdant,azure,violet,rainbow}.png` | Tier-specific summon room plates, selected by the live banner ID | Processed from four reference-only generated drafts by `tools/process_summon_backdrops.py`; centered 16:9 crop, 1920×1080 LANCZOS resample, restrained sharpening; opaque RGB and no baked UI text/data. Individually previewed; composed renderer review remains pending. |
 | `summon/summon-circle-source.png`, `summon/summon-circle.png` | Rotating rune circle (keyed derivative) | Generated line art, black keyed to alpha with 30% fuzz; slight edge fringe possible; unverified in-engine. |
 | `deck/deck-table-v2-source.png` | Deck/Market slate tabletop backdrop | Second attempt after the first prompt produced a room scene (rejected, deleted); viewed once; unverified in-engine. |
 | `shop/icon-{ember-idol,tide-charm,grave-bell}-source.png` and keyed `icon-*.png` | Market relic icons | Generated individually, keyed to alpha, viewed once; unverified in-engine. |
 | `fx/fx-ring.png`, `fx/fx-spark.png`, `fx/light-shaft.png` | Summon VFX sprites | Procedural ImageMagick gradients with keyed soft edges (exact alpha intent, no AI fringe); unverified in-engine. |
 
-The Summon screen's 3D gate is built at runtime from primitive meshes (no asset file). Existing `ui/buttons/primary|secondary(-hover).png` surfaces are now stretched behind every desktop button. No portraits were generated; cards keep empty frames.
+The Summon gate combines the authored `summon-portal-arch.glb` and `summon-core.glb` with runtime torus rings, tier-specific rune/crystal anchors, shader-driven vortex, CPUParticles3D layers and profile-colored point lights. The same architecture is re-materialed for four banner profiles rather than duplicating a full model per effect. The original button faces remain for compact controls; ornate faces serve full-size desktop actions. This composition has not yet been reviewed in the Godot renderer.
 
 ## Battle formation additions (pass 2)
 
@@ -86,16 +87,16 @@ The 3D arena rings/obelisks/ground/camera/lights are built at runtime from primi
 | `fx/fx-shockwave.png` | Reveal shockwave ring (260→1760 px) and epic/legendary burst rings | Procedural ImageMagick stroked circle, blurred and black-keyed; viewed once; unverified in-engine. |
 | `fx/fx-rune-mote.png` | Rising 3D portal particles and 2D chamber dust motes | Procedural soft diamond, black-keyed; viewed once; unverified in-engine. |
 | `fx/fx-beam.png` | Rarity light columns over cards during fly-in (rare+ taller) | Procedural column × vertical gradient multiply, fuzz-keyed; viewed once; unverified in-engine. |
-| `shaders/portal_vortex.gdshader` | Vortex surface on `VortexDisc`; `u_time`/`u_progress` uniforms | Hand-written additive spatial shader (polar swirl harmonics); appearance unverified. |
+| `shaders/portal_vortex.gdshader` | Vortex surface on `VortexDisc`; time, progress, flow, twist, pattern and cold/warm color uniforms | Hand-written additive spatial shader (polar swirl and rune harmonics); appearance unverified. |
 
-The gate still carries the two rune rings and glow caps; particles are CPUParticles3D with a billboard quad. Camera dolly, light ramp and motes freeze under reduced motion. Reveal choreography values (0.45 s fly, 0.55 s shock, 0.9 s beam window) are original and untested for feel.
+Each live summon banner now selects a four-ring arrangement, physical anchor motif (orbs, crystals, rune rings or prisms), four-tone palette, shader frequencies, particle count/speed, camera offset, and a key plus two rim lights. Chamber paintings and 2D altar signatures provide a distinct matching view and rune language. The production set reuses one detailed arch/core silhouette; only genuinely structural variants would justify a separate model, while vortex/effects belong in shaders, particles and lights. These profiles passed static parsing only; framing, readability, visual match and performance remain unverified in-engine. Camera dolly and particles park under reduced motion. Reveal choreography values (0.45 s fly, 0.55 s shock, 0.9 s beam window) are original and untested for feel.
 
 ## Results & Town Hall additions (pass 4)
 
 | File | Use | Provenance / limits |
 |---|---|---|
 | `town/town-hall-source.png` | Town Hall page backdrop (great hall, empty center floor) | Generated individually from prompt; viewed once; not reviewed in-engine. |
-| `vault/vault-backdrop-source.png` | Artifacts screen backdrop (niche wall, empty pedestals) | Generated individually from prompt; viewed once; not reviewed in-engine. |
+| `vault/vault-backdrop-source.png` | Earlier niche-vault backdrop retained for Dungeons and Codex; artifact collection uses the dedicated archive backdrop below | Generated individually from prompt; still not reviewed in-engine. |
 | `fx/fx-star-rays.png` | Rays burst behind stars during the results slam (also reusable) | Procedural ImageMagick radial lines, blurred and black-keyed; viewed once; unverified in-engine. |
 | `models/records-medallion.glb` | Town trophy in a 430x250 SubViewport (star, inset, ring, stem, plinth; 6 meshes) | Authored programmatically with trimesh (extruded polygon + primitives); AABB-normalized at runtime; framing unverified. |
 
@@ -106,7 +107,7 @@ Town service icons reuse `ui/icons/{campaign,forge,shop,summon}.png`. Medallion 
 | File | Use | Provenance / limits |
 |---|---|---|
 | `arena/arena-source.png` | Arena page backdrop (sand ring, banners, brazier light) | Generated individually from prompt; content↔filename verified via md5/fresh-path reads after a parallel-generation path swap incident; not reviewed in-engine. |
-| `shop/shop-front-source.png` | Market page backdrop (lantern hall, center table) | Generated individually from prompt; same swap-verification procedure; not reviewed in-engine. |
+| `shop/shop-front-source.png` | Earlier shop-front scene retained as source art; the Market page now uses the dedicated market hall below | Generated individually from prompt; not reviewed in-engine. |
 | `fx/fx-coins.png` | Purchase celebration coins, results purse burst | Procedural ImageMagick: gold discs + rim strokes + keyed holes on one canvas, black fuzz-keyed; corner probe transparent, separate-channel alpha mean 0.19; unverified in-engine. |
 | `models/arena-totem.glb` | Circuit totem trophy in a 470x400 SubViewport (plinth, tiers, shaft, gold rings, four-spike crown, finial; 11 meshes) | Authored programmatically with trimesh (original blockout); AABB-normalized at runtime; framing unverified. |
 
@@ -128,8 +129,11 @@ The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_I
 | `production/fx/fx-glow-violet.png` | Active bottom-nav glow (pulsing) | Same recipe, violet. |
 | `production/fx/fx-glow-teal.png` | Reserved portal/teal accent | Same recipe, teal. |
 | `ui/buttons/{primary,secondary}{,-hover,-pressed}.png` | Regenerated button faces (navy+gold / gold gradient), nine-sliced at runtime | Gradient + roundrect alpha clip + rim/top-light strokes; no diagonal shine (the pass-5 artifact is gone); corners 0 / centers 1. |
+| `ui/buttons/{primary,secondary}-ornate.png` | Magenta-keyed navy/brass button faces for full-size desktop actions, with primary/secondary hierarchy | Generated from the reference-only magenta-backed candidates; edge-connected chroma key with 2 px cleanup, premultiplied-alpha resize to 480×120 RGBA; shared across screens in `desktop.gd`, renderer review pending. |
+| `ui/kit/ornate-panel-9.png` | Ornate navy/brass nine-slice for inventory ledger/relic tiles, market offers, sparring slots and the unit picker | Generated source retained under `reference-research/ui-redesign-references/`; keyed to 1024×512 RGBA with 2 px edge cleanup; screen composition remains unreviewed in Godot. |
+| `production/sparring/training-stand.png` | Isolated wooden pennant-and-chain drill stand used in sparring slot states | Generated against a magenta-family background, keyed and cropped to 288×512 RGBA; the stand is drawn beside live unit/state information; renderer review pending. |
 | `production/arena/arena-source.png` | Arena page backdrop — **content corrected this pass** (was cross-wired with the shop) | Same file as pass 5, swapped back into place; identity confirmed by mean-RGB/lower-strip statistics, not by image display. |
-| `production/shop/shop-front-source.png` | Market backdrop — content corrected (now the lantern hall) | Same procedure. |
+| `production/shop/shop-front-source.png` | Retained earlier shop-front source; no longer wired as the desktop Market backdrop | Original candidate preserved for provenance; runtime screen uses `production/shop/market-hall-backdrop.png`. |
 | `production/fx/burst-{fire,frost,lightning,poison}.png` | 4-frame elemental projectile/impact strips (512×128) | `tools/gen_pass7_fx.py`; frame0 cell mean alpha ≥ 0.03, corners transparent. |
 | `production/fx/{hit-spark,star-burst,shield-hex,arrow-up,arrow-down}.png` | Melee spark, star pop, guard hex, rally/status tags | Same tool; corner α ≈ 0 probes. |
 | `production/fx/chest-{closed,open}.png` | Results reward chest (256², open has interior glow) | Same tool; CopyOpacity radial glow (proven recipe). |
@@ -170,7 +174,7 @@ study vocabulary only (see `reference-research/BATTLE_ATTACK_AND_STATUS_VFX_STUD
 
 | File | Use | Provenance / limits |
 |---|---|---|
-| `assets/production/sparring/sparring-yard-source.png` | Sparring Pit backdrop (training ring at dusk) | `generate_image` (1536×1024 navy-and-gold oil-paint prompt, no text); wired as `SPARRING_YARD`. |
+| `assets/production/sparring/sparring-yard-source.png` | Earlier Sparring Pit backdrop retained as source art; superseded by the low-contrast castle-yard backdrop below | `generate_image` (1536×1024 navy-and-gold oil-paint prompt, no text); no longer used by the desktop slot screen. |
 | `assets/production/store/store-front-source.png` | The Shop backdrop (supply shelves, brass scale) | `generate_image` (1536×1024 navy-and-gold oil-paint prompt, no text); wired as `STORE_FRONT`. |
 
 Banner sigils, pity bars and faction pips are drawn in code (no bitmap art).
@@ -202,3 +206,33 @@ vertical portrait ratio ~0.6–0.85).
 | `assets/production/fx/burst-cleave.png` | Neutral-melee impact strip (four 128×128 RGBA cells, 512×128 atlas) | Original Motion Canvas scene at `tools/visual-prototype/src/scenes/cleave.tsx`; exported as four 512×512 frames, then downsampled with Lanczos. Registered in `scripts/fx_director.gd` and used by desktop/hub neutral melee feedback. Godot import/render/readability remain unverified. |
 
 `tools/visual-prototype/promo/` reuses the same high-resolution frames and existing project backdrop/portraits to render a six-second HyperFrames MP4. Its 2048×512 promo strip and MP4 are ignored local outputs, not Godot runtime resources. The MP4 is a workflow proof, not an approved final trailer.
+
+### Phase 2 — deck-builder backdrop
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/deck/collection-hall-backdrop.png` | Low-contrast archive environment behind the desktop deck/collection UI | Original `generate_image` output, 1376×768, no text/UI/card imagery. Central negative space preserves card/readability hierarchy. Requested through the desktop's asynchronous texture cache on first deck draw; it appears in the current 1920 normal and 1600 reduced composed suites, but that evidence is not an isolated crop/performance acceptance. |
+
+### Reference-targeted inventory, market and sparring backgrounds
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/vault/artifact-archive-backdrop.png` | Dedicated inventory/archive background with a high skylight and dark lower aisle | Original 1376×768 RGB environment art, no UI or text; source retained under `reference-research/ui-redesign-references/`; drawn once (not tiled) behind dynamic inventory content; renderer review pending. |
+| `assets/production/shop/market-hall-backdrop.png` | Market hall background with stained glass, banners and lanterns | Original 1376×768 RGB environment art, no UI or text; source retained under `reference-research/ui-redesign-references/`; drawn once (not tiled) beneath live offer cards; renderer review pending. |
+| `assets/production/sparring/sparring-yard-backdrop.png` | Dusk fortress yard background shared by the sparring screen and unit picker | Original 1376×768 RGB environment art with subdued lower/middle areas; source retained under `reference-research/ui-redesign-references/`; drawn once (not tiled); renderer review pending. |
+
+### Selected campaign-route backdrops
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/campaign/routes/{city,wasteland,forest,desert,mountain,swamp,temple,crypt,island,abyss}-route-backdrop.png` | Biome-specific environment plate in the selected-region campaign view | Ten opaque 1920×1080 RGB derivatives made by `tools/process_campaign_route_backdrops.py` from text-free source drafts in `reference-research/ui-redesign-references/`. A labeled `campaign-route-contact-sheet.png` was visually checked to confirm each biome/source association. The desktop requests the matching plate asynchronously after the overview zoom; node state, route labels, rewards and input remain live. Renderer/composed-screen review is still pending. |
+
+### P3-01 — Reference-led Summon Gate grounding
+
+| File | Use | Provenance / limits |
+|---|---|---|
+| `assets/production/fx/summon-contact-shadow.png` | Subdued cool-charcoal contact shadow under the transparent Summon 3D gate viewport, composited over the painted chamber plate | Original deterministic 512×256 RGBA radial mask from `tools/native/gen_summon_contact_shadow.c` (C11; dependency-free PNG writer; no text or reference pixels). Alpha extrema 0–79/255; center 79/255; corners 0; PNG SHA-256 `5cd17114e45b2221d27e5db6cc01dfa490abf4c56182451eb2ec39be7a406409`. Drawn at 440×64 with 0.52 modulation; source tool and image regenerate byte-identically on the validated C toolchain. Captured in the 6-state Summon suites at 1920×1080 normal and 1600×900 reduced using SwiftShader CPU Vulkan; software-only lighting review, not target-GPU approval. |
+
+The P3-01 Summon key uses the existing C++ `DeckLightRig` with a one-shadow budget; all other portal lights stay unshadowed, and other preview viewports retain zero-shadow budgets. The GDScript fallback mirrors that setup. The four portal profiles reuse the existing arch/core, shader, particles, chamber plates and banner data. This presentation-only slice does not change game/save models, odds, costs, pity, receipts, or input geometry.
+
+The global desktop chrome shares the ornamental button faces across full-size actions, uses adaptive navy/brass panel surfaces on major page cards and windows, and reuses the ornate title/close treatment for modal windows. These are presentation-only changes; game/save models remain authoritative. P2 full-suite evidence and the P3-01 targeted captures are documented in `reference-research/UI_REDESIGN_VISUAL_ACCEPTANCE_PACKET.md`; neither closes P0 or claims target-hardware visual acceptance.

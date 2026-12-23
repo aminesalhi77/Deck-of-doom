@@ -46,17 +46,17 @@ const HUB_ELEMENT_TINTS := {
 }
 const HUB_BATTLE_ENEMY_RECT := Rect2(205, 265, 310, 260)
 const HUB_BATTLE_PLAYER_RECT := Rect2(205, 655, 310, 260)
-const HUB_PORTRAITS = {
-	"wayfarer": preload("res://assets/cards/portraits/wayfarer.png"),
-	"warden": preload("res://assets/cards/portraits/warden.png"),
-	"scout": preload("res://assets/cards/portraits/scout.png"),
-	"guard": preload("res://assets/cards/portraits/guard.png"),
-	"archer": preload("res://assets/cards/portraits/archer.png"),
-	"lancer": preload("res://assets/cards/portraits/lancer.png"),
-	"slinger": preload("res://assets/cards/portraits/slinger.png"),
-	"veteran": preload("res://assets/cards/portraits/veteran.png"),
-	"bowyer": preload("res://assets/cards/portraits/bowyer.png"),
-	"hunter": preload("res://assets/production/units/hunter.png"),
+const HUB_PORTRAIT_PATHS := {
+	"wayfarer": "res://assets/cards/portraits/wayfarer.png",
+	"warden": "res://assets/cards/portraits/warden.png",
+	"scout": "res://assets/cards/portraits/scout.png",
+	"guard": "res://assets/cards/portraits/guard.png",
+	"archer": "res://assets/cards/portraits/archer.png",
+	"lancer": "res://assets/cards/portraits/lancer.png",
+	"slinger": "res://assets/cards/portraits/slinger.png",
+	"veteran": "res://assets/cards/portraits/veteran.png",
+	"bowyer": "res://assets/cards/portraits/bowyer.png",
+	"hunter": "res://assets/production/units/hunter.png",
 }
 # Normalized largest clear rectangles in the transparent portrait wells,
 # inset by one source pixel so the artwork always tucks beneath the metal.
@@ -191,19 +191,18 @@ func _hub_card_portrait(card: Dictionary) -> Texture2D:
 	var id := str(card.get("id", ""))
 	if id == str(GAME_STATE.HERO["id"]):
 		return HUB_HERO_ART
-	if HUB_PORTRAITS.has(id):
-		return HUB_PORTRAITS[id]
 	if str(card.get("portrait", "")) == "hollow":
 		return HUB_ENEMY_PORTRAIT
 	if _hub_portrait_cache.has(id):
 		return _hub_portrait_cache[id]
 	var portrait: Texture2D = TEX_CARD_FACE
-	if id != "":
-		var path := "res://assets/production/units/%s.png" % id
-		if ResourceLoader.exists(path):
-			var loaded := ResourceLoader.load(path) as Texture2D
-			if loaded != null:
-				portrait = loaded
+	var path := str(HUB_PORTRAIT_PATHS.get(id, ""))
+	if path == "" and id != "":
+		path = "res://assets/production/units/%s.png" % id
+	if path != "" and ResourceLoader.exists(path):
+		var loaded := ResourceLoader.load(path) as Texture2D
+		if loaded != null:
+			portrait = loaded
 	_hub_portrait_cache[id] = portrait
 	return portrait
 

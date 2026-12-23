@@ -98,7 +98,7 @@ func _run() -> void:
 	_check(boss_progress_saved and boss_wins_saved,
 			"dungeon rooms and run counts survive reload")
 	var cache_flag_saved := bool(restored.dungeon_boss_claimed.get("fire", false))
-	var relic_saved := restored.artifacts_owned.has(relic_id)
+	var relic_saved: bool = restored.artifacts_owned.has(relic_id)
 	_check(cache_flag_saved and relic_saved,
 			"unique boss cache and relic ownership survive reload")
 	_check(restored.coins == state.coins and restored.gems == GAME.DUNGEON_BOSS_GEM_REWARD,
@@ -118,12 +118,12 @@ func _run() -> void:
 	failing.dungeon_progress["frost"] = 1
 	var before_relics: Array = failing.artifacts_owned.duplicate()
 	var failed_reward: Dictionary = failing.claim_dungeon_victory("frost", 2)
-	var failed_balance_rolled_back := failing.coins == 0 and failing.gems == 0
-	var failed_progress_rolled_back := int(failing.dungeon_progress["frost"]) == 1
+	var failed_balance_rolled_back: bool = failing.coins == 0 and failing.gems == 0
+	var failed_progress_rolled_back: bool = int(failing.dungeon_progress["frost"]) == 1
 	_check(not failed_reward["ok"] and failed_balance_rolled_back and failed_progress_rolled_back,
 			"failed boss-cache save rolls back coins, gems and room progress")
-	var failed_relic_rolled_back := failing.artifacts_owned == before_relics
-	var failed_claim_rolled_back := not failing.dungeon_boss_claimed.get("frost", false)
+	var failed_relic_rolled_back: bool = failing.artifacts_owned == before_relics
+	var failed_claim_rolled_back: bool = not failing.dungeon_boss_claimed.get("frost", false)
 	_check(failed_relic_rolled_back and failed_claim_rolled_back,
 			"failed save cannot leak a relic or cache claim")
 
@@ -147,6 +147,7 @@ func _run() -> void:
 	var desktop = load("res://scenes/desktop.tscn").instantiate()
 	root.add_child(desktop)
 	await process_frame
+	var audio_manager = root.get_node("AudioManager")
 	desktop.game = restored
 	desktop.transitions_enabled = false
 	desktop.modal = "dungeon"
@@ -156,27 +157,27 @@ func _run() -> void:
 	desktop._desktop_click(Vector2(1835, 533))
 	_check(not desktop.audio_settings_open, "audio mixer closes without leaving the page")
 	desktop._desktop_click(Vector2(1600, 485))
-	var battle_context_saved := desktop.modal == "battle"
+	var battle_context_saved: bool = desktop.modal == "battle"
 	battle_context_saved = battle_context_saved and desktop.battle_dungeon_id == "fire"
 	battle_context_saved = battle_context_saved and desktop.battle_dungeon_floor == 0
 	_check(battle_context_saved,
 			"room entry records dungeon context and opens battle")
-	_check(AudioManager.current_track == "battle",
+	_check(audio_manager.current_track == "battle",
 			"entering battle switches to the combat music loop")
 	_check(desktop._battle_return_route() == "dungeon",
 			"battle escape/result routing returns to the wing")
 	desktop.battle.result = "victory"
 	_check(desktop._claim_battle_reward(),
 			"desktop claims a dungeon victory through the shared transaction")
-	var replay_receipt := desktop.battle_reward == GAME.DUNGEON_REPLAY_REWARD
-	var no_replay_gems := desktop.battle_reward_gems == 0
+	var replay_receipt: bool = desktop.battle_reward == GAME.DUNGEON_REPLAY_REWARD
+	var no_replay_gems: bool = desktop.battle_reward_gems == 0
 	_check(replay_receipt and no_replay_gems and not desktop.battle_reward_pending,
 			"desktop displays the replay purse after a successful save")
 	desktop._open_results(true)
 	desktop._desktop_click(Vector2(960, 828))
 	_check(desktop.modal == "dungeon" and not desktop.results_open,
 			"results continue returns to the dungeon wings")
-	_check(AudioManager.current_track == "world",
+	_check(audio_manager.current_track == "world",
 			"returning from battle restores the exploration music loop")
 
 	_cleanup()

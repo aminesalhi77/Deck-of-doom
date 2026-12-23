@@ -71,6 +71,11 @@ func _run() -> void:
 	await process_frame
 	desktop.game = state
 	desktop.transitions_enabled = false
+	# The desktop scene can start the first-run intro before this isolated game
+	# fixture is assigned; dismiss that shell state so the marker click reaches
+	# the World route under test.
+	desktop.opening_intro_active = false
+	desktop.opening_intro_closing = false
 	var sparring_place: Dictionary = {}
 	for place in desktop.WORLD_PLACES:
 		if str(place["id"]) == "sparring":
@@ -82,10 +87,15 @@ func _run() -> void:
 	var marker: Vector2 = desktop._world_marker_position(sparring_place)
 	desktop._desktop_click(marker)
 	_check(desktop.modal == "sparring", "the circle opens the sparring pit")
-	# Index 3 stays locked (the state section opened three slots); with no
-	# coins left its rect answers with a refusal notice.
-	desktop._desktop_click(desktop._sparring_slot_rect(3).get_center())
-	_check(desktop.notice != "", "a locked slot answers with an unlock or a refusal")
+	# Index 3 stays locked (the state section opened three slots). The card
+	# opens its details first; the action then gives the live affordability or
+	# progression refusal without changing the unlock count.
+	desktop._desktop_click(desktop._sparring_slot_rect(3).get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.sparring_info == 3, "a locked stand opens its slot details")
+	desktop._desktop_click(desktop._sp_info_action().get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.notice != "" and desktop.game.sparring_unlocked == 3,
+			"a locked slot reports its unlock refusal without granting an extra stand")
+	desktop._desktop_click(desktop._sp_info_closebtn().get_center() + desktop.PAGE_CENTER_OFFSET)
 	# Find the free slot (one holds the running drill) and open its picker.
 	var free_slot := -1
 	for i in range(2):
@@ -93,8 +103,13 @@ func _run() -> void:
 			free_slot = i
 	_check(free_slot >= 0, "one slot is free for the picker")
 	if free_slot >= 0:
-		desktop._desktop_click(desktop._sparring_slot_rect(free_slot).get_center())
-		_check(desktop.sparring_pick == free_slot, "an empty slot opens the unit picker")
+		desktop._desktop_click(
+				desktop._sparring_slot_rect(free_slot).get_center() + desktop.PAGE_CENTER_OFFSET
+		)
+		_check(desktop.sparring_info == free_slot, "an empty stand opens its slot details")
+		desktop._desktop_click(desktop._sp_info_action().get_center() + desktop.PAGE_CENTER_OFFSET)
+		_check(desktop.sparring_pick == free_slot and desktop.sparring_info == -1,
+				"the slot's Choose a Unit action opens the picker")
 		var picker_row := -1
 		var row := 0
 		for unit in desktop.game.all_units():
@@ -109,7 +124,9 @@ func _run() -> void:
 				picker_row = row
 			row += 1
 		_check(picker_row >= 0, "the picker offers a free unit")
-		desktop._desktop_click(desktop._sparring_picker_rect(picker_row).get_center())
+		desktop._desktop_click(
+				desktop._sparring_picker_rect(picker_row).get_center() + desktop.PAGE_CENTER_OFFSET
+		)
 		_check(desktop.sparring_pick == -1, "choosing closes the picker")
 	_cleanup()
 	if failures == 0:

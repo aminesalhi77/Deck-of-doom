@@ -63,7 +63,7 @@ func _run() -> void:
 	_check(not is_equal_approx(lamp_a, hub._world_place_light(2)), "GDScript place lights flicker independently")
 	hub.game.reduced_motion = true
 	var calm: Vector3 = hub._atmosphere_state()
-	var calm_lamp := hub._world_place_light(2)
+	var calm_lamp: float = hub._world_place_light(2)
 	hub.elapsed += 90.0
 	_check(hub._atmosphere_state() == calm, "reduced motion keeps phone atmosphere still")
 	_check(hub._world_place_light(2) == calm_lamp, "reduced-motion place lights stay still")

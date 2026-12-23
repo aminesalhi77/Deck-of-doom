@@ -123,19 +123,26 @@ For an original ranged action, the simulation might output `action_declared`, `p
 
 ## 8. Current project: factual baseline
 
-- `project.godot` points to `scenes/desktop.tscn`, a 1920×1080 design canvas using the GL compatibility renderer, but declares Godot `4.2` in its feature marker. No conclusion about actual 4.7 runtime or rendered glow can be drawn from this file.
-- `scripts/desktop.gd` extends `hub.gd`, has its own per-frame transition fade (`transition_duration = 0.32`), translucent rectangle card halos and animated edge dots. Those are **existing project values**, not reference timing. It preloads/displays unit/hero portraits and uses `_draw_rail`/`RAIL_ITEMS` for a left navigation rail, conflicting with the user's current no-portrait and bottom-navigation direction. Fixing that requires a future UI pass; it was not changed here.
-- `scripts/hub.gd` uses `queue_redraw`, `world_offset` interpolation, an `attack_flash`, card frames and original project UI icons. It includes a reduced-motion flag and bottom-navigation code for that different portrait layout. The main desktop scene must not be assumed to use that bottom bar merely because the parent file defines it.
+- `project.godot` points to `scenes/desktop.tscn`, a 1920×1080 design canvas using GL Compatibility, and declares Godot `4.7` in its feature marker. The app icon and boot splash are custom project assets; the desktop scene is a single scripted `Control` with custom drawing rather than a stock Godot menu/theme. This metadata does not certify a rendered result or target-platform compatibility.
+- `scripts/desktop.gd` extends `hub.gd`, has its own per-frame transition fade (`transition_duration = 0.32`), original portrait wells, navy/gold panels, VFX, and a five-item bottom navigation. The current PC screen does **not** use the old left rail described in earlier research. Original portraits are present in code; this conflicts with the older empty-frame clause in `DECK_OF_DOOM_ROADMAP.md`, and that direction has not been changed by this implementation.
+- `scripts/hub.gd` remains a separate compact/phone-style path with `queue_redraw`, `world_offset` interpolation, an `attack_flash`, card frames, original UI icons and its own bottom navigation. The main desktop scene uses the desktop's own drawing and input path.
 - `assets/effects/` contains existing project assets `ember.png`, `mist.png` and two water masks. File presence does not establish that each is currently used, that the animations are polished, or that the user accepted the current appearance. Preserve the two separate world-background files; do not merge them.
 
 ## 9. Implementation and validation plan for our game
 
-1. Fix desktop placeholder/no-portrait and bottom-navigation violations as part of the coordinated interface pass, without disturbing saved progress. Keep the approved battle concept as a reference, not a claim of current acceptance.
-2. Introduce a small presentation event interface around the current battle rules. Add event IDs and ensure one accepted action results in one state change even if playback is skipped/restarted.
-3. Implement one basic attack cue, one shield/status cue and a number popup using original assets. Exercise full/reduced motion and ensure status remains readable without VFX.
-4. Add scene-scoped cancellation and pool reset. Run failure/transition tests when the target card disappears, the scene changes, effects overlap, or a window closes.
-5. Add original audio only after testing import, mute, volume and event concurrency. Respect system/user sound settings; never import the reference audio just because it was found.
+1. The PC bottom navigation is already implemented; do not repeat the old left-rail replacement. Reconcile the older no-portrait target with the active original portraits through an explicit project decision, without changing art policy in this presentation-only pass. Keep the approved battle concept as a reference, not a claim of current acceptance.
+2. `battle.gd` already emits sequence-stamped presentation events with side/kind/amount/element and optional slot metadata. If the event contract is expanded, add stable actor/target identities and scene-generation cancellation while preserving one committed state change when playback is skipped or restarted.
+3. Original attack/status cues and number feedback already exist; this pass adds desktop `heal`, `evade` and `summon` cues. The focused smoke test checks one-shot display, slot anchors, reduced-motion text and unchanged battle fields/RNG/history, but remains unrun in Godot. Extend it for paused, fast, skip and stale-callback paths if those playback modes are added.
+4. Scene-scoped cancellation and pool reset remain open. Run failure/transition tests when the target card disappears, the scene changes, effects overlap, or a window closes.
+5. Original music/SFX and settings already exist. No new support-event sound was added; continue testing import, mute, volume, concurrency and cancellation before adding any new cue. Never import reference audio just because it was found.
 6. Profile 1920×1080 with multiple simultaneous cards, overlapping effects and low-spec targets. Verify text contrast, input focus and access to combat history. Adapt to phone only after the PC layout is working.
+
+### Current implementation status (2026-12-15)
+
+- `battle.gd` emits capped, sequence-stamped dictionaries (`seq`, `side`, `kind`, `amount`, `element`, optional `data`); this is the project's current event contract, not the richer stable-ID/actor/target schema proposed above.
+- Desktop playback already handles damage, projectiles, melee lunge, status/decay/break, falls and sequence reuse. This follow-up added the missing desktop `heal`, `evade` and `summon` cues using existing original green/steel/violet light pools, ring pings, small arrow/star bursts and readable floating text. The phone hub already had support-event text/bursts.
+- Full/reduced-motion coverage is added in `tests/battle_presentation_smoke.gd`; reduced motion keeps the label but creates no travelling ring, burst or temporary glow. The test also guards that these views do not mutate fields, history or RNG.
+- This does **not** implement stable actor/target IDs, a cancellable playback generation, a standalone event queue, a sound cue for each support event, or actual renderer validation. The checklist below remains the acceptance bar for those outstanding pieces.
 
 ### Tests
 

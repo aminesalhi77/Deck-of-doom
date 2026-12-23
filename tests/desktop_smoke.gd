@@ -7,14 +7,339 @@ const GAME = preload("res://scripts/game_state.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 
+func _send_key(desktop, keycode: Key, shift_pressed: bool = false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	event.shift_pressed = shift_pressed
+	desktop._unhandled_key_input(event)
+
 func _run() -> void:
 	var desktop = load("res://scenes/desktop.tscn").instantiate()
 	root.add_child(desktop)
 	await process_frame
+	var logical_canvas_matches := (
+		int(ProjectSettings.get_setting("display/window/size/viewport_width", 0)) == 1920
+		and int(ProjectSettings.get_setting("display/window/size/viewport_height", 0)) == 1080
+		and int(ProjectSettings.get_setting("display/window/size/window_width_override", 0)) == 1600
+		and int(ProjectSettings.get_setting("display/window/size/window_height_override", 0)) == 900
+		and str(ProjectSettings.get_setting("display/window/stretch/mode", "")) == "canvas_items"
+		and str(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep"
+	)
+	_check(logical_canvas_matches,
+			"1600x900 output retains the 1920x1080 logical layout used by drawing and hit tests")
+	var reference_led_shared_assets: Array = [
+		desktop.WORLD_WILDS,
+		desktop.WORLD_SETTLEMENT,
+		desktop.SPARRING_TRAINING_STAND,
+		desktop.TEX_RESOURCE_CHIP,
+		desktop.TEX_ORNATE_PANEL,
+		desktop.BUTTON_PRIMARY_ORNATE,
+		desktop.BUTTON_SECONDARY_ORNATE,
+	]
+	var reference_led_shared_assets_loaded := true
+	for reference_asset in reference_led_shared_assets:
+		reference_led_shared_assets_loaded = reference_led_shared_assets_loaded and reference_asset != null
+	var deferred_page_asset_paths: Array[String] = [
+		desktop.BATTLE_BACKDROP_PATH,
+		desktop.TOWN_HALL_PATH,
+		desktop.VAULT_BG_PATH,
+		desktop.ARTIFACT_ARCHIVE_BG_PATH,
+		desktop.CAMPAIGN_WORLDMAP_PATH,
+		desktop.ARENA_BG_PATH,
+		desktop.MARKET_HALL_BG_PATH,
+		desktop.SPARRING_YARD_PATH,
+		desktop.STORE_FRONT_PATH,
+		desktop.SUMMON_CIRCLE_PATH,
+	]
+	for skill_icon_path_value in desktop.SKILL_ICON_PATHS.values():
+		deferred_page_asset_paths.append(str(skill_icon_path_value))
+	var deferred_paths_resolve := true
+	var deferred_assets_stay_lazy := true
+	for deferred_path in deferred_page_asset_paths:
+		if not FileAccess.file_exists(deferred_path) or not ResourceLoader.exists(deferred_path):
+			deferred_paths_resolve = false
+		if desktop._async_texture_cache.has(deferred_path) or desktop._async_texture_pending.has(deferred_path):
+			deferred_assets_stay_lazy = false
+	_check(reference_led_shared_assets_loaded and deferred_paths_resolve and deferred_assets_stay_lazy,
+			"shared UI assets stay ready while large reference-led page backdrops and skill art remain valid but unloaded until first use")
 	# Test fresh state without writing to the player's regular save.
 	desktop.game = GAME.new()
 	desktop.game.save_path = "user://deck_of_doom_desktop_test.json"
 	desktop.fx.game = desktop.game
+	var balance_text := "999999999"
+	var balance_font_size: int = desktop._fit_font_size(
+		desktop.SERIF_BOLD, balance_text, 116.0, 17, 12
+	)
+	var balance_width: float = desktop.SERIF_BOLD.get_string_size(
+		balance_text, HORIZONTAL_ALIGNMENT_LEFT, -1, balance_font_size
+	).x
+	_check(balance_width <= 116.0,
+			"large live currency values fit the shared resource-chip text well")
+	var purchase_label := "PULL X10  ·  999999999 TOK"
+	var purchase_font_size: int = desktop._fit_font_size(
+		desktop.SERIF_BOLD, purchase_label, 180.0, 15, 9
+	)
+	var purchase_width: float = desktop.SERIF_BOLD.get_string_size(
+		purchase_label, HORIZONTAL_ALIGNMENT_LEFT, -1, purchase_font_size
+	).x
+	_check(purchase_width <= 180.0 and purchase_font_size <= 15,
+			"long dynamic action labels shrink to stay inside their hit rectangle")
+	var wrap_layout: Dictionary = desktop._wrap_text_layout(
+		desktop.SANS, "UNBROKENIDENTIFIERWITHNOSPACESANDMORECHARACTERS", 72.0, 12, 2
+	)
+	var wrapped_lines: Array = wrap_layout["lines"]
+	var wrapped_widths_fit := not wrapped_lines.is_empty()
+	for wrapped_line in wrapped_lines:
+		var line_width: float = desktop.SANS.get_string_size(
+			str(wrapped_line), HORIZONTAL_ALIGNMENT_LEFT, -1, 12
+		).x
+		wrapped_widths_fit = wrapped_widths_fit and line_width <= 72.0
+	_check(wrapped_lines.size() == 2 and bool(wrap_layout["truncated"]) and wrapped_widths_fit,
+			"shared text wrapping splits long tokens and reports capped copy without horizontal overflow")
+	var route_paths: Dictionary = desktop.CAMPAIGN_ROUTE_BACKDROP_PATHS
+	var campaign_routes_ok: bool = route_paths.size() == desktop.GAME_STATE.CAMPAIGN_BIOMES.size()
+	for biome in desktop.GAME_STATE.CAMPAIGN_BIOMES:
+		var biome_id := str(biome.get("id", ""))
+		var route_path := str(route_paths.get(biome_id, ""))
+		campaign_routes_ok = campaign_routes_ok and route_path != "" and FileAccess.file_exists(route_path)
+	_check(campaign_routes_ok, "every live campaign biome has a matching selected-route backdrop")
+	_check(desktop._async_texture_request_count == 0,
+			"the world boot path leaves full-roster portraits and deferred page art unloaded")
+	var campaign_map_fallback: Texture2D = desktop._lazy_texture(
+		desktop.CAMPAIGN_WORLDMAP_PATH, desktop.WORLD_WILDS
+	)
+	_check(campaign_map_fallback == desktop.WORLD_WILDS
+			and desktop._async_texture_pending.has(desktop.CAMPAIGN_WORLDMAP_PATH),
+			"first Campaign map use shows the world fallback while requesting its map art")
+	for _campaign_map_wait in range(600):
+		desktop._poll_async_textures()
+		if desktop._async_texture_cache.has(desktop.CAMPAIGN_WORLDMAP_PATH):
+			break
+		await process_frame
+	var campaign_worldmap_texture: Texture2D = desktop._async_texture_cache.get(
+		desktop.CAMPAIGN_WORLDMAP_PATH, desktop.WORLD_WILDS
+	) as Texture2D
+	_check(campaign_worldmap_texture != null,
+			"Campaign overview art enters the lazy texture cache after its first-use request")
+	var wayfarer_path: String = desktop.UNIT_PORTRAIT_DIR + "wayfarer.png"
+	var portrait_placeholder: Texture2D = desktop._unit_portrait("wayfarer")
+	_check(
+		portrait_placeholder == desktop.TEX_CARD_FACE
+		and desktop._async_texture_pending.has(wayfarer_path),
+		"unit portraits first show the neutral face while loading asynchronously"
+	)
+	for _wait_frame in range(120):
+		desktop._poll_async_textures()
+		if desktop._async_texture_cache.has(wayfarer_path):
+			break
+		await process_frame
+	_check(desktop._async_texture_cache.has(wayfarer_path),
+			"requested unit portrait enters the lazy texture cache")
+	var deck_backdrop_path: String = desktop.DECK_ARCHIVE_BACKDROP_PATH
+	_check(
+		not desktop._async_texture_pending.has(deck_backdrop_path)
+		and not desktop._async_texture_cache.has(deck_backdrop_path),
+		"the deck-only illustration is not requested on the world boot path"
+	)
+	var deck_backdrop_fallback: Texture2D = desktop._lazy_texture(
+		deck_backdrop_path, desktop.WORLD_WILDS
+	)
+	_check(
+		deck_backdrop_fallback == desktop.WORLD_WILDS
+		and desktop._async_texture_pending.has(deck_backdrop_path),
+		"first deck art request keeps the world texture visible while it loads"
+	)
+	for _deck_wait_frame in range(120):
+		desktop._poll_async_textures()
+		if desktop._async_texture_cache.has(deck_backdrop_path):
+			break
+		await process_frame
+	_check(
+		desktop._async_texture_cache.has(deck_backdrop_path),
+		"deck illustration enters the lazy cache after the request completes"
+	)
+	var market_backdrop_fallback: Texture2D = desktop._lazy_texture(
+		desktop.MARKET_HALL_BG_PATH, desktop.WORLD_SETTLEMENT
+	)
+	_check(market_backdrop_fallback == desktop.WORLD_SETTLEMENT
+			and desktop._async_texture_pending.has(desktop.MARKET_HALL_BG_PATH),
+			"first Market visit keeps a matching settlement fallback while its backdrop loads")
+	for _market_backdrop_wait in range(600):
+		desktop._poll_async_textures()
+		if desktop._async_texture_cache.has(desktop.MARKET_HALL_BG_PATH):
+			break
+		await process_frame
+	_check(desktop._async_texture_cache.has(desktop.MARKET_HALL_BG_PATH),
+			"Market backdrop enters the lazy cache on first use")
+	var skill_icon_load_requests_ok := true
+	var skill_icon_paths: Array[String] = []
+	for skill_icon_path_value in desktop.SKILL_ICON_PATHS.values():
+		var skill_icon_path: String = str(skill_icon_path_value)
+		skill_icon_paths.append(skill_icon_path)
+		var skill_icon_fallback: Texture2D = desktop._lazy_texture(skill_icon_path, desktop.ICONS["forge"])
+		if skill_icon_fallback != desktop.ICONS["forge"] or not desktop._async_texture_pending.has(skill_icon_path):
+			skill_icon_load_requests_ok = false
+	var all_skill_icons_loaded := false
+	for _skill_icon_wait in range(600):
+		desktop._poll_async_textures()
+		all_skill_icons_loaded = not skill_icon_paths.is_empty()
+		for skill_icon_path in skill_icon_paths:
+			if not desktop._async_texture_cache.has(skill_icon_path):
+				all_skill_icons_loaded = false
+		if all_skill_icons_loaded:
+			break
+		await process_frame
+	_check(skill_icon_load_requests_ok and all_skill_icons_loaded,
+			"large skill illustrations request lazily and resolve on first Card Info use")
+	var every_relic_icon_path_exists := not GAME.ARTIFACTS.is_empty()
+	for artifact_value in GAME.ARTIFACTS:
+		var artifact: Dictionary = artifact_value
+		var relic_icon_path: String = desktop.RELIC_ICON_DIR + str(artifact.get("id", "")) + ".png"
+		every_relic_icon_path_exists = every_relic_icon_path_exists \
+				and str(artifact.get("id", "")) != "" and FileAccess.file_exists(relic_icon_path)
+	var first_market_icon_ids: Array[String] = []
+	for market_item_value in desktop._shop_page_items():
+		var market_item: Dictionary = market_item_value
+		var market_icon_id := str(market_item.get("id", ""))
+		if market_icon_id == "":
+			continue
+		first_market_icon_ids.append(market_icon_id)
+		desktop._relic_icon(market_icon_id, desktop.ICONS["shop"])
+	var first_market_icons_loaded := false
+	for _market_icon_wait in range(600):
+		desktop._poll_async_textures()
+		var all_market_icons_loaded := not first_market_icon_ids.is_empty()
+		for market_icon_id in first_market_icon_ids:
+			var market_icon_path: String = desktop.RELIC_ICON_DIR + market_icon_id + ".png"
+			all_market_icons_loaded = all_market_icons_loaded \
+					and desktop._async_texture_cache.has(market_icon_path)
+		first_market_icons_loaded = all_market_icons_loaded
+		if first_market_icons_loaded:
+			break
+		await process_frame
+	var first_market_icons_are_individual := first_market_icons_loaded
+	var first_market_texture_ids := {}
+	for market_icon_id in first_market_icon_ids:
+		var icon_texture: Texture2D = desktop._relic_icon(market_icon_id, desktop.ICONS["shop"])
+		var texture_id := icon_texture.get_instance_id() if icon_texture != null else 0
+		first_market_icons_are_individual = first_market_icons_are_individual \
+				and icon_texture != desktop.ICONS["shop"] and icon_texture.get_width() > 0 \
+				and not first_market_texture_ids.has(texture_id)
+		first_market_texture_ids[texture_id] = true
+	_check(every_relic_icon_path_exists and first_market_icons_loaded and first_market_icons_are_individual,
+			"all owned relic definitions and settled first-page Market offers resolve to distinct production icons, not the shared fallback")
+	var saved_market_cache: Dictionary = desktop._async_texture_cache.duplicate()
+	var saved_market_usage: Dictionary = desktop._async_texture_last_use.duplicate()
+	var saved_market_pending: Dictionary = desktop._async_texture_pending.duplicate()
+	var saved_market_failed: Dictionary = desktop._async_texture_failed.duplicate()
+	var saved_market_request_count: int = desktop._async_texture_request_count
+	var saved_market_ready_count: int = desktop._async_texture_ready_count
+	var saved_market_clock: int = desktop._async_texture_clock
+	var saved_market_modal := str(desktop.modal)
+	var saved_market_tab := str(desktop.shop_tab)
+	var saved_reduced_motion: bool = desktop.game.reduced_motion
+	var first_showcase_ids: Array[String] = first_market_icon_ids.slice(
+		0, mini(3, first_market_icon_ids.size())
+	)
+	for market_icon_id in first_showcase_ids:
+		var market_icon_path: String = desktop.RELIC_ICON_DIR + market_icon_id + ".png"
+		desktop._async_texture_cache.erase(market_icon_path)
+		desktop._async_texture_last_use.erase(market_icon_path)
+		desktop._async_texture_pending.erase(market_icon_path)
+		desktop._async_texture_failed.erase(market_icon_path)
+	desktop.modal = "shop"
+	desktop.shop_tab = "relics"
+	desktop.game.reduced_motion = true
+	desktop._viewport_sync_key = ""
+	desktop._build_shop_showcases()
+	desktop._sync_viewport_updates()
+	var showcase_materials_start_on_fallback: bool = not desktop.shop_showcases.is_empty()
+	for showcase_value in desktop.shop_showcases:
+		var showcase: Dictionary = showcase_value
+		var icon_material := showcase.get("icon_material") as StandardMaterial3D
+		showcase_materials_start_on_fallback = showcase_materials_start_on_fallback \
+				and icon_material != null and icon_material.albedo_texture == desktop.ICONS["shop"]
+	var showcase_icons_refreshed := false
+	for _showcase_icon_wait in range(600):
+		desktop._poll_async_textures()
+		var all_showcase_icons_refreshed := not first_showcase_ids.is_empty()
+		for showcase_value in desktop.shop_showcases:
+			var showcase: Dictionary = showcase_value
+			var icon_id := str(showcase.get("icon_id", ""))
+			var icon_path: String = desktop.RELIC_ICON_DIR + icon_id + ".png"
+			var icon_material := showcase.get("icon_material") as StandardMaterial3D
+			var loaded_icon := desktop._async_texture_cache.get(icon_path) as Texture2D
+			all_showcase_icons_refreshed = all_showcase_icons_refreshed \
+					and icon_material != null and loaded_icon != null \
+					and icon_material.albedo_texture == loaded_icon
+		showcase_icons_refreshed = all_showcase_icons_refreshed
+		if showcase_icons_refreshed:
+			break
+		await process_frame
+	var reduced_showcase_viewports_rearmed := true
+	var showcase_worlds_isolated: bool = not desktop.shop_showcases.is_empty()
+	for showcase_value in desktop.shop_showcases:
+		var showcase: Dictionary = showcase_value
+		var showcase_view := showcase.get("view") as SubViewport
+		reduced_showcase_viewports_rearmed = reduced_showcase_viewports_rearmed \
+				and showcase_view != null \
+				and showcase_view.render_target_update_mode == SubViewport.UPDATE_ONCE
+		showcase_worlds_isolated = showcase_worlds_isolated \
+				and showcase_view != null and showcase_view.own_world_3d
+	await RenderingServer.frame_post_draw
+	var showcase_view_images_distinct: bool = not desktop.shop_showcases.is_empty()
+	var showcase_image_signatures := {}
+	for showcase_value in desktop.shop_showcases:
+		var showcase: Dictionary = showcase_value
+		var showcase_view := showcase.get("view") as SubViewport
+		var view_texture := showcase_view.get_texture() as Texture2D if showcase_view != null else null
+		var view_image: Image = view_texture.get_image() if view_texture != null else null
+		var image_signature := view_image.get_data().hex_encode() if view_image != null else ""
+		showcase_view_images_distinct = showcase_view_images_distinct \
+				and not image_signature.is_empty() \
+				and not showcase_image_signatures.has(image_signature)
+		showcase_image_signatures[image_signature] = true
+	_check(showcase_materials_start_on_fallback and showcase_icons_refreshed
+			and reduced_showcase_viewports_rearmed and showcase_worlds_isolated
+			and showcase_view_images_distinct,
+			"Market 3D showcases replace the lazy fallback, isolate each relic world, and render distinct icons in reduced motion")
+	for showcase_value in desktop.shop_showcases:
+		var showcase: Dictionary = showcase_value
+		var showcase_view := showcase.get("view") as SubViewport
+		if showcase_view != null:
+			showcase_view.queue_free()
+	desktop.shop_showcases.clear()
+	await process_frame
+	desktop._async_texture_cache = saved_market_cache
+	desktop._async_texture_last_use = saved_market_usage
+	desktop._async_texture_pending = saved_market_pending
+	desktop._async_texture_failed = saved_market_failed
+	desktop._async_texture_request_count = saved_market_request_count
+	desktop._async_texture_ready_count = saved_market_ready_count
+	desktop._async_texture_clock = saved_market_clock
+	desktop.modal = saved_market_modal
+	desktop.shop_tab = saved_market_tab
+	desktop.game.reduced_motion = saved_reduced_motion
+	desktop._viewport_sync_key = ""
+	desktop._sync_viewport_updates()
+	var saved_texture_cache: Dictionary = desktop._async_texture_cache.duplicate()
+	var saved_texture_usage: Dictionary = desktop._async_texture_last_use.duplicate()
+	desktop._async_texture_cache.clear()
+	desktop._async_texture_last_use.clear()
+	for cache_index in range(desktop.LAZY_TEXTURE_CACHE_LIMIT + 1):
+		var cache_path := "res://test-cache/%d.png" % cache_index
+		desktop._async_texture_cache[cache_path] = desktop.TEX_CARD_FACE
+		desktop._async_texture_last_use[cache_path] = cache_index
+	desktop._trim_lazy_texture_cache()
+	var oldest_test_path := "res://test-cache/0.png"
+	var newest_test_path := "res://test-cache/%d.png" % desktop.LAZY_TEXTURE_CACHE_LIMIT
+	_check(desktop._async_texture_cache.size() == desktop.LAZY_TEXTURE_CACHE_LIMIT
+			and not desktop._async_texture_cache.has(oldest_test_path)
+			and desktop._async_texture_cache.has(newest_test_path),
+			"lazy texture cache evicts the least recently used entries at its cap")
+	desktop._async_texture_cache = saved_texture_cache
+	desktop._async_texture_last_use = saved_texture_usage
 	desktop.fx.ping(Vector2(512, 512), Color("78c6c6"), 104.0)
 	_check(desktop.fx._ping_life.size() == 1, "pooled UI ping starts a bounded confirmation echo")
 	desktop.fx._update_pings(1.0)
@@ -31,6 +356,128 @@ func _run() -> void:
 	_check(desktop.fx._ping_life.is_empty(), "enabling reduced motion clears live UI pings")
 	desktop.fx.ping(Vector2(512, 512), Color("78c6c6"), 104.0)
 	_check(desktop.fx._ping_life.is_empty(), "reduced motion suppresses new travelling UI pings")
+	var picker_one_page: bool = desktop._sparring_picker_page_count(10) == 1
+	var picker_two_pages: bool = desktop._sparring_picker_page_count(11) == 2
+	_check(picker_one_page and picker_two_pages,
+			"sparring picker paginates owned units beyond one visible list")
+	var picker_owned_before: Array = desktop.game.owned.duplicate()
+	desktop.game.owned.clear()
+	for picker_unit in desktop.game.all_units():
+		desktop.game.owned.append(str(picker_unit["id"]))
+	desktop.game._ensure_sparring()
+	var busy_picker_unit_id := str(desktop.game.all_units()[0]["id"])
+	desktop.game.sparring_slots[0] = {"unit": busy_picker_unit_id, "ends_at": 0.0}
+	_check(desktop._sparring_picker_units().size() == desktop.game.all_units().size(),
+			"sparring picker retains every owned unit instead of truncating the roster")
+	desktop.sparring_pick = 0
+	desktop.sparring_picker_page = 0
+	desktop._desktop_sparring_click(desktop.SPARRING_PICKER_PAGE_NEXT.get_center())
+	_check(desktop.sparring_picker_page == 1, "sparring picker next page exposes later owned units")
+	desktop._desktop_sparring_click(desktop.SPARRING_PICKER_PAGE_BACK.get_center())
+	_check(desktop.sparring_picker_page == 0, "sparring picker returns to the first unit page")
+	var picker_hint: Rect2 = desktop.SPARRING_PICKER_KEYBOARD_HINT_RECT
+	_check(desktop.SPARRING_PICKER_RECT.encloses(picker_hint)
+			and not picker_hint.intersects(desktop._sparring_picker_rect(0).grow(3.0))
+			and not picker_hint.intersects(desktop.SPARRING_PICKER_CLOSE.grow(3.0))
+			and desktop.SPARRING_PICKER_RECT.encloses(desktop._sparring_picker_rect(9)),
+			"sparring picker keyboard guidance stays clear of the dense roster and actions")
+	desktop.opening_intro_active = false
+	desktop.modal = "sparring"
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
+	_check(desktop.sparring_pick == 0 and desktop.modal == "sparring",
+			"a picker veil consumes footer clicks instead of opening the hidden Deck page")
+	_check(desktop._is_interactive(desktop.SPARRING_PICKER_PAGE_NEXT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and desktop._is_interactive(desktop.SPARRING_PICKER_CLOSE.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop._sparring_picker_rect(0).get_center()
+				+ desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop.SPARRING_PICKER_RECT.position
+				+ Vector2(20, 40) + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop._nav_rect(1).get_center()),
+			"picker hit-testing admits only enabled controls and excludes the hidden footer")
+	desktop.sparring_picker_keyboard_focus = false
+	desktop.sparring_picker_focus_index = 0
+	var picker_keyboard_tab := InputEventKey.new()
+	picker_keyboard_tab.keycode = KEY_TAB
+	picker_keyboard_tab.pressed = true
+	desktop._unhandled_key_input(picker_keyboard_tab)
+	var picker_keyboard_targets: Array = desktop._sparring_picker_focus_targets()
+	var first_picker_unit_focus := -1
+	var first_picker_focus_row := -1
+	var picker_next_focus := -1
+	for target_index in range(picker_keyboard_targets.size()):
+		var focus_target: Dictionary = picker_keyboard_targets[target_index]
+		if str(focus_target.get("kind", "")) == "unit" and first_picker_unit_focus < 0:
+			first_picker_unit_focus = target_index
+			first_picker_focus_row = int(focus_target.get("row", -1))
+		if str(focus_target.get("kind", "")) == "page_next":
+			picker_next_focus = target_index
+	var first_picker_focus_available := false
+	if first_picker_focus_row >= 0:
+		var first_picker_focus_unit: Dictionary = desktop._sparring_picker_units()[first_picker_focus_row]
+		first_picker_focus_available = not desktop._sparring_unit_busy(str(first_picker_focus_unit["id"]))
+	_check(desktop.sparring_picker_keyboard_focus
+			and desktop.sparring_picker_focus_index == first_picker_unit_focus
+			and first_picker_unit_focus >= 0
+			and first_picker_focus_row == 1
+			and first_picker_focus_available
+			and desktop._sparring_picker_focus_rect() == picker_keyboard_targets[first_picker_unit_focus]["rect"],
+			"Tab skips a busy recruit and visibly focuses the first available unit")
+	for step in range(maxi(0, picker_next_focus - desktop.sparring_picker_focus_index)):
+		desktop._unhandled_key_input(picker_keyboard_tab)
+	_check(picker_next_focus >= 0 and desktop.sparring_picker_focus_index == picker_next_focus
+			and desktop._sparring_picker_focus_rect() == desktop.SPARRING_PICKER_PAGE_NEXT,
+			"keyboard traversal reaches the picker next-page control")
+	var picker_keyboard_enter := InputEventKey.new()
+	picker_keyboard_enter.keycode = KEY_ENTER
+	picker_keyboard_enter.pressed = true
+	desktop._unhandled_key_input(picker_keyboard_enter)
+	var picker_page_one_targets: Array = desktop._sparring_picker_focus_targets()
+	var page_one_first_unit_focus := -1
+	for target_index in range(picker_page_one_targets.size()):
+		if str(picker_page_one_targets[target_index].get("kind", "")) == "unit":
+			page_one_first_unit_focus = target_index
+			break
+	_check(desktop.sparring_picker_page == 1 and desktop.sparring_picker_keyboard_focus
+			and desktop.sparring_picker_focus_index == page_one_first_unit_focus
+			and page_one_first_unit_focus >= 0,
+			"Enter advances picker pages and returns keyboard focus to the first available unit")
+	var picker_keyboard_left := InputEventKey.new()
+	picker_keyboard_left.keycode = KEY_LEFT
+	picker_keyboard_left.pressed = true
+	desktop._unhandled_key_input(picker_keyboard_left)
+	_check(desktop._sparring_picker_focus_rect() == desktop.SPARRING_PICKER_PAGE_BACK,
+			"left navigation reaches the previous-page control")
+	desktop._unhandled_key_input(picker_keyboard_enter)
+	_check(desktop.sparring_picker_page == 0 and desktop.sparring_picker_keyboard_focus,
+			"Enter returns to the previous picker page without dropping keyboard focus")
+	var picker_page_zero_targets: Array = desktop._sparring_picker_focus_targets()
+	var picker_close_focus: int = picker_page_zero_targets.size() - 1
+	for step in range(picker_page_zero_targets.size()):
+		if desktop.sparring_picker_focus_index == picker_close_focus:
+			break
+		desktop._unhandled_key_input(picker_keyboard_tab)
+	_check(desktop._sparring_picker_focus_rect() == desktop.SPARRING_PICKER_CLOSE,
+			"keyboard traversal reaches the visible picker Close action")
+	desktop._unhandled_key_input(picker_keyboard_enter)
+	_check(desktop.sparring_pick == -1 and not desktop.sparring_picker_keyboard_focus,
+			"Enter activates the focused Close action without assigning a unit")
+	desktop.sparring_pick = 0
+	desktop.sparring_picker_keyboard_focus = true
+	desktop.sparring_picker_focus_index = 1
+	var picker_escape := InputEventKey.new()
+	picker_escape.keycode = KEY_ESCAPE
+	picker_escape.pressed = true
+	desktop._unhandled_key_input(picker_escape)
+	_check(desktop.sparring_pick == -1 and desktop.sparring_picker_page == 0
+			and not desktop.sparring_picker_keyboard_focus,
+			"Escape closes the picker and clears its keyboard focus state")
+	desktop.sparring_info = 0
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
+	_check(desktop.sparring_info == -1 and desktop.modal == "sparring",
+			"an outside click dismisses sparring details without routing through the footer")
+	desktop.modal = ""
+	desktop.sparring_picker_page = 0
+	desktop.game.owned = picker_owned_before
 	desktop.game._ensure_sparring()
 	desktop.game.sparring_slots[0] = {"unit": "warden", "ends_at": 0.0}
 	desktop.sparring_ready_seen[0] = false
@@ -41,6 +488,31 @@ func _run() -> void:
 		if label.visible and label.text == "DRILL READY" and label.rise == 0.0 and not label.pop:
 			ready_text_static = true
 	_check(ready_text_static, "reduced motion retains a still drill-ready confirmation")
+	desktop.sparring_info = 0
+	var sparring_info_tab := InputEventKey.new()
+	sparring_info_tab.keycode = KEY_TAB
+	sparring_info_tab.pressed = true
+	desktop._unhandled_key_input(sparring_info_tab)
+	_check(desktop.sparring_info_keyboard_focus
+			and desktop.sparring_info_focus_index == desktop.SPARRING_INFO_FOCUS_ACTION,
+			"sparring slot details focus the primary action from the keyboard")
+	var sparring_info_down := InputEventKey.new()
+	sparring_info_down.keycode = KEY_DOWN
+	sparring_info_down.pressed = true
+	desktop._unhandled_key_input(sparring_info_down)
+	var sparring_info_enter := InputEventKey.new()
+	sparring_info_enter.keycode = KEY_ENTER
+	sparring_info_enter.pressed = true
+	desktop._unhandled_key_input(sparring_info_enter)
+	_check(desktop.sparring_info == -1 and desktop.modal == "sparring",
+			"keyboard can move to and activate Close without changing the sparring page")
+	desktop.sparring_info = 0
+	var sparring_info_escape := InputEventKey.new()
+	sparring_info_escape.keycode = KEY_ESCAPE
+	sparring_info_escape.pressed = true
+	desktop._unhandled_key_input(sparring_info_escape)
+	_check(desktop.sparring_info == -1 and not desktop.sparring_info_keyboard_focus,
+			"Escape dismisses sparring details and clears its focus")
 	desktop.modal = ""
 	desktop.game.reduced_motion = false
 	# Result rewards reveal once at the chest boundary, then settle to one still pose
@@ -49,8 +521,9 @@ func _run() -> void:
 	desktop.battle_reward = 60
 	desktop.battle_dungeon_artifact = ""
 	desktop._open_results(true)
-	_check(desktop.results_t == 0.0 and not desktop.results_reward_audio_played,
-			"ordinary victory begins with its reward reveal pending")
+	_check(desktop.results_t == 0.0 and not desktop.results_reward_audio_played
+			and desktop.results_keyboard_focus,
+			"ordinary victory begins with its reward reveal and a visible Return focus")
 	desktop._update_results(0.9)
 	_check(not desktop.results_reward_audio_played, "reward audio waits until the chest reveal")
 	desktop._update_results(0.11)
@@ -120,6 +593,54 @@ func _run() -> void:
 	desktop._process_opening_intro(desktop.OPENING_EXIT_TIME)
 	_check(not desktop.opening_intro_active, "keyboard dismissal finishes the intro fade")
 	_check(desktop.modal == "", "desktop starts in the world")
+	desktop.modal = "sparring"
+	desktop.sparring_pick = 0
+	desktop.sparring_picker_page = 1
+	var deck_picker_escape := InputEventKey.new()
+	deck_picker_escape.keycode = KEY_ESCAPE
+	deck_picker_escape.pressed = true
+	desktop._unhandled_key_input(deck_picker_escape)
+	_check(
+		desktop.sparring_pick == -1 and desktop.sparring_picker_page == 0,
+		"Escape closes the sparring picker and resets its page"
+	)
+	desktop.modal = ""
+	desktop.world_offset = 0.0
+	desktop.target_offset = 0.0
+	_check(desktop.WORLD_VIEW == Rect2(0, 126, 1920, 832),
+			"World artwork fills the reference map field between the shared shell rails")
+	var tower_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[0])
+	var reference_campaign_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[2])
+	var dungeon_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[1])
+	_check(tower_marker.x < reference_campaign_marker.x and reference_campaign_marker.x < dungeon_marker.x
+			and absf(reference_campaign_marker.x - desktop.WORLD_VIEW.get_center().x) < 1.0,
+			"the Campaign medallion remains centered between the first-page destinations")
+	_check(desktop._world_visible_places().size() == 5,
+			"the first World page exposes all five labeled destinations")
+	var marker_corner_gap := tower_marker + Vector2(100.0, -50.0)
+	var tower_label_point := tower_marker + Vector2(0.0, 75.0)
+	_check(desktop._world_marker_contains_point(tower_marker, tower_marker)
+			and desktop._world_marker_contains_point(tower_marker, tower_label_point)
+			and desktop._is_interactive(tower_marker)
+			and desktop._is_interactive(tower_label_point)
+			and not desktop._world_marker_contains_point(tower_marker, marker_corner_gap)
+			and not desktop._is_interactive(marker_corner_gap),
+			"world marker hit testing follows the circle and label envelope, excluding decorative corners")
+	_check(desktop.WORLD_PAGE_BACK == Rect2(1505, 510, 160, 60)
+			and desktop.WORLD_PAGE_NEXT == Rect2(1680, 510, 172, 60),
+			"World page navigation retains its established smoke-test click bounds")
+	_check(desktop._is_interactive(desktop.WORLD_PAGE_NEXT.get_center()),
+			"the visible Settlement page control is interactive")
+	desktop._desktop_click(desktop.WORLD_PAGE_NEXT.get_center())
+	_check(desktop.target_offset == 720.0, "World page control advances to the Settlement map")
+	desktop.world_offset = 720.0
+	desktop.target_offset = 720.0
+	_check(desktop._world_visible_places().size() == 6,
+			"the Settlement page exposes all six secondary destinations")
+	desktop._desktop_click(desktop.WORLD_PAGE_BACK.get_center())
+	_check(desktop.target_offset == 0.0, "World page control returns to the Wilds map")
+	desktop.world_offset = 0.0
+	desktop.target_offset = 0.0
 	var water_start: Vector2 = desktop._world_art_position(desktop.WORLD_WILDS, 0, desktop.WATER_GLINTS[0][3])
 	_check(desktop._world_panel_rect(0).has_point(water_start), "water anchor maps inside its image")
 	desktop.world_offset = 360.0
@@ -154,6 +675,7 @@ func _run() -> void:
 	_check(left_panel.has_point(Vector2(desktop.WORLD_VIEW.position.x, 200)) and right_panel.has_point(Vector2(desktop.WORLD_VIEW.end.x - 1, 200)), "both panels cover the viewport during a swipe")
 	desktop.game.reduced_motion = false
 	desktop.elapsed = 0.0
+	desktop._atmos_t = 0.0
 	var native_atmosphere: Object = desktop.native_atmosphere
 	desktop.native_atmosphere = null
 	var atmosphere_a: Vector3 = desktop._world_atmosphere_state()
@@ -161,15 +683,17 @@ func _run() -> void:
 	var water_a: Vector3 = desktop._world_water_glint_state(0, 0)
 	var ember_a: Vector3 = desktop._world_ember_state(0)
 	desktop.elapsed = 5.0
+	desktop._atmos_t = 5.0
 	_check(desktop._world_atmosphere_state() != atmosphere_a, "cloud and ray motion works without native effects")
 	_check(not is_equal_approx(desktop._world_lantern_intensity(0), lantern_a), "settlement lights flicker over time")
 	_check(desktop._world_water_glint_state(0, 0) != water_a, "water glints travel across the painted world")
 	_check(desktop._world_ember_state(0) != ember_a, "world embers drift without native effects")
 	desktop.game.reduced_motion = true
 	var still: Vector3 = desktop._world_atmosphere_state()
-	var still_lantern := desktop._world_lantern_intensity(0)
-	var still_water := desktop._world_water_glint_state(0, 0)
+	var still_lantern: float = desktop._world_lantern_intensity(0)
+	var still_water: Vector3 = desktop._world_water_glint_state(0, 0)
 	desktop.elapsed = 30.0
+	desktop._atmos_t = 30.0
 	_check(desktop._world_atmosphere_state() == still, "reduced-motion atmosphere stays still")
 	_check(desktop._world_lantern_intensity(0) == still_lantern, "reduced motion freezes village lights")
 	_check(desktop._world_water_glint_state(0, 0) == still_water, "reduced motion parks water glints")
@@ -177,13 +701,103 @@ func _run() -> void:
 	desktop.native_atmosphere = native_atmosphere
 	desktop.game.reduced_motion = false
 	desktop.elapsed = 0.0
+	desktop._atmos_t = 0.0
 	desktop.world_offset = 720.0
 	var town_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[5])
 	desktop._desktop_click(town_marker)
 	_check(desktop.modal == "town", "second-page marker remains clickable")
-	_check(desktop.town_viewport != null and desktop.town_viewport.get_camera_3d() != null, "town trophy viewport builds with a camera")
+	_check(desktop.town_viewport == null, "town trophy viewport stays deferred on the services tab")
+	var town_service_routes := ["campaign", "inventory", "shop", "summon"]
+	var town_services: Array = desktop._town_services()
+	var town_service_map_ok := town_services.size() == town_service_routes.size()
+	for service_index in range(town_services.size()):
+		var service_rect: Rect2 = town_services[service_index][0]
+		town_service_map_ok = town_service_map_ok and str(town_services[service_index][1]) == town_service_routes[service_index] \
+				and Rect2(0, 0, 1920, 1080).encloses(service_rect) \
+				and desktop._is_interactive(service_rect.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(town_service_map_ok, "Town service cards keep their expected destination routes and exact visible hit areas")
+	var town_services_tab_screen: Vector2 = desktop._town_tab_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	var town_records_tab_screen: Vector2 = desktop._town_tab_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET
+	var town_factions_tab_screen: Vector2 = desktop._town_tab_rect(2).get_center() + desktop.PAGE_CENTER_OFFSET
+	var town_tab_gap_screen: Vector2 = Vector2(483, 318) + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(town_services_tab_screen) and desktop._is_interactive(town_records_tab_screen)
+			and desktop._is_interactive(town_factions_tab_screen)
+			and not desktop._is_interactive(town_tab_gap_screen),
+			"all Town tab hitboxes match their visible faces without filling the gaps")
+	_check(desktop._is_interactive(desktop._nav_rect(0).get_center()),
+			"persistent World navigation remains available above the Town page")
+	desktop._desktop_click(town_records_tab_screen)
+	_check(desktop.town_viewport != null and desktop.town_viewport.get_camera_3d() != null
+			and desktop.town_viewport.size == Vector2i(430, 250)
+			and desktop.town_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
+			"opening Records lazily creates a bounded, active trophy viewport")
+	var town_rotation_before_static: float = desktop.town_medallion_spin.rotation.y
+	desktop.game.reduced_motion = true
+	desktop._sync_viewport_updates()
+	var town_view_is_parked: bool = desktop.town_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE
+	desktop._update_town(2.0)
+	_check(town_view_is_parked and desktop.town_medallion_spin.rotation.y == town_rotation_before_static,
+			"reduced motion parks the Records viewport and freezes its medallion")
+	desktop._desktop_click(town_services_tab_screen)
+	_check(desktop.town_tab == 0 and desktop.town_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"leaving Records disables its inactive viewport")
+	desktop.game.reduced_motion = false
+	desktop._sync_viewport_updates()
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.town_keyboard_focus and desktop.town_focus_index == 0
+			and desktop._town_tab_focus_rect() == desktop._town_tab_rect(0),
+			"Tab visibly focuses the currently selected Town tab")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop.town_focus_index == 1 and desktop.town_tab == 0
+			and desktop._town_tab_focus_rect() == desktop._town_tab_rect(1),
+			"arrow keys move the visible Town tab focus without silently changing pages")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.town_tab == 1 and desktop.town_keyboard_focus
+			and desktop.town_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
+			"Enter activates the focused Records tab and its viewport")
+	_send_key(desktop, KEY_LEFT)
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.town_tab == 0 and desktop.town_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"keyboard focus can return to Services and park the Records viewport")
+	_send_key(desktop, KEY_TAB, true)
+	_check(desktop.town_focus_index == 2 and desktop._town_tab_focus_rect() == desktop._town_tab_rect(2),
+			"Shift-Tab wraps Town tab focus to Factions")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.town_tab == 2, "Enter activates the focused Factions tab")
+	desktop._desktop_click(town_factions_tab_screen)
+	_check(not desktop.town_keyboard_focus and desktop.town_tab == 2,
+			"pointer selects the Factions tab and hands off from Town keyboard focus")
+	desktop._desktop_click(town_services_tab_screen)
+	_check(desktop.town_tab == 0, "pointer reselects the Services tab")
 	var stats: Dictionary = desktop._town_stats()
 	_check(stats.has("stars") and stats.has("rites") and stats.has("relics"), "records expose expedition stats")
+	var world_nav_center: Vector2 = desktop._nav_rect(0).get_center()
+	var forge_service_center: Vector2 = (town_services[1][0] as Rect2).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_click(forge_service_center)
+	_check(desktop.modal == "inventory", "Town Forge routes to the existing Artifacts inventory")
+	desktop._desktop_click(world_nav_center)
+	_check(desktop.modal == "", "Artifacts route retains a direct return to World")
+	var world_forge_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[7])
+	desktop._desktop_click(world_forge_marker)
+	_check(desktop.modal == "inventory", "Town Forge and the World Forge marker open the same Artifacts page")
+	desktop._desktop_click(world_nav_center)
+	desktop._desktop_click(town_marker)
+	_check(desktop.modal == "town", "Town can be reopened after leaving its Forge route")
+	var market_service_center: Vector2 = (town_services[2][0] as Rect2).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_click(market_service_center)
+	_check(desktop.modal == "shop", "Town Quartermaster routes to the existing Market")
+	desktop._desktop_click(world_nav_center)
+	var world_market_marker: Vector2 = desktop._world_marker_position(desktop.WORLD_PLACES[10])
+	desktop._desktop_click(world_market_marker)
+	_check(desktop.modal == "shop", "Town Quartermaster and the World Market marker open the same page")
+	desktop._desktop_click(world_nav_center)
+	desktop._desktop_click(town_marker)
+	var summon_service_center: Vector2 = (town_services[3][0] as Rect2).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop._desktop_click(summon_service_center)
+	_check(desktop.modal == "summon", "Town Sigil Summons routes to the existing rite")
+	desktop._desktop_click(world_nav_center)
+	_check(desktop.modal == "", "Summon retains a direct return to World")
+	desktop._desktop_click(town_marker)
 	_check(desktop._is_interactive(Vector2(900, 400)), "war table card is interactive")
 	desktop._desktop_click(Vector2(900, 400))
 	_check(desktop.modal == "campaign", "war table routes to the campaign")
@@ -196,32 +810,211 @@ func _run() -> void:
 	_check(desktop.modal == "campaign", "world campaign marker routes to campaign")
 	desktop._desktop_click(Vector2(180, 1010))
 	_check(desktop.modal == "", "bottom world button returns to world")
-	desktop._desktop_click(Vector2(500, 1010))
-	_check(desktop.modal == "campaign", "campaign bottom button")
-	_check(desktop.campaign_selected_stage == 0, "campaign opens focused on its frontier")
-	_check(desktop._campaign_map_max_scroll() > 0.0, "ten biomes form one scrollable connected map")
-	_check(GAME.STAGES.size() == 100 and desktop._campaign_edges().size() == 109,
-			"desktop atlas draws the complete connected 100-node campaign graph")
-	_check(desktop._campaign_stage_center(9).y > desktop._campaign_stage_center(0).y
-			and desktop._campaign_stage_center(10).y > desktop._campaign_stage_center(9).y,
-			"guardian and next-biome route centers follow the vertical road")
-	_check(desktop.CAMPAIGN_ATLAS.get_width() == 1632 and desktop.CAMPAIGN_ATLAS.get_height() == 2360,
-			"the clean ten-biome scenic atlas is loaded behind the route UI")
+	var campaign_in_nav := false
+	for nav_item in desktop.NAV_ITEMS:
+		campaign_in_nav = campaign_in_nav or str(nav_item["id"]) == "campaign"
+	_check(desktop.NAV_ITEMS.size() == 5 and not campaign_in_nav,
+			"campaign is removed from the persistent bottom navigation")
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
+	_check(desktop.modal == "deck", "deck remains reachable in the bottom navigation")
+	desktop._desktop_click(desktop._nav_rect(0).get_center())
+	_check(desktop.modal == "", "world button returns to the world map")
+	desktop._desktop_click(campaign_marker)
+	_check(desktop.modal == "campaign", "campaign opens from its world-map landmark")
+	_check(desktop.campaign_selected_stage == 0 and not desktop.campaign_biome_open,
+			"campaign opens on the frontier-biome overview")
+	var campaign_visual_edges: Array = desktop._campaign_edges()
+	_check(GAME.STAGES.size() == 100 and campaign_visual_edges.size() == 109
+			and campaign_visual_edges.has([0, 1]) and campaign_visual_edges.has([0, 2])
+			and campaign_visual_edges.has([1, 3]) and campaign_visual_edges.has([2, 3]),
+			"desktop world map preserves the connected 100-node graph and its opening route fork")
+	_check(
+		campaign_worldmap_texture.get_width() == 1376
+		and campaign_worldmap_texture.get_height() == 768,
+		"the lazily loaded illustrated world map fills the biome atlas view"
+	)
+	_check(desktop.CAMPAIGN_WORLD_ROUTE_BENDS.size() == GAME.CAMPAIGN_BIOMES.size() - 1,
+			"the overview road links each consecutive biome without changing progression data")
+	var route_curve: PackedVector2Array = desktop._campaign_route_curve(Vector2(10, 20), Vector2(110, 20), 20.0)
+	_check(route_curve.size() == 25 and route_curve[0] == Vector2(10, 20)
+			and route_curve[24] == Vector2(110, 20)
+			and absf(route_curve[12].y - 30.0) < 0.01,
+			"Campaign road curves preserve endpoints and remain deterministic for hit-aligned nodes")
+	_check(desktop.CAMPAIGN_BIOME_POLYGONS.size() == GAME.CAMPAIGN_BIOMES.size(),
+			"each campaign biome has its own interactive map region")
+	for biome_index in range(GAME.CAMPAIGN_BIOMES.size()):
+		var biome_screen_point: Vector2 = desktop._campaign_biome_screen_point(biome_index)
+		_check(desktop._campaign_biome_at(biome_screen_point - desktop.PAGE_CENTER_OFFSET) == biome_index
+				and desktop._is_interactive(biome_screen_point),
+				"biome %02d has an accurate clickable map hotspot" % (biome_index + 1))
+	_check(desktop._campaign_biome_at(desktop.CAMPAIGN_OVERVIEW_HUD_RECT.get_center()) == -1,
+			"map title card does not intercept a biome hotspot")
+	var city_map_point: Vector2 = desktop._campaign_biome_screen_point(0)
+	desktop._campaign_update_hover(city_map_point - desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.campaign_hover_biome == 0, "hovering a biome selects its glowing outline")
+	_check(desktop._campaign_stage_center(0) != desktop._campaign_stage_center(9)
+			and desktop.CAMPAIGN_MAP_VIEW.has_point(desktop._campaign_stage_center(9)),
+			"each zoomed biome exposes its full level route without a scroll road")
+	_check(desktop._campaign_node_rect(0) == Rect2(234, 662, 232, 130)
+			and desktop._campaign_node_rect(9) == Rect2(1204, 300, 232, 137),
+			"Campaign node hit rectangles remain fixed while their medallion artwork is restyled")
+	var detail_panel: Rect2 = desktop.CAMPAIGN_DETAIL_PANEL
+	var campaign_actions_fit: bool = detail_panel.encloses(desktop.CAMPAIGN_ENTER_RECT) \
+			and detail_panel.encloses(desktop.CAMPAIGN_FRONTIER_RECT) \
+			and detail_panel.encloses(desktop.CAMPAIGN_EDIT_DECK_RECT) \
+			and detail_panel.encloses(desktop.CAMPAIGN_EVENT_AID_RECT) \
+			and detail_panel.encloses(desktop.CAMPAIGN_EVENT_TOLL_RECT) \
+			and not desktop.CAMPAIGN_EVENT_AID_RECT.intersects(desktop.CAMPAIGN_EVENT_TOLL_RECT)
+	var campaign_map_screen_rect := Rect2(
+			desktop.CAMPAIGN_MAP_VIEW.position + desktop.PAGE_CENTER_OFFSET,
+			desktop.CAMPAIGN_MAP_VIEW.size)
+	_check(campaign_map_screen_rect == desktop.WORLD_VIEW,
+			"Campaign overview hit bounds align with the visible World field and stop at the navigation rail")
+	_check(desktop.CAMPAIGN_MAP_VIEW.position.y == 126.0
+			and detail_panel == Rect2(1534, 150, 436, 786)
+			and campaign_actions_fit,
+			"Campaign route uses the shared header rail and keeps every relocated visible action inside its hit panel")
 	_check(desktop._campaign_kind_label(21) == "TRAVEL EVENT" and desktop._campaign_kind_label(5) == "ELITE BATTLE"
 			and desktop._campaign_kind_label(9) == "BIOME GUARDIAN",
 			"map nodes distinguish events, elites and guardians")
-	var enemy_preview: Array = desktop.battle.campaign_enemy_sources(0)
-	_check(enemy_preview.size() == 9 and str(enemy_preview[0]["name"]) == "Road Hollow",
-			"selected map levels expose the complete enemy lineup before battle")
+	desktop.transitions_enabled = true
+	desktop._desktop_click(desktop._campaign_biome_screen_point(2))
+	_check(
+		desktop.campaign_biome_open
+		and desktop.campaign_zoom_active
+		and desktop.campaign_selected_biome == 2,
+		"clicking a biome begins the camera zoom into its levels"
+	)
+	desktop._process(desktop.CAMPAIGN_ZOOM_DURATION * 0.5)
+	_check(
+		desktop._campaign_map_zoom() > 1.0
+		and desktop._campaign_map_zoom() < desktop.CAMPAIGN_DETAIL_ZOOM,
+		"biome camera advances smoothly through the zoom transition"
+	)
+	desktop._process(desktop.CAMPAIGN_ZOOM_DURATION)
+	_check(
+		not desktop.campaign_zoom_active
+		and is_equal_approx(desktop._campaign_map_zoom(), desktop.CAMPAIGN_DETAIL_ZOOM),
+		"zoom completion reveals the selected biome's level view"
+	)
+	var campaign_back_screen: Vector2 = (
+		desktop.CAMPAIGN_BACK_RECT.get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	_check(
+		desktop._is_interactive(campaign_back_screen),
+		"zoomed biome view offers a return-to-map control"
+	)
+	desktop._desktop_click(campaign_back_screen)
+	_check(desktop.campaign_zoom_active and not desktop.campaign_zooming_in,
+			"the world-map control reverses the biome zoom")
+	desktop._process(desktop.CAMPAIGN_ZOOM_DURATION)
+	_check(not desktop.campaign_biome_open and is_equal_approx(desktop._campaign_map_zoom(), 1.0),
+			"the reverse transition returns to the full illustrated map")
+	desktop.transitions_enabled = false
+	desktop._desktop_click(city_map_point)
+	_check(desktop.campaign_biome_open and desktop.campaign_selected_biome == 0,
+			"the frontier biome opens directly when reduced transitions are disabled")
+	var campaign_preview_profiles_valid := true
+	var campaign_preview_names_fit := true
+	var campaign_preview_stats_fit := true
+	var minimum_preview_name_size := 12
+	var minimum_preview_stat_size := 10
+	for preview_biome_index in range(GAME.CAMPAIGN_BIOMES.size()):
+		var preview_stage_index := -1
+		var preview_stage_start := preview_biome_index * GAME.CAMPAIGN_NODES_PER_BIOME
+		for stage_offset in range(GAME.CAMPAIGN_NODES_PER_BIOME):
+			var candidate_stage := preview_stage_start + stage_offset
+			if desktop.game.campaign_stage_is_battle(candidate_stage):
+				preview_stage_index = candidate_stage
+				break
+		if preview_stage_index < 0:
+			campaign_preview_profiles_valid = false
+			continue
+		var preview_roster: Array = desktop._campaign_enemy_preview_roster(preview_stage_index)
+		var preview_portrait_ids: Array[String] = desktop._campaign_enemy_preview_portrait_ids
+		if preview_roster.size() != 9 or preview_portrait_ids.size() != 9:
+			campaign_preview_profiles_valid = false
+			continue
+		var unique_preview_portraits := {}
+		for enemy_index in range(preview_portrait_ids.size()):
+			var portrait_id := str(preview_portrait_ids[enemy_index])
+			if enemy_index == 0:
+				if portrait_id != "hollow":
+					campaign_preview_profiles_valid = false
+			else:
+				if portrait_id == "hollow" or not ResourceLoader.exists(
+						desktop.UNIT_PORTRAIT_DIR + portrait_id + ".png"):
+					campaign_preview_profiles_valid = false
+				unique_preview_portraits[portrait_id] = true
+			var enemy: Dictionary = preview_roster[enemy_index]
+			var display_name := str(enemy.get("name", "Enemy"))
+			if enemy_index == 0:
+				display_name = "L  ·  " + display_name
+			var name_font_size: int = desktop._fit_font_size(
+					desktop.SANS, display_name,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0, 12, 9)
+			var name_width: float = desktop.SANS.get_string_size(
+					display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_font_size).x
+			minimum_preview_name_size = mini(minimum_preview_name_size, name_font_size)
+			campaign_preview_names_fit = campaign_preview_names_fit \
+					and name_font_size >= 11 \
+					and name_width <= desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0
+			var attack_type := "RANGED" if str(enemy.get("type", "melee")) == "ranged" else "MELEE"
+			var stat_line := "%d STR  ·  %s" % [int(enemy.get("strength", 0)), attack_type]
+			var stat_font_size: int = desktop._fit_font_size(
+					desktop.SANS, stat_line,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0, 10, 9)
+			var stat_width: float = desktop.SANS.get_string_size(
+					stat_line, HORIZONTAL_ALIGNMENT_LEFT, -1, stat_font_size).x
+			minimum_preview_stat_size = mini(minimum_preview_stat_size, stat_font_size)
+			campaign_preview_stats_fit = campaign_preview_stats_fit \
+					and stat_font_size >= 9 \
+					and stat_width <= desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0
+		if unique_preview_portraits.size() != 8:
+			campaign_preview_profiles_valid = false
+	_check(campaign_preview_profiles_valid,
+			"all ten biome squad previews use eight distinct existing themed portraits and retain the leader portrait")
+	var preview_tiles_fit_both_sizes := true
+	var preview_design_canvas := Rect2(0.0, 0.0, 1920.0, 1080.0)
+	var preview_window_scale: float = float(ProjectSettings.get_setting(
+			"display/window/size/window_width_override", 1600)) / float(ProjectSettings.get_setting(
+			"display/window/size/viewport_width", 1920))
+	var preview_window_canvas := Rect2(0.0, 0.0, 1600.0, 900.0)
+	var preview_window_nav_top: float = desktop._nav_rect(0).position.y * preview_window_scale
+	for preview_top_y in [448.0, 466.0]:
+		var prior_preview_tiles: Array[Rect2] = []
+		for enemy_index in range(9):
+			var tile_rect: Rect2 = desktop._campaign_enemy_preview_tile_rect(enemy_index, preview_top_y)
+			var page_rect := Rect2(tile_rect.position + desktop.PAGE_CENTER_OFFSET, tile_rect.size)
+			var window_rect := Rect2(
+					page_rect.position * preview_window_scale,
+					page_rect.size * preview_window_scale)
+			preview_tiles_fit_both_sizes = preview_tiles_fit_both_sizes \
+					and desktop.CAMPAIGN_DETAIL_PANEL.encloses(tile_rect) \
+					and tile_rect.end.y <= 658.0 \
+					and preview_design_canvas.encloses(page_rect) \
+					and page_rect.end.y < desktop._nav_rect(0).position.y \
+					and preview_window_canvas.encloses(window_rect) \
+					and window_rect.end.y < preview_window_nav_top
+			for prior_tile in prior_preview_tiles:
+				if tile_rect.intersects(prior_tile):
+					preview_tiles_fit_both_sizes = false
+			prior_preview_tiles.append(tile_rect)
+	_check(preview_tiles_fit_both_sizes,
+			"all nine two-column Campaign preview tiles stay within the detail panel and above the footer at 1920x1080 and projected 1600x900")
+	_check(campaign_preview_names_fit and campaign_preview_stats_fit
+			and minimum_preview_name_size >= 11 and minimum_preview_stat_size >= 9,
+			"all Campaign preview names and strength/role lines fit the wider tiles without dropping below readable design sizes")
+	var enemy_preview: Array = desktop._campaign_enemy_preview_roster(0)
+	var enemy_source_unchanged := enemy_preview.size() == 9
+	for enemy in enemy_preview:
+		if str(enemy.get("portrait", "")) != "hollow" or enemy.has("preview_portrait"):
+			enemy_source_unchanged = false
+	_check(enemy_source_unchanged and str(enemy_preview[0]["name"]) == "Road Hollow",
+			"preview portrait styling leaves the complete authoritative enemy source roster untouched")
 	var opening_node: Vector2 = desktop._campaign_stage_center(0)
-	var opening_screen := opening_node + desktop.PAGE_CENTER_OFFSET
+	var opening_screen: Vector2 = opening_node + desktop.PAGE_CENTER_OFFSET
 	_check(desktop._is_interactive(opening_screen), "opening map node is interactive")
-	var scroll_before: float = desktop.campaign_scroll
-	var drag_start := desktop.CAMPAIGN_MAP_VIEW.get_center() + desktop.PAGE_CENTER_OFFSET
-	desktop._desktop_down(drag_start)
-	desktop._desktop_move(drag_start + Vector2(0, -120))
-	desktop._desktop_up(drag_start + Vector2(0, -120))
-	_check(desktop.campaign_scroll > scroll_before, "dragging the map travels down the connected road")
 	desktop._campaign_focus_stage(0)
 	var sealed_guardian: Vector2 = desktop._campaign_stage_center(9) + desktop.PAGE_CENTER_OFFSET
 	desktop._desktop_click(sealed_guardian)
@@ -239,6 +1032,19 @@ func _run() -> void:
 	_check(desktop.battle.enemy_card(0)["portrait"] == "hollow", "enemy identity remains available in data")
 	_check(desktop.battle.player_field.size() == 6 and desktop.battle.player_reserve.size() == 3,
 			"battle deploys six field cards plus three reserves")
+	var battle_field_hitboxes_match := true
+	for battle_slot in range(6):
+		battle_field_hitboxes_match = battle_field_hitboxes_match \
+				and desktop._is_interactive(desktop._battle_slot_rect("player", battle_slot).get_center()
+					+ desktop.PAGE_CENTER_OFFSET) \
+				and desktop._is_interactive(desktop._battle_slot_rect("enemy", battle_slot).get_center()
+					+ desktop.PAGE_CENTER_OFFSET)
+	var player_reserve_center: Vector2 = Vector2(200, 934) + desktop.PAGE_CENTER_OFFSET
+	var enemy_reserve_center: Vector2 = Vector2(1836, 934) + desktop.PAGE_CENTER_OFFSET
+	_check(battle_field_hitboxes_match
+			and not desktop._is_interactive(player_reserve_center)
+			and not desktop._is_interactive(enemy_reserve_center),
+			"all twelve field cards align with their hitboxes while reserve strips stay display-only")
 	desktop._desktop_click(Vector2(900, 723))
 	_check(desktop.battle_guide_open, "field guide opens")
 	var guide_history: int = desktop.battle.history.size()
@@ -249,22 +1055,55 @@ func _run() -> void:
 	_check(not desktop.battle_guide_open, "field guide closes")
 	# Zero-button flow: press your card, then press an enemy card.
 	desktop.fx.clear_all()
+	var unselected_battle_history: int = desktop.battle.history.size()
+	var unselected_battle_rng: int = desktop.battle.rng.state
+	var unselected_target_hp: int = int(desktop.battle.enemy_card(0)["strength"])
+	desktop._desktop_click(Vector2(1240, 340))
+	_check(desktop.battle.selected == -1
+			and desktop.notice == "Press one of your cards first."
+			and desktop.battle.history.size() == unselected_battle_history
+			and desktop.battle.rng.state == unselected_battle_rng
+			and int(desktop.battle.enemy_card(0)["strength"]) == unselected_target_hp,
+			"an enemy click without a selected attacker is rejected without consuming a turn")
 	desktop._desktop_click(Vector2(160, 340))
 	_check(desktop.battle.selected == 0, "pressing a field card readies it")
 	_check(desktop.fx._ping_life.size() == 1, "successful card selection gets a rarity-tinted echo")
+	var empty_target_card: Variant = desktop.battle.enemy_field[1]
+	var empty_target_history: int = desktop.battle.history.size()
+	var empty_target_rng: int = desktop.battle.rng.state
+	var selected_attacker_hp: int = int(desktop.battle.player_card(0)["strength"])
+	desktop.battle.enemy_field[1] = null
+	desktop._desktop_click(Vector2(1500, 340))
+	_check(desktop.battle.selected == 0
+			and desktop.notice == "There is no card there."
+			and desktop.battle.history.size() == empty_target_history
+			and desktop.battle.rng.state == empty_target_rng
+			and int(desktop.battle.player_card(0)["strength"]) == selected_attacker_hp,
+			"an empty enemy slot cannot consume the selected card's turn")
+	desktop.battle.enemy_field[1] = empty_target_card
 	desktop._desktop_click(Vector2(1240, 340))
-	_check(desktop.battle.selected == -1, "the strike clears the selection")
+	_check(desktop.battle.selected == -1, "the legal strike clears the selection")
 	_check(desktop.battle.history.size() > guide_history, "attack events are kept in history")
 	desktop._desktop_click(Vector2(1020, 723))
 	_check(desktop.history_open, "battle history opens")
 	desktop._desktop_click(Vector2(1160, 840))
 	_check(not desktop.history_open, "battle history closes")
 	desktop._desktop_click(Vector2(1450, 1010))
-	_check(desktop.confirm_retreat and desktop.modal == "battle", "navigation asks before retreating")
-	desktop._desktop_click(Vector2(750, 580))
-	_check(not desktop.confirm_retreat and desktop.modal == "battle", "cancel keeps battle")
+	_check(desktop.confirm_retreat and desktop.modal == "battle"
+			and desktop.retreat_keyboard_focus
+			and desktop.retreat_focus_index == desktop.RETREAT_FOCUS_STAY,
+			"navigation opens retreat confirmation with safe Stay as the visible keyboard focus")
+	var retreat_escape := InputEventKey.new()
+	retreat_escape.keycode = KEY_ESCAPE
+	retreat_escape.pressed = true
+	desktop._unhandled_key_input(retreat_escape)
+	_check(not desktop.confirm_retreat and desktop.modal == "battle",
+			"Escape cancels retreat confirmation without leaving the active battle")
 	desktop._desktop_click(Vector2(1450, 1010))
-	desktop._desktop_click(Vector2(1100, 580))
+	desktop._desktop_click(desktop.RETREAT_STAY_BUTTON.get_center())
+	_check(not desktop.confirm_retreat and desktop.modal == "battle", "Stay keeps battle active")
+	desktop._desktop_click(Vector2(1450, 1010))
+	desktop._desktop_click(desktop.RETREAT_LEAVE_BUTTON.get_center())
 	_check(desktop.modal == "inventory" and not desktop.confirm_retreat, "confirmed retreat navigates")
 	if desktop.native_impact != null:
 		_check(not desktop.native_impact.is_active(), "leaving battle clears native effect")
@@ -291,60 +1130,552 @@ func _run() -> void:
 	_check(desktop.modal == "battle" and desktop.battle_arena_tier == 0,
 			"first arena bout starts after deck readiness")
 	_check(desktop.fx._ping_life.size() == 1, "successful arena entry stamps the new field")
+	var arena_panels: Array = desktop._arena_bout_rects()
+	var arena_title_wells_valid: bool = arena_panels.size() == desktop.GAME_STATE.ARENA_BOUTS.size()
+	for bout_index in range(mini(arena_panels.size(), desktop.GAME_STATE.ARENA_BOUTS.size())):
+		var arena_panel: Rect2 = arena_panels[bout_index]
+		var arena_bout: Dictionary = desktop.GAME_STATE.ARENA_BOUTS[bout_index]
+		var arena_title_plate: Rect2 = desktop._panel_heading_plate_rect(
+			arena_panel, str(arena_bout["name"]), 23, HORIZONTAL_ALIGNMENT_LEFT, 132.0
+		)
+		var rival_line := Rect2(arena_panel.position.x + 144.0, arena_panel.position.y + 56.0, 800.0, 22.0)
+		var rival_portrait := Rect2(arena_panel.position.x + 17.0, arena_panel.position.y + 7.0, 106.0, 142.0)
+		var bout_action := Rect2(1600.0, arena_panel.position.y + 53.0, 230.0, 50.0)
+		arena_title_wells_valid = arena_title_wells_valid and arena_panel.encloses(arena_title_plate) \
+				and arena_title_plate.end.y <= arena_panel.position.y + 50.0 \
+				and not arena_title_plate.intersects(rival_line) \
+				and not arena_title_plate.intersects(rival_portrait) \
+				and not arena_title_plate.intersects(bout_action)
+	var totem_panel := Rect2(305.0, 300.0, 470.0, 550.0)
+	var records_panel := Rect2(505.0, 360.0, 920.0, 460.0)
+	var totem_plate: Rect2 = desktop._panel_heading_plate_rect(
+		totem_panel, "CIRCUIT TOTEM", 20, HORIZONTAL_ALIGNMENT_CENTER
+	)
+	var records_plate: Rect2 = desktop._panel_heading_plate_rect(
+		records_panel, "RECORDS OF THE ROAD", 22, HORIZONTAL_ALIGNMENT_CENTER
+	)
+	var title_content_clear := totem_panel.encloses(totem_plate) and records_panel.encloses(records_plate) \
+			and totem_plate.end.y < 356.0 \
+			and not records_plate.intersects(Rect2(545.0, 444.0, 380.0, 300.0))
+	_check(arena_title_wells_valid and title_content_clear,
+			"Arena and Town title wells clear the ornate rail without covering controls or content")
 	desktop._transition_to("inventory")
-	_check(desktop.NAV_ITEMS.size() == 6, "bottom navigation has six destinations")
-	desktop._desktop_click(Vector2(700, 1010))
+	var inventory_relics: Array = desktop._inventory_relics()
+	var inventory_rarity_counts: Dictionary = desktop._inventory_rarity_counts(inventory_relics)
+	_check(inventory_relics.size() == 3 and int(inventory_rarity_counts.get("common", 0)) == 3,
+			"starter inventory reports owned relics in its rarity ledger")
+	_check(
+		desktop._inventory_set_size("standard") == 3 and desktop._inventory_set_size("guardian") == 4,
+		"set progress uses each set's actual collection size"
+	)
+	_check(desktop._inventory_next_set_milestone(0, 3) == 2
+			and desktop._inventory_next_set_milestone(2, 3) == 3
+			and desktop._inventory_next_set_milestone(3, 3) == 0
+			and desktop._inventory_next_set_milestone(3, 4) == 4
+			and desktop._inventory_next_set_milestone(4, 4) == 0,
+			"set ledger milestones follow each live two-, three-, and four-piece bonus tier")
+	_check(desktop.INVENTORY_PAGE_SIZE == 3
+			and desktop._inventory_page_count(0) == 1
+			and desktop._inventory_page_count(1) == 1
+			and desktop._inventory_page_count(3) == 1
+			and desktop._inventory_page_count(4) == 2
+			and desktop._inventory_page_count(5) == 2,
+			"inventory paging keeps a stable empty page and three reference-sized relic cards per page")
+	var equip_screen_center: Vector2 = (
+		desktop._inventory_equip_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	var card_screen_center: Vector2 = (
+		desktop._inventory_card_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	var inventory_action_is_exact: bool = (
+		desktop._is_interactive(equip_screen_center) and not desktop._is_interactive(card_screen_center)
+	)
+	_check(
+		inventory_action_is_exact,
+		"inventory input follows the visible equip action instead of inert card space"
+	)
+	var ledger_screen_center: Vector2 = (
+		desktop.INVENTORY_LEDGER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	_check(not desktop._is_interactive(ledger_screen_center),
+			"collection ledger is informational, not a misleading click target")
+	var inventory_geometry_ok := true
+	for inventory_slot in range(desktop.INVENTORY_PAGE_SIZE):
+		var inventory_card_rect: Rect2 = desktop._inventory_card_rect(inventory_slot)
+		var inventory_screen_rect := Rect2(
+				inventory_card_rect.position + desktop.PAGE_CENTER_OFFSET,
+				inventory_card_rect.size
+		)
+		var inventory_equip_rect: Rect2 = desktop._inventory_equip_rect(inventory_slot)
+		var inventory_upgrade_rect: Rect2 = desktop._inventory_upgrade_rect(inventory_slot)
+		inventory_geometry_ok = inventory_geometry_ok and inventory_screen_rect.position.x >= 0.0 \
+				and inventory_screen_rect.end.x <= 1920.0 \
+				and inventory_card_rect.end.y < desktop._nav_rect(0).position.y \
+				and not inventory_card_rect.intersects(desktop.INVENTORY_LEDGER_RECT) \
+				and inventory_card_rect.encloses(inventory_equip_rect) \
+				and inventory_card_rect.encloses(inventory_upgrade_rect) \
+				and not inventory_equip_rect.intersects(inventory_upgrade_rect)
+		if inventory_slot > 0:
+			var previous_inventory_card: Rect2 = desktop._inventory_card_rect(inventory_slot - 1)
+			inventory_geometry_ok = inventory_geometry_ok \
+					and previous_inventory_card.end.x < inventory_card_rect.position.x
+	_check(inventory_geometry_ok,
+			"inventory card/action rectangles fit beside the fixed ledger without colliding with navigation")
+	var inventory_cost_label := "UPGRADE  ·  999999999 COINS"
+	var inventory_cost_font_size: int = desktop._fit_font_size(
+			desktop.SERIF_BOLD, inventory_cost_label, desktop._inventory_upgrade_rect(0).size.x - 52.0,
+			15, 10
+	)
+	var inventory_cost_label_width: float = desktop.SERIF_BOLD.get_string_size(
+			inventory_cost_label, HORIZONTAL_ALIGNMENT_LEFT, -1, inventory_cost_font_size
+	).x
+	_check(inventory_cost_label_width <= desktop._inventory_upgrade_rect(0).size.x - 52.0,
+			"live inventory upgrade prices shrink inside the drawn action control")
+	var inventory_cards_before: Array = desktop._inventory_cards()
+	var inventory_saved_artifacts: Array = desktop.game.artifacts_owned.duplicate()
+	var inventory_saved_equipment: Dictionary = desktop.game.equipment.duplicate(true)
+	var inventory_saved_upgrades: Dictionary = desktop.game.upgrades.duplicate(true)
+	var inventory_saved_coins: int = desktop.game.coins
+	var selector_left: Vector2 = desktop.INVENTORY_CARD_SELECT_PREVIOUS.get_center() \
+			+ desktop.PAGE_CENTER_OFFSET
+	var selector_right: Vector2 = desktop.INVENTORY_CARD_SELECT_NEXT.get_center() \
+			+ desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(selector_left) and desktop._is_interactive(selector_right),
+			"inventory card-selector arrows own their visible hit targets")
+	desktop.inventory_card_index = 0
+	desktop._desktop_inventory_click(desktop.INVENTORY_CARD_SELECT_PREVIOUS.get_center())
+	_check(desktop.inventory_card_index == inventory_cards_before.size() - 1,
+			"inventory card selector wraps backward to the final owned card")
+	desktop._desktop_inventory_click(desktop.INVENTORY_CARD_SELECT_NEXT.get_center())
+	_check(desktop.inventory_card_index == 0,
+			"inventory card selector wraps forward to the leader")
+	var inventory_rarity_total: int = 0
+	for inventory_rarity in GAME.RARITY_ORDER:
+		inventory_rarity_total += int(inventory_rarity_counts.get(str(inventory_rarity), 0))
+	_check(inventory_rarity_total == inventory_relics.size(),
+			"inventory rarity ledger partitions every currently owned relic")
+	var first_inventory_relic_id: String = str(inventory_relics[0].get("id", ""))
+	var inventory_selected_card_id: String = str(inventory_cards_before[0].get("id", ""))
+	desktop.game.equipment.erase(first_inventory_relic_id)
+	desktop.inventory_card_index = 0
+	var inventory_equip_target: Vector2 = desktop._inventory_equip_rect(0).get_center()
+	desktop._desktop_inventory_click(inventory_equip_target)
+	_check(str(desktop.game.equipment.get(first_inventory_relic_id, "")) == inventory_selected_card_id,
+			"inventory visible Equip action assigns its relic to the selected card")
+	var first_relic_set: String = str(inventory_relics[0].get("set", ""))
+	var equipped_set_progress: Dictionary = desktop.game.set_progress(inventory_selected_card_id)
+	_check(int(equipped_set_progress.get(first_relic_set, {}).get("pieces", 0)) >= 1
+			and desktop._inventory_card_set(inventory_selected_card_id, inventory_relics) == first_relic_set,
+			"inventory set tracker follows the selected card's live equipped set")
+	desktop._desktop_inventory_click(inventory_equip_target)
+	_check(not desktop.game.equipment.has(first_inventory_relic_id),
+			"inventory visible Unequip action clears the assignment")
+	desktop.game.equipment.clear()
+	for inventory_filled_slot in range(1, GAME.MAX_ARTIFACTS_PER_CARD + 1):
+		var equipped_inventory_id: String = str(GAME.ARTIFACTS[inventory_filled_slot].get("id", ""))
+		desktop.game.equipment[equipped_inventory_id] = inventory_selected_card_id
+	var unavailable_equip_screen: Vector2 = inventory_equip_target + desktop.PAGE_CENTER_OFFSET
+	_check(not desktop._inventory_equip_available(first_inventory_relic_id, inventory_selected_card_id)
+			and not desktop._is_interactive(unavailable_equip_screen),
+			"inventory disables Equip when the selected card has filled all relic slots")
+	desktop._desktop_inventory_click(inventory_equip_target)
+	_check(not desktop.game.equipment.has(first_inventory_relic_id)
+			and "no free artifact slots" in desktop.notice,
+			"a full-slot Equip attempt is rejected with an explanation")
+	desktop.game.equipment = inventory_saved_equipment.duplicate(true)
+	desktop.game.upgrades[first_inventory_relic_id] = 0
+	desktop.game.coins = maxi(inventory_saved_coins, 25)
+	var inventory_upgrade_cost: int = desktop.game.upgrade_cost(first_inventory_relic_id)
+	var coins_before_inventory_upgrade: int = desktop.game.coins
+	desktop._desktop_inventory_click(desktop._inventory_upgrade_rect(0).get_center())
+	_check(int(desktop.game.upgrades.get(first_inventory_relic_id, 0)) == 1
+			and desktop.game.coins == coins_before_inventory_upgrade - inventory_upgrade_cost,
+			"inventory visible Upgrade action applies its live level and price")
+	desktop.game.upgrades[first_inventory_relic_id] = GAME.MAX_UPGRADE
+	var coins_before_max_level_click: int = desktop.game.coins
+	desktop._desktop_inventory_click(desktop._inventory_upgrade_rect(0).get_center())
+	_check(desktop.game.upgrade_cost(first_inventory_relic_id) == -1
+			and desktop.game.coins == coins_before_max_level_click
+			and "maximum level" in desktop.notice,
+			"max-level relic explains its disabled upgrade without spending coins")
+	desktop.game.upgrades[first_inventory_relic_id] = 0
+	desktop.game.coins = 0
+	var unaffordable_upgrade_center: Vector2 = desktop._inventory_upgrade_rect(0).get_center()
+	_check(not desktop._is_interactive(unaffordable_upgrade_center + desktop.PAGE_CENTER_OFFSET),
+			"inventory disables Upgrade when the live purse cannot cover its price")
+	desktop._desktop_inventory_click(unaffordable_upgrade_center)
+	_check(desktop.game.coins == 0 and int(desktop.game.upgrades.get(first_inventory_relic_id, 0)) == 0
+			and "not enough coins" in desktop.notice.to_lower(),
+			"an unaffordable upgrade is rejected with a live-cost explanation")
+	var inventory_page_next: Rect2 = desktop.INVENTORY_PAGE_NEXT
+	var inventory_page_back: Rect2 = desktop.INVENTORY_PAGE_BACK
+	desktop.game.artifacts_owned.clear()
+	desktop.game.artifacts_owned.append(first_inventory_relic_id)
+	var one_relic_inventory: Array = desktop._inventory_relics()
+	var one_relic_rarity_counts: Dictionary = desktop._inventory_rarity_counts(one_relic_inventory)
+	_check(one_relic_inventory.size() == 1 and desktop._inventory_page_count(one_relic_inventory.size()) == 1
+			and int(one_relic_rarity_counts.get("common", 0)) == 1
+			and not desktop._is_interactive(inventory_page_back.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(inventory_page_next.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"single-relic inventory keeps accurate rarity totals with both pager directions disabled")
+	desktop.game.artifacts_owned.clear()
+	_check(desktop._inventory_relics().is_empty() and desktop._inventory_page_count(0) == 1
+			and not desktop._is_interactive(inventory_page_back.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(inventory_page_next.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"empty inventory retains a stable first page without dead pager actions")
+	for inventory_artifact in GAME.ARTIFACTS:
+		var owned_inventory_id: String = str(inventory_artifact.get("id", ""))
+		if not desktop.game.artifacts_owned.has(owned_inventory_id):
+			desktop.game.artifacts_owned.append(owned_inventory_id)
+	var full_inventory_relics: Array = desktop._inventory_relics()
+	var full_inventory_page_count: int = desktop._inventory_page_count(full_inventory_relics.size())
+	desktop.inventory_relic_page = 0
+	_check(full_inventory_relics.size() == GAME.ARTIFACTS.size() and full_inventory_page_count > 1
+			and desktop._is_interactive(inventory_page_next.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"full inventory exposes live multi-page collection navigation")
+	for inventory_page_step in range(full_inventory_page_count - 1):
+		desktop._desktop_inventory_click(inventory_page_next.get_center())
+	var last_inventory_page_items: int = full_inventory_relics.size() \
+			- (full_inventory_page_count - 1) * desktop.INVENTORY_PAGE_SIZE
+	_check(desktop.inventory_relic_page == full_inventory_page_count - 1
+			and last_inventory_page_items > 0 and last_inventory_page_items <= desktop.INVENTORY_PAGE_SIZE
+			and not desktop._is_interactive(inventory_page_next.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and desktop._is_interactive(inventory_page_back.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"last inventory page exposes Back, hides Next, and retains every final relic")
+	desktop._desktop_inventory_click(inventory_page_back.get_center())
+	_check(desktop.inventory_relic_page == full_inventory_page_count - 2,
+			"inventory Back returns to the preceding live-data page")
+	desktop.game.artifacts_owned = inventory_saved_artifacts.duplicate()
+	desktop.game.equipment = inventory_saved_equipment.duplicate(true)
+	desktop.game.upgrades = inventory_saved_upgrades.duplicate(true)
+	desktop.game.coins = inventory_saved_coins
+	desktop.game.save()
+	desktop.inventory_relic_page = 0
+	desktop.inventory_card_index = 0
+	desktop.notice = ""
+	desktop.fx.clear_all()
+	var inventory_modal_before_town: String = desktop.modal
+	var town_tab_before_inventory: int = desktop.town_tab
+	desktop.modal = "town"
+	desktop.town_tab = 2
+	var faction_button_center: Vector2 = (
+		desktop._faction_upgrade_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	var faction_panel_center: Vector2 = (
+		desktop._faction_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	var faction_action_is_exact: bool = (
+		desktop._is_interactive(faction_button_center)
+		and not desktop._is_interactive(faction_panel_center)
+	)
+	_check(faction_action_is_exact, "town faction purchase target matches its upgrade button")
+	var faction_canvas := Rect2(0, 0, 1920, 1080)
+	var faction_controls_fit := true
+	for faction_index in range(desktop.GAME_STATE.FACTIONS.size()):
+		var faction_card: Rect2 = desktop._faction_rect(faction_index)
+		var faction_button: Rect2 = desktop._faction_upgrade_rect(faction_index)
+		faction_controls_fit = faction_controls_fit and faction_canvas.encloses(faction_card) \
+				and faction_card.encloses(faction_button)
+	_check(faction_controls_fit and desktop.TOWN_NOTICE_RECT.end.y < 958.0,
+			"faction actions and Town feedback fit above the persistent navigation rail")
+	var saved_faction_levels: Dictionary = desktop.game.faction_levels.duplicate(true)
+	var saved_faction_coins: int = desktop.game.coins
+	var saved_town_notice: String = desktop.notice
+	var faction_element: String = str(desktop.GAME_STATE.FACTIONS[0])
+	desktop.game.faction_levels[faction_element] = 0
+	var faction_zero_cost: int = desktop.game.faction_cost(faction_element)
+	var faction_zero_boost: int = desktop.game.faction_boost(faction_element)
+	desktop.game.faction_levels[faction_element] = 3
+	var faction_three_cost: int = desktop.game.faction_cost(faction_element)
+	var faction_three_boost: int = desktop.game.faction_boost(faction_element)
+	desktop.game.faction_levels[faction_element] = desktop.GAME_STATE.FACTION_MAX_LEVEL
+	var faction_max_is_gated: bool = desktop.game.faction_cost(faction_element) == -1 \
+			and not desktop._is_interactive(faction_button_center)
+	_check(faction_zero_cost == 250 and faction_zero_boost == 0
+			and faction_three_cost == 1000 and faction_three_boost == 6 and faction_max_is_gated,
+			"faction level, next cost, element boost, and max-level disabled state remain live")
+	desktop.game.faction_levels[faction_element] = 0
+	desktop.game.coins = faction_zero_cost * 2
+	desktop.notice = ""
+	desktop._desktop_town_click(desktop._faction_upgrade_rect(0).get_center())
+	var faction_success_message: bool = str(desktop.GAME_STATE.FACTION_NAMES[faction_element]) in desktop.notice \
+			and "+2% Strength" in desktop.notice
+	_check(desktop.game.last_save_ok and desktop.game.faction_level(faction_element) == 1
+			and desktop.game.faction_boost(faction_element) == 2
+			and desktop.game.coins == faction_zero_cost
+			and faction_success_message,
+			"affordable faction CTA saves its live cost, level, element boost, and success feedback")
+	desktop.game.faction_levels = saved_faction_levels.duplicate(true)
+	desktop.game.coins = saved_faction_coins
+	desktop.game.save()
+	desktop.game.faction_levels[faction_element] = 0
+	desktop.game.coins = 0
+	desktop.notice = ""
+	desktop._desktop_town_click(desktop._faction_upgrade_rect(0).get_center())
+	_check(desktop.notice == "Not enough coins." and desktop.game.faction_level(faction_element) == 0
+			and desktop.game.coins == 0,
+			"unaffordable faction CTA gives an explicit failure without changing the purse or level")
+	desktop.game.faction_levels = saved_faction_levels
+	desktop.game.coins = saved_faction_coins
+	desktop.game.save()
+	desktop.notice = saved_town_notice
+	desktop.modal = inventory_modal_before_town
+	desktop.town_tab = town_tab_before_inventory
+	_test_market_workstream(desktop)
+	_check(
+		desktop.NAV_ITEMS.size() == 5,
+		"bottom navigation has five destinations after removing campaign"
+	)
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
 	_check(desktop.modal == "deck", "deck bottom button")
-	_check(desktop._is_interactive(Vector2(650, 400)), "lineup grid card is interactive")
-	_check(desktop._is_interactive(Vector2(300, 450)), "hero panel is interactive")
-	# Page coordinates: reorder arrows on Scout in grid slot 1 (4x2 layout).
-	desktop._desktop_deck_click(Vector2(1027, 362))
+	var lineup_first_rect: Rect2 = desktop._deck_grid_rect(0)
+	var lineup_scout_rect: Rect2 = desktop._deck_grid_rect(1)
+	_check(desktop._is_interactive(lineup_first_rect.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"visible lineup card is interactive")
+	_check(desktop._is_interactive(desktop._deck_grid_earlier_rect(lineup_scout_rect).get_center()
+			+ desktop.PAGE_CENTER_OFFSET), "lineup reorder arrow shares its visible hit rectangle")
+	_check(desktop._is_interactive(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center()
+			+ desktop.PAGE_CENTER_OFFSET), "Deck campaign route matches its visible button")
+	_check(not desktop._is_interactive(Vector2(300, 450)),
+			"decorative hero portrait does not advertise an action it cannot perform")
+	var collection_layout_ok := true
+	var collection_design_canvas := Rect2(0.0, 0.0, 1920.0, 1080.0)
+	var collection_window_scale: float = float(ProjectSettings.get_setting(
+			"display/window/size/window_width_override", 1600)) / float(ProjectSettings.get_setting(
+			"display/window/size/viewport_width", 1920))
+	var collection_window_canvas := Rect2(0.0, 0.0, 1600.0, 900.0)
+	var collection_window_nav_top: float = desktop._nav_rect(0).position.y * collection_window_scale
+	for collection_slot in range(desktop.COLL_PAGE):
+		var collection_rect: Rect2 = desktop._deck_coll_rect(collection_slot)
+		var design_screen_rect := Rect2(
+				collection_rect.position + desktop.PAGE_CENTER_OFFSET, collection_rect.size)
+		var window_screen_rect := Rect2(
+				design_screen_rect.position * collection_window_scale,
+				design_screen_rect.size * collection_window_scale)
+		collection_layout_ok = collection_layout_ok \
+				and collection_design_canvas.encloses(design_screen_rect) \
+				and design_screen_rect.end.y < desktop._nav_rect(0).position.y \
+				and collection_window_canvas.encloses(window_screen_rect) \
+				and window_screen_rect.end.y < collection_window_nav_top
+	_check(collection_layout_ok,
+			"all twelve Deck collection cards fit above navigation at 1920x1080 and projected 1600x900")
+	_check(desktop._is_interactive(desktop.DECK_COLL_PAGE_NEXT_RECT.get_center()
+			+ desktop.PAGE_CENTER_OFFSET), "collection pager hit area matches its visible next button")
+	# Reorder arrows remain attached to the selected lineup card, independent of focus.
+	desktop._desktop_deck_click(desktop._deck_grid_earlier_rect(lineup_scout_rect).get_center())
 	_check(desktop.game.selected[0] == "scout", "deck arrow moves selected unit earlier")
-	# Scout now leads slot 0; its later arrow swaps the order back.
-	desktop._desktop_deck_click(Vector2(891, 362))
+	# Scout now leads slot 0; its later arrow restores the original order.
+	desktop._desktop_deck_click(desktop._deck_grid_later_rect(desktop._deck_grid_rect(0)).get_center())
 	_check(desktop.game.selected[0] == "warden", "deck arrow moves selected unit later")
-	# The grid card body only sets the detail focus.
-	desktop._desktop_deck_click(Vector2(780, 400))
-	_check(desktop.deck_focus == "warden", "grid card sets detail focus")
-	# Kind filter row (CardType) under the grid: all / hero / units.
-	desktop._desktop_deck_click(Vector2(1038, 789))
+	# Lineup card bodies open the existing, fully actionable Card Info modal.
+	desktop._desktop_deck_click(desktop._deck_grid_rect(0).get_center())
+	_check(desktop.card_info_open and desktop.card_info_id == "warden",
+			"lineup card opens its card-detail modal")
+	_check(desktop._is_interactive(desktop._ci_lineup_earlier().get_center())
+			and desktop._is_interactive(desktop._ci_lineup_later().get_center())
+			and desktop._is_interactive(desktop._ci_lineup_remove().get_center()),
+			"selected-card detail exposes reorder and remove actions")
+	var deck_lineup_before_detail_actions: Array = desktop.game.selected.duplicate()
+	desktop._desktop_card_info_click(desktop._ci_lineup_later().get_center())
+	_check(desktop.game.selected[1] == "warden", "Card Info later action changes battle order")
+	desktop._desktop_card_info_click(desktop._ci_lineup_earlier().get_center())
+	_check(desktop.game.selected == deck_lineup_before_detail_actions,
+			"Card Info earlier action restores the original battle order")
+	desktop._desktop_card_info_click(desktop._ci_lineup_remove().get_center())
+	_check(not desktop.game.selected.has("warden") and desktop.game.selected.size() == 7,
+			"Card Info remove action frees one lineup slot")
+	desktop._open_card_info("sentinel")
+	_check(desktop._is_interactive(desktop._ci_lineup_add().get_center()),
+			"owned, unselected Card Info exposes its Add action")
+	desktop._desktop_card_info_click(desktop._ci_lineup_add().get_center())
+	_check(desktop.game.selected.has("sentinel") and desktop.game.selected.size() == 8,
+			"Card Info Add fills the newly freed lineup slot")
+	desktop.game.selected = deck_lineup_before_detail_actions.duplicate()
+	desktop.game.save()
+	desktop._desktop_card_info_click(desktop._ci_close().get_center())
+	_check(not desktop.card_info_open, "Deck card detail closes through its visible close target")
+	# Empty decorative space remains inert; all meaningful lineup changes are explicit.
+	_check(not desktop._is_interactive(Vector2(1736, 500)),
+			"empty space beside the lineup does not intercept input")
+	# Kind filter row (CardType) beneath the lineup: all / hero / units.
+	desktop._desktop_deck_click(desktop.DECK_KIND_ROW.position + Vector2(281, 19))
 	_check(desktop.deck_kind == "units", "kind chip switches to units")
 	_check(desktop._deck_filtered_units().size() == desktop.game.all_units().size(),
 			"units kind shows every unit")
-	desktop._desktop_deck_click(Vector2(924, 789))
+	desktop._desktop_deck_click(desktop.DECK_KIND_ROW.position + Vector2(167, 19))
 	_check(desktop.deck_kind == "hero", "kind chip switches to hero")
 	_check(desktop._deck_filtered_units().size() == 1, "hero kind shows only the hero")
-	desktop._desktop_deck_click(Vector2(810, 789))
+	desktop._desktop_deck_click(desktop.DECK_KIND_ROW.position + Vector2(53, 19))
 	_check(desktop.deck_kind == "all", "kind chip resets to all")
 	# Attack filter row (AttackType): all / melee / ranged.
-	desktop._desktop_deck_click(Vector2(1266, 789))
+	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(167, 19))
 	_check(desktop.deck_filter == "melee", "deck filter chip switches to melee")
 	for u in desktop._deck_filtered_units():
 		_check(u["type"] == "melee", "melee filter shows only melee units")
-	desktop._desktop_deck_click(Vector2(1380, 789))
+	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(281, 19))
 	_check(desktop.deck_filter == "ranged", "deck filter chip switches to ranged")
-	desktop._desktop_deck_click(Vector2(1152, 789))
+	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(53, 19))
 	_check(desktop.deck_filter == "all", "deck filter chip resets to all")
-	# Sealed Clockwork Sentry: collection page 2, strip slot 5 (hero-first order).
-	desktop._desktop_deck_click(Vector2(1406, 825))
-	_check(desktop.deck_page == 1, "collection next page")
-	desktop._desktop_deck_click(Vector2(1395, 916))
-	_check(desktop.modal == "summon" and desktop.notice != "", "sealed card opens the summon rite")
+	# Find the sealed Clockwork Sentry in the paginated, two-row collection.
+	var deck_collection: Array = desktop._deck_filtered_units()
+	var clockwork_index := -1
+	for index in range(deck_collection.size()):
+		if str(deck_collection[index].get("id", "")) == "clockwork_sentry":
+			clockwork_index = index
+			break
+	_check(clockwork_index >= 0, "Clockwork Sentry appears in the all-cards collection")
+	var clockwork_page := int(clockwork_index / desktop.COLL_PAGE)
+	for page_step in range(clockwork_page):
+		desktop._desktop_deck_click(desktop.DECK_COLL_PAGE_NEXT_RECT.get_center())
+	_check(desktop.deck_page == clockwork_page, "collection pager reaches the selected card page")
+	var clockwork_slot: int = clockwork_index % desktop.COLL_PAGE
+	desktop._desktop_deck_click(desktop._deck_coll_rect(clockwork_slot).get_center())
+	_check(desktop.card_info_open and desktop.card_info_id == "clockwork_sentry",
+			"collection card opens Card Info before routing to Summon")
+	desktop._desktop_card_info_click(desktop._ci_lineup_summon().get_center())
+	_check(desktop.modal == "summon" and not desktop.card_info_open,
+			"sealed Card Info action opens the Summon rite")
 	# Return to the deck (transitions still disabled) before the transition exercise.
 	desktop._navigate("deck")
 	_check(desktop.modal == "deck", "deck reopens immediately with transitions disabled")
+	desktop._desktop_deck_click(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center())
+	_check(desktop.modal == "campaign", "Deck's visible campaign button routes directly to Campaign")
+	desktop._navigate("deck")
+	_check(desktop.modal == "deck", "Deck reopens after its campaign shortcut")
 	# Exercise both halves of the transition without waiting on wall-clock time.
 	desktop.transitions_enabled = true
 	desktop._navigate("campaign")
 	_check(desktop.transition_active and desktop.modal == "deck", "transition starts on the old screen")
+	desktop._desktop_click(desktop._nav_rect(0).get_center())
+	_check(desktop.transition_active and desktop.modal == "deck",
+			"footer navigation is consumed while the transition veil owns pointer input")
+	var transition_hotkey := InputEventKey.new()
+	transition_hotkey.keycode = KEY_2
+	transition_hotkey.pressed = true
+	desktop._unhandled_key_input(transition_hotkey)
+	_check(desktop.transition_active and desktop.modal == "deck",
+			"page shortcuts are consumed while the transition veil owns input")
 	desktop._process(0.17)
 	_check(desktop.modal == "campaign" and desktop.transition_active, "destination switches at midpoint")
 	desktop._process(0.17)
 	_check(not desktop.transition_active, "transition finishes")
 	desktop.transitions_enabled = false
 	# The overflow menu reuses existing destinations rather than duplicating them.
+	desktop._navigate("deck")
+	desktop.shell_keyboard_focus = false
+	desktop.shell_focus_return_valid = false
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.shell_keyboard_focus and desktop.shell_focus_index == 1,
+			"Tab enters the shell on the current primary destination")
+	_send_key(desktop, KEY_ESCAPE)
+	_check(desktop.modal == "" and desktop.shell_keyboard_focus and desktop.shell_focus_index == 0,
+			"Escape returns to World and keeps shell focus aligned with the active destination")
+	for _shell_step in range(5):
+		_send_key(desktop, KEY_TAB)
+	_check(desktop.shell_focus_index == desktop.SHELL_FOCUS_MORE,
+			"shell Tab traversal reaches More after the five primary destinations")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.more_menu_open and not desktop.shell_keyboard_focus
+			and not desktop._shell_keyboard_available()
+			and desktop.shell_focus_return_valid
+			and desktop.shell_focus_return_index == desktop.SHELL_FOCUS_MORE,
+			"Enter opens More and remembers its shell focus return target")
+	_send_key(desktop, KEY_ESCAPE)
+	_check(not desktop.more_menu_open and desktop.shell_keyboard_focus
+			and desktop._shell_keyboard_available()
+			and desktop.shell_focus_index == desktop.SHELL_FOCUS_MORE
+			and not desktop.shell_focus_return_valid,
+			"Escape closes keyboard-opened More and restores its visible shell focus")
+	_send_key(desktop, KEY_ENTER)
+	_send_key(desktop, KEY_DOWN)
+	_send_key(desktop, KEY_DOWN)
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.modal == "codex" and not desktop.more_menu_open
+			and desktop.shell_keyboard_focus
+			and desktop.shell_focus_index == desktop.SHELL_FOCUS_MORE,
+			"keyboard activation from More preserves shell focus after routing")
+	_send_key(desktop, KEY_1)
+	_check(desktop.modal == "" and desktop.shell_keyboard_focus and desktop.shell_focus_index == 0,
+			"number-key navigation also updates the visible shell focus target")
+	_send_key(desktop, KEY_TAB, true)
+	_check(desktop.shell_focus_index == desktop.SHELL_FOCUS_AUDIO,
+			"Shift-Tab wraps from World to the Audio shell utility")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.audio_settings_open and not desktop.shell_keyboard_focus
+			and not desktop._shell_keyboard_available()
+			and desktop.shell_focus_return_valid
+			and desktop.shell_focus_return_index == desktop.SHELL_FOCUS_AUDIO,
+			"Enter opens Audio Settings and remembers its shell focus return target")
+	_send_key(desktop, KEY_TAB, true)
+	_check(desktop.audio_keyboard_focus and desktop.audio_focus_index == desktop.AUDIO_FOCUS_CLOSE,
+			"reverse Tab reaches the dedicated Audio close target")
+	_send_key(desktop, KEY_ENTER)
+	_check(not desktop.audio_settings_open and desktop.shell_keyboard_focus
+			and desktop.shell_focus_index == desktop.SHELL_FOCUS_AUDIO
+			and desktop._shell_keyboard_available(),
+			"Enter on Audio Close returns focus to the Audio shell utility")
+	_send_key(desktop, KEY_ENTER)
+	_send_key(desktop, KEY_ESCAPE)
+	_check(not desktop.audio_settings_open and desktop.shell_keyboard_focus
+			and desktop.shell_focus_index == desktop.SHELL_FOCUS_AUDIO,
+			"Escape on Audio Settings also restores the shell focus origin")
 	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
 	_check(desktop.more_menu_open, "hamburger menu opens")
+	var menu_page_before_shortcut: String = desktop.modal
+	var menu_hotkey := InputEventKey.new()
+	menu_hotkey.keycode = KEY_2
+	menu_hotkey.pressed = true
+	desktop._unhandled_key_input(menu_hotkey)
+	_check(desktop.more_menu_open and desktop.modal == menu_page_before_shortcut,
+			"open More menu consumes page shortcuts without navigating underneath")
+	var menu_down := InputEventKey.new()
+	menu_down.keycode = KEY_DOWN
+	menu_down.pressed = true
+	desktop._unhandled_key_input(menu_down)
+	_check(desktop.more_menu_keyboard_focus and desktop.more_menu_focus_index == 0,
+			"More keyboard navigation reveals a focus ring on the first row")
+	var menu_up := InputEventKey.new()
+	menu_up.keycode = KEY_UP
+	menu_up.pressed = true
+	desktop._unhandled_key_input(menu_up)
+	_check(desktop.more_menu_focus_index == 3,
+			"More keyboard focus wraps upward to the last row")
+	desktop._desktop_click(desktop.MORE_MENU_PANEL.position + Vector2(40, 20))
+	_check(desktop.more_menu_open and not desktop.more_menu_keyboard_focus,
+			"pointer clicks on menu chrome hand off cleanly from keyboard focus")
+	var menu_escape := InputEventKey.new()
+	menu_escape.keycode = KEY_ESCAPE
+	menu_escape.pressed = true
+	desktop._unhandled_key_input(menu_escape)
+	_check(not desktop.more_menu_open and not desktop.more_menu_keyboard_focus
+			and desktop.modal == menu_page_before_shortcut,
+			"Escape closes More and clears focus without changing the underlying page")
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	var keyboard_menu_down := InputEventKey.new()
+	keyboard_menu_down.keycode = KEY_DOWN
+	keyboard_menu_down.pressed = true
+	desktop._unhandled_key_input(keyboard_menu_down)
+	desktop._unhandled_key_input(keyboard_menu_down)
+	var keyboard_menu_enter := InputEventKey.new()
+	keyboard_menu_enter.keycode = KEY_ENTER
+	keyboard_menu_enter.pressed = true
+	desktop._unhandled_key_input(keyboard_menu_enter)
+	_check(desktop.modal == "codex" and not desktop.more_menu_open,
+			"keyboard focus activates the selected More destination")
+	desktop._navigate("campaign")
+	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
+	var modal_before_menu_drag: String = desktop.modal
+	var world_offset_before_menu_drag: float = desktop.world_offset
+	var target_offset_before_menu_drag: float = desktop.target_offset
+	desktop.modal = ""
+	var menu_drag_start: Vector2 = desktop.WORLD_VIEW.get_center()
+	desktop._desktop_down(menu_drag_start)
+	desktop._desktop_move(menu_drag_start + Vector2(140, 0))
+	desktop._desktop_up(menu_drag_start + Vector2(140, 0))
+	_check(desktop.more_menu_open and desktop.world_offset == world_offset_before_menu_drag
+			and desktop.target_offset == target_offset_before_menu_drag,
+			"open More menu prevents a drag from panning the World underlay")
+	desktop.modal = modal_before_menu_drag
 	_check(desktop._is_interactive(desktop._more_menu_item_rect(0).get_center()), "menu rows are interactive")
 	_check(desktop._is_interactive(desktop._nav_rect(1).get_center()), "visible primary navigation stays interactive beside the menu")
 	var menu_underlay_node: Vector2 = desktop._campaign_stage_center(3) + desktop.PAGE_CENTER_OFFSET
@@ -413,11 +1744,279 @@ func _run() -> void:
 	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
 	desktop._desktop_click(desktop._more_menu_item_rect(2).get_center())
 	_check(desktop.modal == "inventory", "menu routes to existing Artifacts inventory")
+	var utility_group: Rect2 = desktop._nav_utility_group_rect()
+	_check(utility_group.encloses(desktop.MORE_MENU_BUTTON)
+			and utility_group.encloses(desktop.AUDIO_SETTINGS_BUTTON)
+			and not desktop.MORE_MENU_BUTTON.intersects(desktop.AUDIO_SETTINGS_BUTTON),
+			"reference-style utility dock preserves separate menu and audio hit regions")
+	var menu_escape_hint: Rect2 = desktop._escape_hint_rect(
+		desktop.MORE_MENU_PANEL, desktop.MORE_MENU_CLOSE_RECT
+	)
+	var audio_escape_hint: Rect2 = desktop._escape_hint_rect(
+		desktop.AUDIO_SETTINGS_PANEL, desktop.AUDIO_CLOSE_BUTTON
+	)
+	var card_escape_panel: Rect2 = desktop._ci_window()
+	var card_escape_close: Rect2 = desktop._ci_close()
+	var card_escape_hint: Rect2 = desktop._escape_hint_rect(card_escape_panel, card_escape_close)
+	var skill_escape_panel: Rect2 = desktop._ci_skill_popup()
+	var skill_escape_close: Rect2 = desktop._ci_pop_close(skill_escape_panel)
+	var skill_escape_hint: Rect2 = desktop._escape_hint_rect(skill_escape_panel, skill_escape_close)
+	var relic_escape_panel: Rect2 = desktop._ci_art_popup()
+	var relic_escape_close: Rect2 = desktop._ci_pop_close(relic_escape_panel)
+	var relic_escape_hint: Rect2 = desktop._escape_hint_rect(relic_escape_panel, relic_escape_close)
+	var sparring_escape_panel: Rect2 = desktop._sp_info_box()
+	var sparring_escape_close: Rect2 = desktop._sp_info_close()
+	var sparring_escape_hint: Rect2 = desktop._escape_hint_rect(sparring_escape_panel, sparring_escape_close)
+	var pool_escape_hint: Rect2 = desktop._escape_hint_rect(
+		desktop.SUMMON_POOL_WINDOW, desktop.SUMMON_POOL_CLOSE_RECT
+	)
+	_check(desktop.MORE_MENU_PANEL.encloses(menu_escape_hint)
+			and not menu_escape_hint.intersects(desktop.MORE_MENU_CLOSE_RECT)
+			and desktop.AUDIO_SETTINGS_PANEL.encloses(audio_escape_hint)
+			and not audio_escape_hint.intersects(desktop.AUDIO_CLOSE_BUTTON)
+			and card_escape_panel.encloses(card_escape_hint)
+			and not card_escape_hint.intersects(card_escape_close)
+			and skill_escape_panel.encloses(skill_escape_hint)
+			and not skill_escape_hint.intersects(skill_escape_close)
+			and relic_escape_panel.encloses(relic_escape_hint)
+			and not relic_escape_hint.intersects(relic_escape_close)
+			and sparring_escape_panel.encloses(sparring_escape_hint)
+			and not sparring_escape_hint.intersects(sparring_escape_close)
+			and desktop.SUMMON_POOL_WINDOW.encloses(pool_escape_hint)
+			and not pool_escape_hint.intersects(desktop.SUMMON_POOL_CLOSE_RECT),
+			"shared Escape keycaps fit modal title bars without covering their close targets")
+	var menu_keyboard_hint := Rect2(
+		desktop.MORE_MENU_PANEL.position.x + 20.0,
+		desktop.MORE_MENU_PANEL.end.y - 32.0,
+		desktop.MORE_MENU_PANEL.size.x - 40.0,
+		18.0
+	)
+	_check(desktop.MORE_MENU_PANEL.encloses(menu_keyboard_hint)
+			and not menu_keyboard_hint.intersects(desktop._more_menu_item_rect(3)),
+			"More keyboard instructions fit its footer below the final action row")
+	var audio_keyboard_hint := Rect2(
+		desktop.AUDIO_SETTINGS_PANEL.position.x + 20.0,
+		desktop.AUDIO_SETTINGS_PANEL.end.y - 26.0,
+		desktop.AUDIO_SETTINGS_PANEL.size.x - 40.0,
+		14.0
+	)
+	var audio_focus_rects_fit := true
+	var audio_hit_rects_fit := true
+	var audio_hit_rects: Array[Rect2] = []
+	for audio_focus_index in range(desktop.AUDIO_FOCUS_COUNT):
+		var audio_focus_rect: Rect2 = desktop._audio_focus_rect(audio_focus_index)
+		var audio_hit_rect: Rect2 = desktop._audio_focus_hit_rect(audio_focus_index)
+		audio_focus_rects_fit = audio_focus_rects_fit \
+				and desktop.AUDIO_SETTINGS_PANEL.encloses(audio_focus_rect)
+		audio_hit_rects_fit = audio_hit_rects_fit \
+				and audio_focus_rect.encloses(audio_hit_rect) \
+				and desktop.AUDIO_SETTINGS_PANEL.encloses(audio_hit_rect)
+		for previous_hit_rect in audio_hit_rects:
+			audio_hit_rects_fit = audio_hit_rects_fit and not previous_hit_rect.intersects(audio_hit_rect)
+		audio_hit_rects.append(audio_hit_rect)
+	var audio_close_separate := true
+	for audio_hit_index in range(audio_hit_rects.size() - 1):
+		audio_close_separate = audio_close_separate \
+				and not audio_hit_rects[audio_hit_index].intersects(desktop.AUDIO_CLOSE_BUTTON)
+	_check(desktop.AUDIO_SETTINGS_PANEL.encloses(audio_keyboard_hint)
+			and not audio_keyboard_hint.intersects(desktop.AUDIO_TEST_BUTTON)
+			and not audio_keyboard_hint.intersects(desktop.AUDIO_DONE_BUTTON)
+			and audio_focus_rects_fit and audio_hit_rects_fit and audio_close_separate
+			and desktop.AUDIO_SETTINGS_PANEL.encloses(desktop.AUDIO_CLOSE_BUTTON),
+			"Audio guidance, focus frames, and six disjoint pointer targets fit inside its panel")
+	_check(is_equal_approx(desktop._audio_volume_step(0.5, 1), 0.55)
+			and desktop._audio_volume_step(0.98, 1) == 1.0
+			and desktop._audio_volume_step(0.02, -1) == 0.0,
+			"keyboard volume steps are small and clamp to the supported range")
+	var audio_manager = root.get_node("AudioManager")
+	var saved_music_volume: float = float(audio_manager.music_volume)
+	var saved_sfx_volume: float = float(audio_manager.sfx_volume)
+	var music_slider_point := Vector2(
+		desktop.AUDIO_MUSIC_TRACK.position.x + desktop.AUDIO_MUSIC_TRACK.size.x * 0.75,
+		desktop.AUDIO_MUSIC_TRACK.get_center().y
+	)
+	desktop._audio_set_volume_at_pointer(desktop.AUDIO_FOCUS_MUSIC, music_slider_point, false)
+	var pointer_volume_maps: bool = is_equal_approx(float(audio_manager.music_volume), 0.75)
+	desktop.audio_focus_index = desktop.AUDIO_FOCUS_SFX
+	desktop._audio_adjust_focused_volume(1, false)
+	var keyboard_volume_steps: bool = is_equal_approx(
+		float(audio_manager.sfx_volume),
+		desktop._audio_volume_step(saved_sfx_volume, 1)
+	)
+	audio_manager.set_music_volume(saved_music_volume, false)
+	audio_manager.set_sfx_volume(saved_sfx_volume, false)
+	_check(pointer_volume_maps and keyboard_volume_steps,
+			"pointer slider mapping and keyboard volume adjustment update preferences without committing test values")
+	var results_keyboard_hint_fit: bool = Rect2(540, 96, 1100, 800).encloses(desktop.RESULTS_KEYBOARD_HINT_RECT) \
+			and not desktop.RESULTS_KEYBOARD_HINT_RECT.intersects(desktop.RESULTS_CONTINUE_RECT)
+	var retreat_panel := Rect2(605, 335, 710, 340)
+	var retreat_keyboard_hint := Rect2(650, 635, 620, 18)
+	_check(results_keyboard_hint_fit
+			and retreat_panel.encloses(desktop.RETREAT_STAY_BUTTON)
+			and retreat_panel.encloses(desktop.RETREAT_LEAVE_BUTTON)
+			and retreat_panel.encloses(retreat_keyboard_hint)
+			and not desktop.RETREAT_STAY_BUTTON.intersects(desktop.RETREAT_LEAVE_BUTTON)
+			and not retreat_keyboard_hint.intersects(desktop.RETREAT_STAY_BUTTON)
+			and not retreat_keyboard_hint.intersects(desktop.RETREAT_LEAVE_BUTTON)
+			and desktop.retreat_focus_index == desktop.RETREAT_FOCUS_STAY
+			and desktop._retreat_focus_rect() == desktop.RETREAT_STAY_BUTTON,
+			"Results and retreat keyboard cues fit their panels and separate safe/danger actions")
+	var sparring_info_panel: Rect2 = desktop._sp_info_box()
+	var sparring_info_hint := Rect2(
+		sparring_info_panel.position.x + 40.0,
+		sparring_info_panel.end.y - 28.0,
+		sparring_info_panel.size.x - 80.0,
+		18.0
+	)
+	_check(sparring_info_panel.encloses(desktop._sp_info_action())
+			and sparring_info_panel.encloses(desktop._sp_info_closebtn())
+			and sparring_info_panel.encloses(sparring_info_hint)
+			and not desktop._sp_info_action().intersects(desktop._sp_info_closebtn())
+			and not sparring_info_hint.intersects(desktop._sp_info_action())
+			and not sparring_info_hint.intersects(desktop._sp_info_closebtn())
+			and desktop._sparring_info_focus_rect() == desktop._sp_info_closebtn(),
+			"sparring detail focus outline and keyboard hint fit without merging its two actions")
+	var modal_before_global_overlays: String = desktop.modal
+	desktop.modal = "battle"
+	desktop.battle_guide_open = true
+	var nav_under_guide: Vector2 = desktop._nav_rect(1).get_center()
+	_check(not desktop._is_interactive(nav_under_guide),
+			"battle guide owns pointer focus above the persistent footer")
+	desktop._desktop_click(nav_under_guide)
+	_check(desktop.modal == "battle" and desktop.battle_guide_open,
+			"footer navigation cannot change pages beneath the battle guide")
+	desktop.battle_guide_open = false
+	desktop.results_open = true
+	_check(not desktop._is_interactive(nav_under_guide)
+			and desktop._is_interactive(desktop.RESULTS_CONTINUE_RECT.get_center()),
+			"battle results expose only their explicit continue action")
+	desktop._desktop_click(nav_under_guide)
+	_check(desktop.modal == "battle" and desktop.results_open,
+			"footer navigation cannot leave the results overlay")
+	var results_escape := InputEventKey.new()
+	results_escape.keycode = KEY_ESCAPE
+	results_escape.pressed = true
+	desktop._unhandled_key_input(results_escape)
+	_check(desktop.results_open, "Escape keeps results available until the explicit return action")
+	var saved_result_state := {
+		"result": desktop.battle.result,
+		"pending_reward": desktop.battle_reward_pending,
+		"dungeon": desktop.battle_dungeon_id,
+		"arena_tier": desktop.battle_arena_tier,
+	}
+	var saved_pending_route: String = desktop.pending_route
+	desktop.battle.result = "victory"
+	desktop.battle_reward_pending = false
+	desktop.battle_dungeon_id = ""
+	desktop.battle_arena_tier = -1
+	desktop.results_keyboard_focus = true
+	var results_enter := InputEventKey.new()
+	results_enter.keycode = KEY_ENTER
+	results_enter.pressed = true
+	desktop._unhandled_key_input(results_enter)
+	_check(not desktop.results_open and desktop.modal == "campaign"
+			and desktop.battle.result == "victory",
+			"Enter activates Results Return without discarding the battle result")
+	desktop.modal = "battle"
+	desktop.battle.result = str(saved_result_state["result"])
+	desktop.battle_reward_pending = bool(saved_result_state["pending_reward"])
+	desktop.battle_dungeon_id = str(saved_result_state["dungeon"])
+	desktop.battle_arena_tier = int(saved_result_state["arena_tier"])
+	desktop.results_open = false
+	desktop.confirm_retreat = true
+	desktop.pending_route = "deck"
+	desktop.retreat_keyboard_focus = true
+	desktop.retreat_focus_index = desktop.RETREAT_FOCUS_STAY
+	var retreat_tab := InputEventKey.new()
+	retreat_tab.keycode = KEY_TAB
+	retreat_tab.pressed = true
+	desktop._unhandled_key_input(retreat_tab)
+	_check(desktop.confirm_retreat and desktop.retreat_keyboard_focus
+			and desktop.retreat_focus_index == desktop.RETREAT_FOCUS_LEAVE,
+			"retreat focus advances to the explicitly dangerous Leave action")
+	var retreat_enter := InputEventKey.new()
+	retreat_enter.keycode = KEY_ENTER
+	retreat_enter.pressed = true
+	desktop._unhandled_key_input(retreat_enter)
+	_check(not desktop.confirm_retreat and desktop.modal == "deck",
+			"Enter activates the focused Leave action after explicit confirmation")
+	desktop.modal = "battle"
+	desktop.pending_route = saved_pending_route
+	desktop.confirm_retreat = true
+	_check(not desktop._is_interactive(desktop.AUDIO_SETTINGS_BUTTON.get_center())
+			and not desktop._is_interactive(nav_under_guide),
+			"retreat confirmation blocks footer navigation and audio hit targets")
+	desktop._desktop_click(nav_under_guide)
+	_check(desktop.modal == "battle" and desktop.confirm_retreat,
+			"footer navigation cannot bypass retreat confirmation")
+	desktop._desktop_click(desktop.AUDIO_SETTINGS_BUTTON.get_center())
+	_check(not desktop.audio_settings_open and desktop.confirm_retreat,
+			"footer click cannot open Audio Settings beneath retreat confirmation")
+	desktop.confirm_retreat = false
+	desktop.modal = modal_before_global_overlays
 	desktop._desktop_click(desktop.AUDIO_SETTINGS_BUTTON.get_center())
 	_check(desktop.audio_settings_open, "audio settings remain accessible beside the menu")
-	_check(not desktop._is_interactive(desktop.AUDIO_SETTINGS_BUTTON.get_center()), "audio dialog blocks background controls")
+	var audio_actions_interactive: bool = desktop._is_interactive(desktop.AUDIO_CLOSE_BUTTON.get_center()) \
+			and desktop._is_interactive(desktop.AUDIO_MUTE_BUTTON.get_center()) \
+			and desktop._is_interactive(desktop.AUDIO_MUSIC_HIT.get_center()) \
+			and desktop._is_interactive(desktop.AUDIO_SFX_HIT.get_center()) \
+			and desktop._is_interactive(desktop.AUDIO_TEST_BUTTON.get_center()) \
+			and desktop._is_interactive(desktop.AUDIO_DONE_BUTTON.get_center())
+	var audio_panel_blank := Vector2(desktop.AUDIO_SETTINGS_PANEL.position.x + 8.0,
+			desktop.AUDIO_SETTINGS_PANEL.position.y + 100.0)
+	_check(audio_actions_interactive and not desktop._is_interactive(audio_panel_blank)
+			and not desktop._is_interactive(desktop.AUDIO_SETTINGS_BUTTON.get_center()),
+			"Audio modal exposes its six real controls while blocking blank-panel and footer hit areas")
+	var audio_drag_world_before: float = desktop.world_offset
+	var audio_drag_target_before: float = desktop.target_offset
+	var audio_underlay_drag_start: Vector2 = desktop.WORLD_VIEW.get_center()
+	desktop._desktop_down(audio_underlay_drag_start)
+	desktop._desktop_move(audio_underlay_drag_start + Vector2(140.0, 0.0))
+	desktop._desktop_up(audio_underlay_drag_start + Vector2(140.0, 0.0))
+	_check(desktop.audio_settings_open and desktop.world_offset == audio_drag_world_before
+			and desktop.target_offset == audio_drag_target_before,
+			"Audio veil prevents World-map drag-through without closing or changing pages")
+	var audio_underlay_modal: String = desktop.modal
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
+	_check(not desktop.audio_settings_open and desktop.modal == audio_underlay_modal,
+			"outside click dismisses Audio Settings without activating footer navigation")
+	desktop._desktop_click(desktop.AUDIO_SETTINGS_BUTTON.get_center())
 	desktop._desktop_click(desktop.AUDIO_CLOSE_BUTTON.get_center())
 	_check(not desktop.audio_settings_open, "audio settings close cleanly")
+	var audio_page_before_shortcut: String = desktop.modal
+	desktop._desktop_click(desktop.AUDIO_SETTINGS_BUTTON.get_center())
+	var audio_hotkey := InputEventKey.new()
+	audio_hotkey.keycode = KEY_2
+	audio_hotkey.pressed = true
+	desktop._unhandled_key_input(audio_hotkey)
+	_check(desktop.audio_settings_open and desktop.modal == audio_page_before_shortcut,
+			"open Audio Settings consumes page shortcuts without navigating underneath")
+	var audio_tab := InputEventKey.new()
+	audio_tab.keycode = KEY_TAB
+	audio_tab.pressed = true
+	desktop._unhandled_key_input(audio_tab)
+	_check(desktop.audio_keyboard_focus and desktop.audio_focus_index == desktop.AUDIO_FOCUS_MUTE,
+			"Audio keyboard focus appears on the first control when tabbing into the panel")
+	var audio_focus_up := InputEventKey.new()
+	audio_focus_up.keycode = KEY_UP
+	audio_focus_up.pressed = true
+	desktop._unhandled_key_input(audio_focus_up)
+	_check(desktop.audio_focus_index == desktop.AUDIO_FOCUS_CLOSE,
+			"Audio keyboard focus wraps upward to the close action")
+	var audio_enter := InputEventKey.new()
+	audio_enter.keycode = KEY_ENTER
+	audio_enter.pressed = true
+	desktop._unhandled_key_input(audio_enter)
+	_check(not desktop.audio_settings_open and desktop.modal == audio_page_before_shortcut,
+			"Enter activates the focused Audio Done action")
+	desktop._desktop_click(desktop.AUDIO_SETTINGS_BUTTON.get_center())
+	var audio_escape := InputEventKey.new()
+	audio_escape.keycode = KEY_ESCAPE
+	audio_escape.pressed = true
+	desktop._unhandled_key_input(audio_escape)
+	_check(not desktop.audio_settings_open and not desktop.audio_keyboard_focus
+			and desktop.modal == audio_page_before_shortcut,
+			"Escape closes Audio Settings and clears focus without changing the page")
 	desktop._desktop_click(desktop.MORE_MENU_BUTTON.get_center())
 	desktop._desktop_click(desktop._more_menu_item_rect(3).get_center())
 	_check(desktop.game.reduced_motion and not desktop.more_menu_open, "Motion settings remain available inside the menu")
@@ -429,11 +2028,81 @@ func _run() -> void:
 	_check(desktop.game.rarity_stars("rare") == "★★★☆☆", "rarity star baselines are visible across the card roster")
 	desktop.game.coins = 400
 	desktop._open_card_info("warden")
+	desktop.card_info_skill = true
+	var card_info_escape := InputEventKey.new()
+	card_info_escape.keycode = KEY_ESCAPE
+	card_info_escape.pressed = true
+	desktop._unhandled_key_input(card_info_escape)
+	_check(desktop.card_info_open and not desktop.card_info_skill,
+			"Escape closes the topmost card skill popup before the base card window")
+	desktop.card_info_artifact = str(desktop._ci_owned_relics()[0])
+	desktop._unhandled_key_input(card_info_escape)
+	_check(desktop.card_info_open and desktop.card_info_artifact == "",
+			"Escape closes the topmost relic popup before the base card window")
+	desktop._unhandled_key_input(card_info_escape)
+	_check(not desktop.card_info_open,
+			"a subsequent Escape closes the card window after its nested popups")
+	desktop._open_card_info("warden")
+	var nav_under_card_info: Vector2 = desktop._nav_rect(1).get_center()
+	_check(not desktop._is_interactive(nav_under_card_info),
+			"card-detail modal removes the footer from pointer focus")
+	desktop._desktop_click(nav_under_card_info)
+	_check(not desktop.card_info_open and desktop.modal == "deck",
+			"outside card-detail click closes the modal without activating footer navigation")
+	desktop._open_card_info("warden")
 	_check(desktop.card_info_open and desktop._is_interactive(desktop._ci_slot(0).get_center()),
 			"card detail opens with a clickable relic collection")
+	var card_info_blank: Vector2 = desktop._ci_window().position + Vector2(18.0, 180.0)
+	_check(desktop._is_interactive(desktop._ci_close().get_center())
+			and desktop._is_interactive(desktop._ci_skill_box().get_center())
+			and desktop._is_interactive(desktop._ci_lineup_earlier().get_center())
+			and not desktop._is_interactive(card_info_blank),
+			"card detail hit-testing exposes visible controls but not empty window space")
 	_check(desktop._is_interactive(desktop._ci_rank_upgrade().get_center())
 			and desktop._is_interactive(desktop._ci_skill_upgrade().get_center()),
 			"owned cards expose separate rank and skill progression controls")
+	var card_focus_targets: Array[Rect2] = desktop._card_info_focus_targets()
+	var skill_box_focus_index := card_focus_targets.find(desktop._ci_skill_box())
+	_send_key(desktop, KEY_TAB)
+	for _card_focus_step in range(maxi(0, skill_box_focus_index)):
+		_send_key(desktop, KEY_TAB)
+	_check(skill_box_focus_index >= 0 and desktop.card_info_keyboard_focus
+			and desktop.card_info_focus_index == skill_box_focus_index
+			and desktop._card_info_focus_rect() == desktop._ci_skill_box(),
+			"card detail Tab traversal visibly reaches skill information")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.card_info_skill and desktop.card_info_keyboard_focus
+			and desktop.card_info_focus_return_valid
+			and desktop._card_info_focus_rect() == desktop._ci_pop_close(desktop._ci_skill_popup()),
+			"Enter opens nested skill detail with a visible Close target")
+	_send_key(desktop, KEY_ESCAPE)
+	_check(not desktop.card_info_skill and desktop.card_info_keyboard_focus
+			and desktop.card_info_focus_index == skill_box_focus_index,
+			"Escape returns keyboard focus from skill detail to its parent control")
+	desktop._desktop_click(desktop._ci_skill_box().get_center())
+	_send_key(desktop, KEY_TAB)
+	_send_key(desktop, KEY_ESCAPE)
+	_check(not desktop.card_info_skill and desktop.card_info_keyboard_focus
+			and desktop.card_info_focus_index == skill_box_focus_index,
+			"keyboard focus returns to a skill control opened first by pointer")
+	card_focus_targets = desktop._card_info_focus_targets()
+	var first_relic_focus_index := -1
+	for focus_index in range(card_focus_targets.size()):
+		if card_focus_targets[focus_index] == desktop._ci_slot(0):
+			first_relic_focus_index = focus_index
+			break
+	var focus_steps_to_relic := posmod(first_relic_focus_index - desktop.card_info_focus_index,
+			maxi(1, card_focus_targets.size()))
+	for _relic_focus_step in range(focus_steps_to_relic):
+		_send_key(desktop, KEY_TAB)
+	_send_key(desktop, KEY_ENTER)
+	_check(first_relic_focus_index >= 0 and desktop.card_info_artifact != ""
+			and desktop.card_info_focus_return_valid,
+			"Enter opens a focused relic and retains its parent focus location")
+	_send_key(desktop, KEY_ESCAPE)
+	_check(desktop.card_info_artifact == "" and desktop.card_info_keyboard_focus
+			and desktop.card_info_focus_index == first_relic_focus_index,
+			"Escape returns keyboard focus from relic detail to its selected slot")
 	var strength_before_rank: int = desktop.game.modified_card(desktop.game.unit_by_id("warden"))["strength"]
 	desktop._desktop_click(desktop._ci_rank_upgrade().get_center())
 	_check(desktop.game.card_rank("warden") == 2 and desktop.game.coins == 300
@@ -447,6 +2116,11 @@ func _run() -> void:
 	var relic_id := str(owned_relics[0])
 	desktop._desktop_click(desktop._ci_slot(0).get_center())
 	_check(desktop.card_info_artifact == relic_id, "selecting an owned relic opens its detail")
+	_check(desktop._is_interactive(desktop._ci_pop_close(desktop._ci_art_popup()).get_center())
+			and desktop._is_interactive(desktop._ci_art_upgrade().get_center())
+			and desktop._is_interactive(desktop._ci_art_equip().get_center())
+			and not desktop._is_interactive(Vector2(700, 500)),
+			"topmost relic detail exposes its real actions and blocks empty popup space")
 	desktop._desktop_click(desktop._ci_art_equip().get_center())
 	_check(str(desktop.game.equipment.get(relic_id, "")) == "warden", "relic detail equips to the inspected card")
 	desktop._desktop_click(desktop._ci_pop_close(desktop._ci_art_popup()).get_center())
@@ -465,6 +2139,9 @@ func _run() -> void:
 	desktop._desktop_click(desktop._ci_pop_close(desktop._ci_art_popup()).get_center())
 	desktop._desktop_click(desktop._ci_skill_box().get_center())
 	_check(desktop.card_info_skill, "card skill detail opens from the card panel")
+	_check(desktop._is_interactive(desktop._ci_pop_close(desktop._ci_skill_popup()).get_center())
+			and not desktop._is_interactive(Vector2(700, 500)),
+			"topmost skill detail exposes Close but not empty popup space")
 	desktop._desktop_click(desktop._ci_pop_close(desktop._ci_skill_popup()).get_center())
 	_check(not desktop.card_info_skill, "skill detail returns to the card panel")
 	desktop._desktop_click(desktop._ci_close().get_center())
@@ -477,9 +2154,486 @@ func _run() -> void:
 	_check(reloaded.card_rank("warden") == 2 and reloaded.card_skill_level("warden") == 1,
 			"separate per-card progression persists across reload")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(reloaded.save_path))
+	desktop.queue_free()
+	await process_frame
 	if failures == 0:
 		print("Desktop smoke tests passed")
 	quit(1 if failures > 0 else 0)
+
+func _test_market_workstream(desktop) -> void:
+	var saved_game = desktop.game
+	var saved_fx_game = desktop.fx.game
+	var saved_modal: String = desktop.modal
+	var saved_shop_tab: String = desktop.shop_tab
+	var saved_shop_page: int = desktop.shop_page
+	var saved_notice: String = desktop.notice
+	var saved_coins: int = desktop.game.coins
+	var saved_tokens: int = desktop.game.tokens
+	var saved_artifacts: Array = desktop.game.artifacts_owned.duplicate()
+	var saved_daily_claimed: String = desktop.game.daily_claimed
+	var saved_weekly_claimed: String = desktop.game.weekly_claimed
+	var saved_rng_state: int = desktop.game.rng.state
+	var saved_reduced_motion: bool = desktop.game.reduced_motion
+	var saved_save_blocked: bool = desktop.game.save_blocked
+	var saved_transitions_enabled: bool = desktop.transitions_enabled
+	var saved_transition_active: bool = desktop.transition_active
+	var saved_transition_destination: String = desktop.transition_destination
+	var saved_transition_elapsed: float = desktop.transition_elapsed
+	var saved_transition_switched: bool = desktop.transition_switched
+	var saved_shop_fx_index: int = desktop.shop_fx_index
+	var saved_shop_fx_t: float = desktop.shop_fx_t
+	var market_canvas := Rect2(0, 0, 1920, 1080)
+
+	desktop.transitions_enabled = false
+	desktop.transition_active = false
+	desktop.game.reduced_motion = false
+	desktop.game.save_blocked = false
+	desktop.game.daily_claimed = ""
+	desktop.game.weekly_claimed = ""
+	desktop.game.artifacts_owned = saved_artifacts.duplicate()
+	desktop.modal = "shop"
+	desktop.shop_tab = "relics"
+	desktop.shop_page = 0
+
+	# Rarity grouping, complete paging, and shared visual/hit rectangles.
+	var market_sale: Array = desktop._shop_sale_items()
+	var market_page_count: int = ceili(float(market_sale.size()) / float(desktop.MARKET_PAGE_SIZE))
+	var market_ordered := not market_sale.is_empty()
+	var previous_rarity_rank := -1
+	var previous_market_name := ""
+	for item_value in market_sale:
+		var item: Dictionary = item_value
+		var rarity_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(item.get("rarity", "common")))
+		var market_name := str(item.get("name", ""))
+		market_ordered = market_ordered and rarity_rank >= previous_rarity_rank \
+				and (rarity_rank != previous_rarity_rank or market_name >= previous_market_name) \
+				and int(item.get("price", 0)) > 0
+		previous_rarity_rank = rarity_rank
+		previous_market_name = market_name
+	_check(market_ordered,
+			"sale reference order is stable by ascending rarity then name and contains only priced relics")
+	_check(market_page_count > 1, "market relics expose multiple twelve-slot pages")
+	var visited_market_ids: Array[String] = []
+	var market_geometry_ok := true
+	for market_page_index in range(market_page_count):
+		desktop.shop_page = market_page_index
+		var page_items: Array = desktop._shop_page_items()
+		var expected_page_size: int = mini(desktop.MARKET_PAGE_SIZE, market_sale.size() - market_page_index * desktop.MARKET_PAGE_SIZE)
+		market_geometry_ok = market_geometry_ok and page_items.size() == expected_page_size
+		for slot_index in range(page_items.size()):
+			var slot: Rect2 = desktop._market_slot_rect(slot_index)
+			var button: Rect2 = desktop._market_buy_rect(slot_index)
+			market_geometry_ok = market_geometry_ok and market_canvas.encloses(slot) and slot.encloses(button)
+			visited_market_ids.append(str(page_items[slot_index].get("id", "")))
+	var unique_market_ids := {}
+	for relic_id in visited_market_ids:
+		unique_market_ids[relic_id] = true
+	var all_market_ids_present := unique_market_ids.size() == market_sale.size()
+	for item_value in market_sale:
+		all_market_ids_present = all_market_ids_present and unique_market_ids.has(str(item_value.get("id", "")))
+	_check(market_geometry_ok and all_market_ids_present,
+			"market pages reach each relic once and keep every slot and Buy target inside the canvas")
+	_check(desktop.MARKET_RELIC_NOTICE_RECT.end.y < 958.0
+			and desktop.MARKET_TOKEN_NOTICE_RECT.end.y < 958.0,
+			"Market success and failure copy stays above the persistent navigation rail")
+
+	var tab_one_screen: Vector2 = desktop._shop_tab_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET
+	var tab_zero_screen: Vector2 = desktop._shop_tab_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	var tab_gap_screen: Vector2 = Vector2(483, 318) + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(tab_zero_screen) and desktop._is_interactive(tab_one_screen)
+			and not desktop._is_interactive(tab_gap_screen),
+			"Relics and Tokens tab hitboxes match the visible faces without filling the gap")
+	desktop._desktop_shop_click(desktop._shop_tab_rect(1).get_center())
+	_check(desktop.shop_tab == "tokens", "Market Tokens tab switches from the tab face")
+	desktop.shop_tab = "relics"
+	desktop.shop_page = 0
+	var first_market_item: Dictionary = desktop._shop_page_items()[0]
+	var first_market_id: String = str(first_market_item.get("id", ""))
+	var first_market_price: int = int(first_market_item.get("price", 0))
+	var first_market_button_screen: Vector2 = desktop._market_buy_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	var first_market_card_screen: Vector2 = desktop._market_slot_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop.game.coins = maxi(0, first_market_price - 1)
+	var market_buy_hit_exact: bool = desktop._is_interactive(first_market_button_screen) \
+			and not desktop._is_interactive(first_market_card_screen)
+	_check(market_buy_hit_exact, "relic Buy target is limited to its visible button")
+	var insufficient_relic_state: String = desktop._market_offer_state(first_market_item)
+	_check(insufficient_relic_state == "need_coins"
+			and desktop._market_offer_label(insufficient_relic_state) == "NEED COINS",
+			"insufficient relic funds display NEED COINS instead of a purchase CTA")
+	desktop.game.coins = first_market_price
+	var affordable_relic_state: String = desktop._market_offer_state(first_market_item)
+	_check(affordable_relic_state == "buy"
+			and desktop._market_offer_label(affordable_relic_state) == "BUY",
+			"relic offer becomes purchasable at its exact listed price")
+	desktop.game.artifacts_owned.append(first_market_id)
+	var owned_relic_state: String = desktop._market_offer_state(first_market_item)
+	_check(owned_relic_state == "owned" and desktop._market_offer_label(owned_relic_state) == "OWNED",
+			"relic offer switches to its owned label after collection state changes")
+	desktop.game.artifacts_owned = saved_artifacts.duplicate()
+	var token_pack: Dictionary = desktop.GAME_STATE.TOKEN_PACKS[0]
+	desktop.game.coins = maxi(0, int(token_pack["price"]) - 1)
+	var insufficient_pack_state: String = desktop._market_pack_state(token_pack)
+	_check(insufficient_pack_state == "need_coins"
+			and desktop._market_pack_label(insufficient_pack_state) == "NEED COINS",
+			"insufficient token-pack funds display NEED COINS instead of a purchase CTA")
+	desktop.game.coins = int(token_pack["price"])
+	var affordable_pack_state: String = desktop._market_pack_state(token_pack)
+	_check(affordable_pack_state == "buy"
+			and desktop._market_pack_label(affordable_pack_state) == "BUY TOKENS",
+			"token pack becomes purchasable at its listed price")
+	desktop.game.save_blocked = true
+	var blocked_relic_state: String = desktop._market_offer_state(first_market_item)
+	var blocked_pack_state: String = desktop._market_pack_state(token_pack)
+	_check(blocked_relic_state == "saving_disabled"
+			and desktop._market_offer_label(blocked_relic_state) == "SAVING DISABLED"
+			and blocked_pack_state == "saving_disabled"
+			and desktop._market_pack_label(blocked_pack_state) == "SAVING DISABLED",
+			"Market CTAs expose save-blocked transactions")
+	desktop.game.save_blocked = false
+
+	# Both pager directions change page; disabled directions are not live hits.
+	desktop.shop_page = 0
+	_check(desktop._is_interactive(desktop.MARKET_PAGE_NEXT_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop.MARKET_PAGE_BACK_RECT.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"first Market page enables Next and gates Back")
+	desktop._desktop_shop_click(desktop.MARKET_PAGE_NEXT_RECT.get_center())
+	_check(desktop.shop_page == 1, "Market Next advances the relic page")
+	desktop.shop_page = market_page_count - 1
+	_check(desktop._is_interactive(desktop.MARKET_PAGE_BACK_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop.MARKET_PAGE_NEXT_RECT.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"last Market page enables Back and gates Next")
+	desktop._desktop_shop_click(desktop.MARKET_PAGE_BACK_RECT.get_center())
+	_check(desktop.shop_page == market_page_count - 2, "Market Back returns to the preceding relic page")
+	desktop.shop_page = 0
+
+	# The Shop's right-hand column, action rectangles, and modal isolation.
+	desktop.modal = "store"
+	var store_panels_fit := market_canvas.encloses(desktop.STORE_DAILY_RECT) \
+			and market_canvas.encloses(desktop.STORE_WEEKLY_RECT) \
+			and market_canvas.encloses(desktop.STORE_SUPPLIES_RECT) \
+			and market_canvas.encloses(desktop.STORE_BACK_RECT)
+	var store_buttons_fit: bool = desktop.STORE_DAILY_RECT.encloses(desktop.STORE_DAILY_CLAIM_RECT) \
+			and desktop.STORE_WEEKLY_RECT.encloses(desktop.STORE_WEEKLY_CLAIM_RECT)
+	var supply_rows_fit := true
+	for supply_index in range(desktop.GAME_STATE.SUPPLY_PACKS.size()):
+		var supply_row: Rect2 = desktop._store_supply_row_rect(supply_index)
+		var supply_button: Rect2 = desktop._store_supply_buy_rect(supply_index)
+		store_panels_fit = store_panels_fit and desktop.STORE_SUPPLIES_RECT.encloses(supply_row) \
+				and market_canvas.encloses(supply_row) and supply_row.encloses(supply_button) \
+				and market_canvas.encloses(supply_button)
+		supply_rows_fit = supply_rows_fit and desktop._is_interactive(supply_button.get_center() + desktop.PAGE_CENTER_OFFSET) \
+				and not desktop._is_interactive(supply_row.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(store_panels_fit and store_buttons_fit and supply_rows_fit,
+			"daily, weekly, supply rows, and their exact buttons fit within the 1920x1080 canvas")
+	var daily_title_plate: Rect2 = desktop._store_heading_plate_rect(desktop.STORE_DAILY_RECT, "DAILY OFFER", 22)
+	var weekly_title_plate: Rect2 = desktop._store_heading_plate_rect(desktop.STORE_WEEKLY_RECT, "WEEKLY BUNDLE", 22)
+	var supplies_title_plate: Rect2 = desktop._store_heading_plate_rect(desktop.STORE_SUPPLIES_RECT, "SUPPLIES", 20)
+	var title_wells_valid: bool = desktop.STORE_DAILY_RECT.encloses(daily_title_plate) \
+			and desktop.STORE_WEEKLY_RECT.encloses(weekly_title_plate) \
+			and desktop.STORE_SUPPLIES_RECT.encloses(supplies_title_plate) \
+			and daily_title_plate.end.y <= desktop.STORE_DAILY_RECT.position.y + 50.0 \
+			and weekly_title_plate.end.y <= desktop.STORE_WEEKLY_RECT.position.y + 50.0 \
+			and supplies_title_plate.end.y <= desktop.STORE_SUPPLIES_RECT.position.y + 50.0 \
+			and not daily_title_plate.intersects(desktop.STORE_DAILY_CLAIM_RECT) \
+			and not weekly_title_plate.intersects(desktop.STORE_WEEKLY_CLAIM_RECT) \
+			and not supplies_title_plate.intersects(desktop._store_supply_row_rect(0))
+	_check(title_wells_valid,
+			"Shop title wells mask the ornate rail without covering offer actions or content")
+	_check(desktop._is_interactive(desktop.STORE_DAILY_CLAIM_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop.STORE_DAILY_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and desktop._is_interactive(desktop.STORE_WEEKLY_CLAIM_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop.STORE_WEEKLY_RECT.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"daily and weekly hitboxes are limited to their visible claim buttons")
+	_check(desktop._is_interactive(desktop.STORE_BACK_RECT.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"Shop Back to Market has a matching hit target")
+
+	var daily_state_before: String = desktop.game.daily_claimed
+	var weekly_state_before: String = desktop.game.weekly_claimed
+	desktop.game.save_blocked = false
+	desktop.game.daily_claimed = ""
+	desktop.game.weekly_claimed = ""
+	_check(desktop._store_daily_state() == "claim", "unclaimed daily gift exposes Claim Free")
+	desktop.game.daily_claimed = desktop.game._day_key()
+	_check(desktop._store_daily_state() == "claimed", "claimed daily gift exposes its once-per-day state")
+	desktop.game.daily_claimed = ""
+	var weekly_price: int = int(desktop.GAME_STATE.WEEKLY_GRANT["price"])
+	desktop.game.coins = maxi(0, weekly_price - 1)
+	_check(desktop._store_weekly_state() == "need_coins", "weekly bundle states its live affordability")
+	desktop.game.coins = weekly_price
+	desktop.game.rng.seed = 75501
+	var offer_rng_before: int = desktop.game.rng.state
+	var weekly_offer_is_stable := true
+	for _redraw in range(12):
+		weekly_offer_is_stable = weekly_offer_is_stable and desktop._store_weekly_state() == "buy"
+	_check(weekly_offer_is_stable and desktop.game.rng.state == offer_rng_before,
+			"repeated weekly-offer eligibility checks do not consume the authoritative RNG")
+	desktop.game.weekly_claimed = desktop.game._week_key()
+	_check(desktop._store_weekly_state() == "claimed", "weekly claim state follows the saved week marker")
+	desktop.game.weekly_claimed = ""
+	var market_sellable_ids: Array[String] = []
+	for sellable_value in market_sale:
+		market_sellable_ids.append(str(sellable_value.get("id", "")))
+	desktop.game.artifacts_owned = saved_artifacts.duplicate()
+	for sellable_id in market_sellable_ids:
+		if not desktop.game.artifacts_owned.has(sellable_id):
+			desktop.game.artifacts_owned.append(sellable_id)
+	_check(not desktop.game.has_unowned_market_relic()
+			and desktop._store_weekly_state() == "all_relics_owned",
+			"weekly bundle disables its relic grant after all market relics are owned")
+	desktop.game.artifacts_owned = saved_artifacts.duplicate()
+	var supply_state_pack: Dictionary = desktop.GAME_STATE.SUPPLY_PACKS[0]
+	desktop.game.coins = maxi(0, int(supply_state_pack["price"]) - 1)
+	_check(desktop._store_supply_state(supply_state_pack) == "need_coins",
+			"repeatable supplies expose insufficient-funds state")
+	desktop.game.coins = int(supply_state_pack["price"])
+	_check(desktop._store_supply_state(supply_state_pack) == "buy",
+			"repeatable supply becomes purchasable at its listed price")
+	desktop.game.save_blocked = true
+	_check(desktop._store_daily_state() == "saving_disabled"
+			and desktop._store_weekly_state() == "saving_disabled"
+			and desktop._store_supply_state(supply_state_pack) == "saving_disabled",
+			"Shop claims and supplies expose save-blocked transactions")
+	desktop.game.save_blocked = false
+
+	# Opening the Shop from Tokens is modal: clicks on the Market beneath it do nothing.
+	desktop.game.coins = saved_coins
+	desktop.game.tokens = saved_tokens
+	desktop.game.artifacts_owned = saved_artifacts.duplicate()
+	desktop.shop_tab = "tokens"
+	desktop.modal = "shop"
+	var shop_door_screen: Vector2 = desktop._market_store_rect().get_center() + desktop.PAGE_CENTER_OFFSET
+	var underlay_pack_screen: Vector2 = desktop._market_pack_buy(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(shop_door_screen), "Tokens tab exposes the visible Visit the Shop door")
+	desktop._desktop_click(shop_door_screen)
+	_check(desktop.modal == "store", "Visit the Shop door opens the Shop page")
+	var underlay_coins_before: int = desktop.game.coins
+	var underlay_tokens_before: int = desktop.game.tokens
+	_check(not desktop._is_interactive(underlay_pack_screen), "Shop page gates the Market control beneath it")
+	desktop._desktop_click(underlay_pack_screen)
+	_check(desktop.modal == "store" and desktop.game.coins == underlay_coins_before
+			and desktop.game.tokens == underlay_tokens_before,
+			"clicking the veiled Market page cannot buy a token pack")
+	desktop._desktop_click(desktop.STORE_BACK_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.modal == "shop", "Shop Back to Market returns to the Tokens tab")
+	desktop._desktop_click(shop_door_screen)
+	_send_key(desktop, KEY_ESCAPE)
+	_check(desktop.modal == "", "Escape closes the Shop to the World page")
+
+	# Real UI purchases use an isolated save and keep text/FX attached to the offer.
+	var market_save_path := "user://deck_of_doom_desktop_market_test.json"
+	for stale_path in [market_save_path, market_save_path + ".tmp"]:
+		if FileAccess.file_exists(stale_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(stale_path))
+	var fixture = GAME.new()
+	fixture.save_path = market_save_path
+	fixture.rng.seed = 8642
+	fixture.reduced_motion = false
+	fixture.coins = first_market_price
+	desktop.game = fixture
+	desktop.fx.game = fixture
+	desktop.fx.clear_all()
+	desktop.modal = "shop"
+	desktop.shop_tab = "relics"
+	desktop.shop_page = 0
+	desktop.notice = ""
+	var first_purchase_target: Vector2 = desktop._page_fx_pos(desktop._market_slot_rect(0).get_center())
+	desktop._desktop_shop_click(desktop._market_buy_rect(0).get_center())
+	_check(fixture.artifacts_owned.has(first_market_id) and fixture.coins == 0,
+			"Market relic button commits the exact-price purchase")
+	_check(first_market_item["name"] in desktop.notice and str(first_market_price) in desktop.notice
+			and "saved" in desktop.notice,
+			"relic purchase confirmation names the item, price, and saved result")
+	_check(_has_coin_flight_between(desktop.fx, Vector2(1560, 46), first_purchase_target),
+			"relic spending FX travels from the currency ledger to the purchased offer")
+	var reloaded_market = GAME.new()
+	reloaded_market.save_path = market_save_path
+	reloaded_market.load_save()
+	_check(reloaded_market.coins == 0 and reloaded_market.artifacts_owned.has(first_market_id),
+			"Market UI purchase is present after reloading its isolated save")
+	var second_market_item: Dictionary = market_sale[1]
+	var second_market_id: String = str(second_market_item.get("id", ""))
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	fixture.coins = 0
+	desktop._desktop_shop_click(desktop._market_buy_rect(1).get_center())
+	_check(desktop.notice == "Not enough coins." and not fixture.artifacts_owned.has(second_market_id)
+			and desktop.fx._flights.is_empty(),
+			"failed relic purchase keeps clear failure text without success FX")
+	fixture.coins = int(second_market_item["price"])
+	fixture.reduced_motion = true
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_shop_click(desktop._market_buy_rect(1).get_center())
+	_check(fixture.artifacts_owned.has(second_market_id) and fixture.coins == 0
+			and second_market_item["name"] in desktop.notice and "saved" in desktop.notice,
+			"reduced-motion relic purchase retains its saved success message")
+	_check(desktop.shop_fx_index == -1 and desktop.fx._flights.is_empty(),
+			"reduced-motion relic purchase omits travel FX but keeps persistent confirmation")
+
+	# Token pack purchase, failure, and receipt text use the same live transaction.
+	fixture.reduced_motion = false
+	desktop.shop_tab = "tokens"
+	var ui_token_pack: Dictionary = desktop.GAME_STATE.TOKEN_PACKS[0]
+	var tokens_before_pack: int = fixture.tokens
+	fixture.coins = int(ui_token_pack["price"])
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	var token_fx_target: Vector2 = desktop._page_fx_pos(desktop._market_pack_rect(0).get_center())
+	desktop._desktop_shop_click(desktop._market_pack_buy(0).get_center())
+	_check(fixture.tokens == tokens_before_pack + int(ui_token_pack["tokens"])
+			and fixture.coins == 0 and str(ui_token_pack["tokens"]) in desktop.notice
+			and str(ui_token_pack["price"]) in desktop.notice,
+			"token pack confirmation reports its grant and coin spend")
+	_check(_has_coin_flight_between(desktop.fx, Vector2(1560, 46), token_fx_target),
+			"token pack spending FX lands on the selected pack")
+	var tokens_after_pack: int = fixture.tokens
+	fixture.coins = 0
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_shop_click(desktop._market_pack_buy(0).get_center())
+	_check(desktop.notice == "Not enough coins." and fixture.tokens == tokens_after_pack
+			and desktop.fx._flights.is_empty(),
+			"unaffordable token-pack click reports failure without granting or FX")
+
+	# Daily and weekly Shop claims remain textual in static mode; their FX is anchored to each offer.
+	desktop.modal = "store"
+	fixture.coins = 0
+	fixture.reduced_motion = false
+	var expected_daily: Dictionary = fixture.daily_variant()
+	var daily_tokens_before: int = fixture.tokens
+	var daily_coins_before: int = fixture.coins
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_store_click(desktop.STORE_DAILY_CLAIM_RECT.get_center())
+	_check(fixture.tokens == daily_tokens_before + int(expected_daily["tokens"])
+			and fixture.coins == daily_coins_before + int(expected_daily["coins"])
+			and not fixture.can_claim_daily(),
+			"daily Shop claim grants its current offer once")
+	_check(str(expected_daily["tokens"]) in desktop.notice and str(expected_daily["coins"]) in desktop.notice,
+			"daily Shop success text names both granted currencies")
+	var daily_fx_source: Vector2 = desktop._page_fx_pos(desktop.STORE_DAILY_RECT.get_center())
+	_check(_has_coin_flight_between(desktop.fx, daily_fx_source, Vector2(1560, 46)),
+			"daily coin reward FX travels from the daily card to the currency ledger")
+	fixture.reduced_motion = true
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_store_click(desktop.STORE_DAILY_CLAIM_RECT.get_center())
+	_check("already claimed" in desktop.notice and desktop.fx._flights.is_empty(),
+			"reduced-motion daily failure remains visible without reward travel")
+
+	fixture.reduced_motion = false
+	var weekly_price_for_ui: int = int(desktop.GAME_STATE.WEEKLY_GRANT["price"])
+	fixture.coins = weekly_price_for_ui
+	var weekly_tokens_before: int = fixture.tokens
+	var weekly_owned_before: Array = fixture.artifacts_owned.duplicate()
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	var weekly_fx_target: Vector2 = desktop._page_fx_pos(desktop.STORE_WEEKLY_RECT.get_center())
+	desktop._desktop_store_click(desktop.STORE_WEEKLY_CLAIM_RECT.get_center())
+	var weekly_granted_id := ""
+	for owned_id in fixture.artifacts_owned:
+		if not weekly_owned_before.has(owned_id):
+			weekly_granted_id = str(owned_id)
+	var weekly_granted_item: Dictionary = fixture.artifact_by_id(weekly_granted_id)
+	_check(fixture.tokens == weekly_tokens_before + int(desktop.GAME_STATE.WEEKLY_GRANT["tokens"])
+			and fixture.coins == 0 and weekly_granted_id != "" and not fixture.can_claim_weekly(),
+			"weekly Shop claim spends its listed price and grants tokens plus one unowned relic")
+	_check(str(weekly_granted_item.get("name", "")) in desktop.notice
+			and str(weekly_price_for_ui) in desktop.notice,
+			"weekly success text identifies its relic grant and coin cost")
+	_check(_has_coin_flight_between(desktop.fx, Vector2(1560, 46), weekly_fx_target),
+			"weekly bundle spending FX lands on its own offer card")
+	var saved_weekly_marker: String = fixture.weekly_claimed
+	fixture.weekly_claimed = ""
+	fixture.coins = 0
+	var tokens_before_weekly_failure: int = fixture.tokens
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_store_click(desktop.STORE_WEEKLY_CLAIM_RECT.get_center())
+	_check(desktop.notice == "Not enough coins." and fixture.tokens == tokens_before_weekly_failure
+			and fixture.weekly_claimed == "",
+			"insufficient-funds weekly claim shows the authoritative failure")
+	fixture.weekly_claimed = saved_weekly_marker
+
+	var ui_supply: Dictionary = desktop.GAME_STATE.SUPPLY_PACKS[0]
+	fixture.coins = int(ui_supply["price"])
+	var supply_tokens_before: int = fixture.tokens
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	var supply_fx_target: Vector2 = desktop._page_fx_pos(desktop._store_supply_row_rect(0).get_center())
+	desktop._desktop_store_click(desktop._store_supply_buy_rect(0).get_center())
+	_check(fixture.tokens == supply_tokens_before + int(ui_supply["tokens"])
+			and fixture.coins == 0 and str(ui_supply["price"]) in desktop.notice,
+			"repeatable supply purchase commits and reports both sides of the trade")
+	_check(_has_coin_flight_between(desktop.fx, Vector2(1560, 46), supply_fx_target),
+			"supply spending FX lands on the purchased row")
+	var supply_tokens_after: int = fixture.tokens
+	fixture.coins = 0
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_store_click(desktop._store_supply_buy_rect(1).get_center())
+	_check(desktop.notice == "Not enough coins." and fixture.tokens == supply_tokens_after
+			and desktop.fx._flights.is_empty(),
+			"unaffordable supply reports failure without changing currency")
+	var static_supply: Dictionary = desktop.GAME_STATE.SUPPLY_PACKS[2]
+	fixture.reduced_motion = true
+	fixture.coins = int(static_supply["price"])
+	desktop.fx.clear_all()
+	desktop.notice = ""
+	desktop._desktop_store_click(desktop._store_supply_buy_rect(2).get_center())
+	_check(str(static_supply["tokens"]) in desktop.notice and str(static_supply["price"]) in desktop.notice
+			and desktop.fx._flights.is_empty(),
+			"reduced-motion supply success retains textual grant and cost without travel FX")
+
+	var reloaded_shop = GAME.new()
+	reloaded_shop.save_path = market_save_path
+	reloaded_shop.load_save()
+	_check(reloaded_shop.coins == fixture.coins and reloaded_shop.tokens == fixture.tokens
+			and not reloaded_shop.can_claim_daily() and not reloaded_shop.can_claim_weekly(),
+			"Shop daily, weekly, pack, relic, and supply UI transactions persist together")
+	desktop.fx.clear_all()
+	for stale_path in [market_save_path, market_save_path + ".tmp"]:
+		if FileAccess.file_exists(stale_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(stale_path))
+
+	# Restore the shared desktop fixture before the rest of its smoke suite continues.
+	desktop.game = saved_game
+	desktop.fx.game = saved_fx_game
+	desktop.modal = saved_modal
+	desktop.shop_tab = saved_shop_tab
+	desktop.shop_page = saved_shop_page
+	desktop.notice = saved_notice
+	desktop.game.coins = saved_coins
+	desktop.game.tokens = saved_tokens
+	desktop.game.artifacts_owned = saved_artifacts
+	desktop.game.daily_claimed = saved_daily_claimed
+	desktop.game.weekly_claimed = saved_weekly_claimed
+	desktop.game.rng.state = saved_rng_state
+	desktop.game.reduced_motion = saved_reduced_motion
+	desktop.game.save_blocked = saved_save_blocked
+	desktop.transitions_enabled = saved_transitions_enabled
+	desktop.transition_active = saved_transition_active
+	desktop.transition_destination = saved_transition_destination
+	desktop.transition_elapsed = saved_transition_elapsed
+	desktop.transition_switched = saved_transition_switched
+	desktop.shop_fx_index = saved_shop_fx_index
+	desktop.shop_fx_t = saved_shop_fx_t
+	desktop._sync_viewport_updates()
+
+
+func _has_coin_flight_between(fx, expected_from: Vector2, expected_to: Vector2) -> bool:
+	for flight_value in fx._flights:
+		var flight: Dictionary = flight_value
+		if str(flight.get("kind", "")) != "coin":
+			continue
+		var config: Dictionary = flight.get("cfg", {})
+		var start := Vector2(float(config.get("x0", -10000.0)), float(config.get("y0", -10000.0)))
+		var finish := Vector2(float(config.get("x1", -10000.0)), float(config.get("y1", -10000.0)))
+		if absf(start.x - expected_from.x) <= 0.01 and absf(start.y - expected_from.y) <= 0.01 \
+				and absf(finish.x - expected_to.x) <= 26.1 and absf(finish.y - expected_to.y) <= 18.1:
+			return true
+	return false
+
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

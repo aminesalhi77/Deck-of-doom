@@ -1,5 +1,7 @@
 # Interface links and PC navigation — first implementation batch
 
+> **Historical project snapshot:** the route notes below describe an earlier four-item desktop bottom bar. The current desktop has five primary destinations; use `README.md` and `reference-research/WHOLE_GAME_DESIGN_AND_IMPLEMENTATION_STUDY.md` for the current source baseline. The reference-declaration caveats below remain relevant.
+
 ## Evidence and limits
 
 Reference examined: `black_deck_re` revision `16d344fad82b741779e8fe5505907d87e524aaca`. This is a focused first pass, not a complete map of 55,000 files. The exported C# declarations named below have empty/default bodies. A method or field name establishes a declared UI element or entry point, **not** the actual destination, routing mechanism, placement, transition or runtime sequence.

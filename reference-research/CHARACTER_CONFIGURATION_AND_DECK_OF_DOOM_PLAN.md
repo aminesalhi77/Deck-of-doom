@@ -1,5 +1,7 @@
 # Part 1: character configuration and application to Deck of Doom
 
+> **Historical project-code checkpoint:** the comparison/status table below reflects an earlier Deck of Doom snapshot (Godot 4.2 metadata, save version 3 and left-rail navigation). It is not the current implementation specification; see `WHOLE_GAME_DESIGN_AND_IMPLEMENTATION_STUDY.md` and `README.md` for current project facts. The pinned Black Deck source observations remain scoped to their recorded reference revision.
+
 ## Scope and confidence
 
 Reference `black_deck_re` pinned revision `16d344fad82b741779e8fe5505907d87e524aaca`. This pass traces the exported C# character/config architecture, searches extracted JSON and samples binary/config leads, compares our existing GDScript and proposes an original migration. It does **not** recover individual Black Deck card stats or live runtime execution. `[Declaration]` means a C# type/field/method exists, `[Search]` records the exact scan, and `[Project]` is our own proposed design. Stubbed decompiled methods are not actual empty game behavior. Paths are relative to reference root unless explicitly referring to Deck of Doom.

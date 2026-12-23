@@ -38,7 +38,12 @@ func _run() -> void:
 	root.add_child(desktop)
 	await process_frame
 	desktop.game = state
+	desktop.fx.game = state
 	desktop.transitions_enabled = false
+	# The desktop scene may start its first-run intro before this test fixture is
+	# assigned; route tests begin after clearing that independent shell overlay.
+	desktop.opening_intro_active = false
+	desktop.opening_intro_closing = false
 	_check(desktop.battle.start_arena(state, 0), "tier-0 bout starts")
 	_check(desktop.battle.player_roster.size() == 9 and desktop.battle.enemy_roster.size() == 9, "nine cards a side: six field plus three reserve")
 	_check(int(desktop.battle.enemy_roster[1]["strength"]) == 6 and int(desktop.battle.enemy_roster[8]["strength"]) == 5, "tier-0 uses the base strength line")
@@ -53,7 +58,9 @@ func _run() -> void:
 	# --- desktop arena flow: enter, win, claim, continue ---
 	var coins0: int = state.coins
 	desktop.modal = "arena"
-	desktop._desktop_click(Vector2(1600, 380))
+	var first_bout_button: Vector2 = _arena_enter_center(desktop, 0)
+	_check(desktop._is_interactive(first_bout_button), "first Arena entry hitbox matches its visible button")
+	desktop._desktop_click(first_bout_button)
 	_check(desktop.modal == "battle", "ENTER opens the bout")
 	_check(desktop.battle_arena_tier == 0, "the entered tier is recorded")
 	_check(desktop.stage_index == -1, "an arena battle is not a stage")
@@ -74,7 +81,7 @@ func _run() -> void:
 
 	# --- defeat pays nothing and returns to the arena ---
 	var coins1: int = state.coins
-	desktop._desktop_click(Vector2(1600, 560))
+	desktop._desktop_click(_arena_enter_center(desktop, 1))
 	_check(desktop.battle_arena_tier == 1, "the tier-1 bout is entered")
 	desktop.battle.result = "defeat"
 	_check(not desktop._claim_battle_reward() and state.coins == coins1, "a lost bout never claims a purse")
@@ -86,25 +93,36 @@ func _run() -> void:
 
 	# --- a campaign battle clears the arena flag ---
 	desktop.modal = "campaign"
-	desktop._desktop_click(Vector2(400, 500))
+	desktop._campaign_open_biome(0)
+	desktop._desktop_click(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
 	_check(desktop.modal == "battle" and desktop.battle_arena_tier == -1, "a campaign battle clears the arena flag")
 
 	# --- market showcase and purchase celebration ---
 	desktop.modal = "campaign"
-	desktop._desktop_click(Vector2(1200, 1010))
+	desktop._desktop_click(desktop._nav_rect(3).get_center())
 	_check(desktop.modal == "shop", "nav opens the market")
 	_check(desktop.shop_showcases.size() == 3, "three relic showcases are built")
 	var coins2: int = state.coins
-	desktop._desktop_click(Vector2(500, 690))
+	var first_market_offer: Dictionary = desktop._shop_page_items()[0]
+	var first_market_price: int = int(first_market_offer.get("price", 0))
+	var first_market_buy: Vector2 = desktop._market_buy_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(first_market_buy), "affordable Market purchase hitbox matches its visible button")
+	desktop._desktop_click(first_market_buy)
 	_check("acquired" in desktop.notice, "market confirms the purchase")
 	_check(desktop.shop_fx_index == 0 and desktop.shop_fx_t == 0.0, "purchase starts the celebration FX")
-	_check(state.coins == coins2 - 180, "the purchase spends the listed price")
+	_check(state.coins == coins2 - first_market_price and first_market_price > 0,
+			"the purchase spends the exact live listed price")
 	desktop._process(1.0)
 	_check(desktop.shop_fx_index == -1, "the celebration FX retires")
 	_cleanup()
 	if failures == 0:
 		print("Arena flow smoke tests passed")
 	quit(1 if failures > 0 else 0)
+
+func _arena_enter_center(desktop, tier: int) -> Vector2:
+	var bout_rect: Rect2 = desktop._arena_bout_rects()[tier]
+	return Rect2(1600, bout_rect.position.y + 53, 230, 50).get_center() + desktop.PAGE_CENTER_OFFSET
+
 
 func _cleanup() -> void:
 	for path in [SAVE, SAVE + ".tmp"]:

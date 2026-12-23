@@ -13,7 +13,13 @@ func _initialize() -> void:
 	var battle = BATTLE.new()
 	_check(game.deck_ready(), "starter deck has eight units")
 	_check(battle.start(game, 0), "valid battle starts")
-	_check(not battle.start(game, 9), "travel events are not entered as battles")
+	var noncombat_stage := -1
+	for stage_index in range(GAME.STAGES.size()):
+		if str(GAME.STAGES[stage_index].get("kind", "battle")) not in ["battle", "elite", "boss"]:
+			noncombat_stage = stage_index
+			break
+	_check(noncombat_stage >= 0 and not battle.start(game, noncombat_stage),
+			"travel and event nodes are not entered as battles")
 	_check(battle.player_field.size() == 6 and battle.player_reserve.size() == 3,
 			"six cards on the field, three in reserve")
 	_check(battle.enemy_field.size() == 6 and battle.enemy_reserve.size() == 3,
@@ -36,17 +42,26 @@ func _initialize() -> void:
 	_check(str(battle.enemy_roster[1]["name"]) == str(elite_preview[1]["name"])
 			and int(battle.enemy_roster[1]["strength"]) == int(elite_preview[1]["strength"]),
 			"enemy roster details match the pre-battle preview")
-	_check(battle.start(game, 3), "fourth stage starts")
+	var drowned_ford_index: int = game.campaign_stage_index("city_boss")
+	_check(battle.start(game, drowned_ford_index), "Drowned Ford stage starts by its stable ID")
 	_check(battle.enemy_roster[3].get("element") == "frost"
-			and battle.enemy_roster[4].get("element") == "poison",
-			"drowned ford has its own elemental lineup")
-	_check(battle.start(game, 4), "fifth stage starts")
-	_check(battle.enemy_roster[4].get("element") == "fire"
-			and not battle.enemy_roster[7].get("element", "") == "lightning",
-			"ember vault has its own elemental lineup")
-	_check(battle.start(game, 5), "final stage starts without rarity overflow")
-	_check(battle.enemy_roster[7].get("element") == "lightning",
-			"final stage includes lightning")
+			and battle.enemy_roster[4].get("element") == "poison"
+			and battle.enemy_roster[7].get("element") == "lightning",
+			"Drowned Ford keeps its configured frost, poison, and lightning lineup")
+	var ember_vault_index: int = game.campaign_stage_index("wasteland_entry")
+	_check(battle.start(game, ember_vault_index), "Ember Vault stage starts by its stable ID")
+	_check(battle.enemy_roster[3].get("element") == "fire"
+			and battle.enemy_roster[4].get("element") == "fire"
+			and battle.enemy_roster[6].get("element") == "frost"
+			and battle.enemy_roster[7].get("element") == "poison",
+			"Ember Vault retains its saved elemental lineup")
+	var abyss_boss_index: int = game.campaign_stage_index("abyss_boss")
+	_check(abyss_boss_index == GAME.STAGES.size() - 1 and battle.start(game, abyss_boss_index),
+			"the final guardian starts by its stable campaign ID without rarity overflow")
+	_check(battle.enemy_roster[3].get("element") == "fire"
+			and battle.enemy_roster[6].get("element") == "frost"
+			and battle.enemy_roster[7].get("element") == "poison",
+			"the final guardian follows its configured elemental lineup")
 	_check(battle.start(game, 0), "reset to opening stage")
 
 	# --- the HP-only strike model ------------------------------------------

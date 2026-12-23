@@ -1616,6 +1616,15 @@ func claim_weekly() -> Dictionary:
 	return {"ok": true, "tokens": int(WEEKLY_GRANT["tokens"]), "relic": relic}
 
 
+func has_unowned_market_relic() -> bool:
+	# Eligibility checks are also used while drawing the Shop. Keep this query
+	# pure so redraw frequency can never advance the authoritative RNG stream.
+	for artifact in ARTIFACTS:
+		if int(artifact.get("price", 0)) > 0 and not artifacts_owned.has(str(artifact["id"])):
+			return true
+	return false
+
+
 func _pick_unowned_relic() -> String:
 	var pool: Array = []
 	for artifact in ARTIFACTS:

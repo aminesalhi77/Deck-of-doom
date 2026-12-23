@@ -14,10 +14,10 @@ This is the **first complete playable milestone**, not a claim the final game or
 
 ## Current baseline and honest gaps
 
-- The project already contains desktop/hub, simple battle, progression code and earlier tests. It is not a complete game. The active desktop currently draws a left rail and displays portraits contrary to the present direction. Some named destinations are unimplemented.
-- Existing battle has one active card and automatic alternating actions. The first meaningful battle milestone must add actual decisions and a clear board; it must not be represented as already complete.
-- Existing save data and equipment behavior need migration planning. In particular, do not collapse multiple legacy items associated with a character when introducing item instances.
-- The project currently declares Godot 4.2 features; earlier tests used a custom headless 4.2.2 build without a renderer. They do not establish compatibility, appearance or sound on Godot 4.7.
+- The PC desktop currently uses a bottom bar (not a left rail), original character portraits, custom navy/gold surfaces and original FX. Some world destinations still open an unavailable screen. The portrait use conflicts with this roadmap's older empty-frame requirement; this pass does not change portrait policy or add portrait art.
+- Active battle uses six field cards and three reserves per side. The player clicks a living friendly card and then an occupied enemy card; the enemy responds automatically, with no Attack/Guard/Swap/Rally action buttons. Cards do not reposition between field slots. This is a playable tactical slice, not proof of campaign balance or final visual acceptance. The hero-protection target in `GAME_RULES.md` conflicts with current targeting code and remains undecided.
+- Existing save data and equipment behavior still need migration planning. In particular, do not collapse multiple legacy items associated with a character when introducing item instances.
+- `project.godot` now declares Godot 4.7 and uses GL Compatibility. Earlier rendererless 4.7 smoke results are recorded below; they do not establish rendered appearance, audio, or target-platform compatibility. No Godot executable is currently available on PATH in this workspace.
 - Reference research has real uncertainty: C# stubs, incomplete ISIL and exported hierarchy names do not prove exact reference mechanics, prices, rates, layout or motion. Record original game decisions distinctly.
 
 ## Production principles
@@ -48,7 +48,7 @@ This is the **first complete playable milestone**, not a claim the final game or
 
 **Asset preparation:** design a consistent family of separately generated bottom-navigation icons, button frames/states, panels and subtle environmental overlays. Prepare alpha/masks as needed; create no portraits. Retain the two separate world backgrounds.
 
-**Implementation:** replace the desktop left rail with a bottom bar. Make the world legible and alive with subtle fog and environmental motion, subject to reduced-motion settings. Establish one route owner and explicit screen/back behavior. Keep current save data intact and ensure unavailable destinations say so clearly rather than pretending they work. Empty framed areas replace all currently displayed hero/unit portraits.
+**Implementation status:** the active PC desktop already has a five-destination bottom bar, original custom-drawn surfaces, and reduced-motion-aware world/battle FX; do not repeat the left-rail replacement. Remaining Phase 1 work is real-renderer/resizing/accessibility review, explicit route/back validation, and unavailable-destination clarity. The empty-frame/no-portrait acceptance still conflicts with the portraits in active code; do not alter or expand portrait art until that project-direction conflict is resolved.
 
 **Exit:** on actual Godot 4.7 PC, hub and available routes are reachable by mouse/keyboard, bottom navigation and back work, no portraits appear, no left rail remains, motion can be reduced, and existing data is preserved. Verify visually at 1920×1080 and at a smaller window size.
 

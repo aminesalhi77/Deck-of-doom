@@ -48,8 +48,7 @@ func _run() -> void:
 			cid = ids[start + slot]
 		print("strip slot ", slot, " id=", cid, " rect=", r)
 	desktop._desktop_deck_click(Vector2(1395, 916))
-	print("after_sealed modal=", desktop.modal, " notice=", desktop.notice,
-			" focus=", desktop.deck_focus)
+	print("after_sealed modal=", desktop.modal, " notice=", desktop.notice)
 	# Native spring core must be bound when the GDExtension loads.
 	print("spring_class=", ClassDB.class_exists("DeckSpringMotion"))
 	var spring = ClassDB.instantiate("DeckSpringMotion") if ClassDB.class_exists("DeckSpringMotion") else null

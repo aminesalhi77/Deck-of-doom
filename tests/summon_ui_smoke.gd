@@ -16,24 +16,212 @@ func _run() -> void:
 	desktop.opening_intro_active = false
 	desktop.opening_intro_closing = false
 	desktop.transitions_enabled = false
-	_check(desktop.summon_viewport != null and desktop.summon_gate != null, "3D gate scene builds at startup")
+	_check(desktop.summon_viewport == null and desktop.battle_arena == null
+			and desktop.town_viewport == null and desktop.arena_viewport == null
+			and desktop.shop_showcases.is_empty(),
+			"page-only 3D viewports are absent from the startup path")
+	# First entry constructs the portal and activates only its render target.
+	desktop._desktop_click(desktop._nav_rect(2).get_center())
+	_check(desktop.modal == "summon", "nav opens the summon rite")
+	_check(desktop.summon_viewport != null and desktop.summon_gate != null,
+			"summon gate builds on first visit")
 	_check(desktop.summon_viewport.get_child_count() >= 2, "gate viewport contains gate and camera")
+	_check(desktop.summon_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
+			"only the active animated summon portal renders continuously")
 	# Portal scene: original GLB arch, shader vortex, camera, light, motes.
 	var arch_found := false
 	var disc_found := false
+	var vortex_disc: MeshInstance3D = null
 	for child in desktop.summon_gate.get_children():
 		if child is Node3D and str(child.name) == "PortalArch":
 			arch_found = true
 		if child is MeshInstance3D and str(child.name) == "VortexDisc" and child.material_override is ShaderMaterial:
 			disc_found = true
+			vortex_disc = child as MeshInstance3D
 	_check(arch_found, "original GLB portal arch instantiates in the gate")
 	_check(disc_found, "vortex disc carries the portal shader")
+	var portal_face_clear := false
+	var portal_scale_ok := false
+	var core_aperture_ok := false
+	var core_translucent := false
+	if vortex_disc != null and desktop.summon_portal_arch != null and desktop.summon_portal_core != null:
+		var arch_bounds: AABB = desktop._node_bounds(desktop.summon_portal_arch)
+		var disc_mesh := vortex_disc.mesh as CylinderMesh
+		var core_bounds: AABB = desktop._node_bounds(desktop.summon_portal_core)
+		var core_extent := maxf(core_bounds.size.x, maxf(core_bounds.size.y, core_bounds.size.z))
+		portal_face_clear = vortex_disc.global_position.z > arch_bounds.end.z \
+				and desktop.summon_portal_core.global_position.z > vortex_disc.global_position.z
+		portal_scale_ok = disc_mesh != null \
+				and is_equal_approx(disc_mesh.top_radius, desktop.SUMMON_VORTEX_RADIUS)
+		core_aperture_ok = core_extent <= desktop.SUMMON_CORE_MAX_EXTENT + 0.01 \
+				and disc_mesh != null and core_extent / (disc_mesh.top_radius * 2.0) <= 0.30
+		for core_part in desktop.summon_portal_core.find_children("*", "MeshInstance3D", true, false):
+			if str(core_part.name).to_lower() == "core":
+				var core_material := core_part.material_override as StandardMaterial3D
+				core_translucent = core_material != null \
+						and core_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA \
+						and core_material.albedo_color.a < 0.5
+	_check(portal_face_clear, "vortex face and emissive core sit in front of the arch instead of being occluded")
+	_check(portal_scale_ok, "vortex disc uses the authored readable portal-aperture radius")
+	_check(core_aperture_ok, "the focal core stays small enough to leave the vortex aperture readable")
+	_check(core_translucent, "the emissive core eye allows the portal field to remain visible through it")
+	var shadow_image: Image = desktop.SUMMON_CONTACT_SHADOW.get_image()
+	var shadow_mask_ok := shadow_image != null and shadow_image.get_width() == 512 \
+			and shadow_image.get_height() == 256
+	if shadow_mask_ok:
+		shadow_mask_ok = shadow_image.get_pixel(256, 128).a > 0.20 \
+				and shadow_image.get_pixel(0, 0).a < 0.01
+	var contact_shadow_rect: Rect2 = desktop._summon_contact_shadow_rect(Vector2(1050, 545))
+	var pity_dial_rect := Rect2(1050 - 78, 754 - 78, 156, 156)
+	_check(shadow_mask_ok, "generated contact-shadow mask is bounded RGBA with transparent corners")
+	_check(contact_shadow_rect == Rect2(830, 609, 440, 64)
+			and not contact_shadow_rect.intersects(pity_dial_rect),
+			"static contact shadow sits below the gate without obscuring the pity dial")
 	_check(desktop.summon_camera != null and desktop.summon_viewport.get_camera_3d() == desktop.summon_camera, "portal camera is active in the viewport")
 	_check(desktop.summon_portal_light != null and desktop.summon_motes != null, "phase light and rune motes build")
-	# Routing from the six-item navigation.
-	_check(desktop.NAV_ITEMS.size() == 6, "six navigation destinations")
-	desktop._desktop_click(Vector2(970, 1010))
-	_check(desktop.modal == "summon", "nav opens the summon rite")
+	var portal_shadow_budget_used := int(desktop._fallback_shadow_lights_used)
+	if desktop.native_light_rig != null:
+		portal_shadow_budget_used = int(desktop.native_light_rig.shadow_lights_used())
+	var fill_lights_unshadowed := true
+	for fill_light in desktop.summon_portal_fill_lights:
+		fill_lights_unshadowed = fill_lights_unshadowed and not fill_light.shadow_enabled
+	_check(desktop.summon_portal_key_light != null
+			and desktop.summon_portal_key_light.shadow_enabled
+			and not desktop.summon_portal_light.shadow_enabled
+			and fill_lights_unshadowed and portal_shadow_budget_used == 1,
+			"one bounded key casts a shadow while portal core/rim fills remain unshadowed")
+	if desktop.summon_portal_key_light != null:
+		_check(desktop.summon_portal_key_light.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+				and is_equal_approx(desktop.summon_portal_key_light.directional_shadow_max_distance,
+					desktop.PREVIEW_DIRECTIONAL_SHADOW_MAX_DISTANCE)
+				and is_equal_approx(desktop.summon_portal_key_light.shadow_blur, desktop.PREVIEW_SHADOW_BLUR),
+				"portal shadow key stays soft and bounded to its small viewport")
+	_check(desktop.summon_sparks != null and desktop.summon_spark_material != null, "separate portal spark layer builds")
+	_check(desktop.summon_portal_ring_nodes.size() == 4 and desktop.summon_portal_ring_materials.size() == 4,
+			"four independent runic orbit meshes build")
+	_check(desktop.summon_portal_anchor_nodes.size() == 12 and desktop.summon_portal_cap_nodes.size() == 4
+			and desktop.summon_portal_fill_lights.size() == 2,
+			"portal has tiered sigils, four keyed caps and two rim lights")
+	var motifs: Dictionary = {}
+	var ring_profiles: Dictionary = {}
+	var previous_banner_rects: Array[Rect2] = []
+	var banner_geometry_ok := true
+	var banner_live_contracts_ok := true
+	var tokens_before_banner_switch: int = desktop.game.tokens
+	var coins_before_banner_switch: int = desktop.game.coins
+	var summons_before_banner_switch: int = desktop.game.summon_count
+	var owned_before_banner_switch: Array = desktop.game.owned.duplicate()
+	var pity_before_banner_switch: Dictionary = desktop.game.banner_pity.duplicate(true)
+	var history_before_banner_switch: Array = desktop.game.summon_history.duplicate(true)
+	for banner_index in range(desktop.GAME_STATE.SUMMON_BANNERS.size()):
+		var banner: Dictionary = desktop.GAME_STATE.SUMMON_BANNERS[banner_index]
+		var banner_id := str(banner.get("id", ""))
+		var profile: Dictionary = desktop._summon_portal_profile(banner_id)
+		motifs[str(profile.get("motif", ""))] = true
+		var layout: Array = desktop._summon_ring_layout(banner_id)
+		var first_ring: Dictionary = layout[0]
+		var second_ring: Dictionary = layout[1]
+		var second_rotation: Vector3 = second_ring.get("rotation", Vector3.ZERO)
+		var third_ring: Dictionary = layout[2]
+		var signature: String = "%.2f/%.2f/%.2f" % [float(first_ring["radius"]), second_rotation.y, float(third_ring["radius"])]
+		ring_profiles[signature] = true
+		var banner_rect: Rect2 = desktop._summon_banner_rect(banner_index)
+		var visible_banner_rect := Rect2(banner_rect.position + desktop.PAGE_CENTER_OFFSET, banner_rect.size)
+		banner_geometry_ok = banner_geometry_ok and visible_banner_rect.position.x >= 0.0 \
+				and visible_banner_rect.end.x <= 1920.0 and visible_banner_rect.position.y >= 96.0 \
+				and visible_banner_rect.end.y < desktop._nav_rect(0).position.y \
+				and desktop._is_interactive(visible_banner_rect.get_center())
+		for prior_rect in previous_banner_rects:
+			banner_geometry_ok = banner_geometry_ok and not banner_rect.intersects(prior_rect)
+		previous_banner_rects.append(banner_rect)
+		_page_click(desktop, banner_rect.get_center())
+		banner_live_contracts_ok = banner_live_contracts_ok and desktop.summon_banner == banner_id
+		desktop._update_summon_portal(0.0)
+		_check(desktop.summon_portal_profile_id == banner_id, "%s applies its own portal profile" % banner_id)
+		_check(is_equal_approx(float(desktop.summon_vortex_mat.get_shader_parameter("u_pattern")), float(profile["pattern"])),
+				"%s drives a unique vortex pattern" % banner_id)
+		var visible_anchor_count := 0
+		for anchor in desktop.summon_portal_anchor_nodes:
+			if anchor.visible:
+				visible_anchor_count += 1
+		_check(visible_anchor_count == int(profile["anchor_count"])
+					and desktop.summon_motes.amount == int(profile["mote_amount"])
+					and desktop.summon_sparks.amount == int(profile["spark_amount"]),
+				"%s applies its own anchor and particle density" % banner_id)
+		var live_rates: Dictionary = desktop.GAME_STATE.BANNER_RATES.get(banner_id, {})
+		var banner_sections: Array = desktop._summon_pool_sections()
+		var total_weight: int = 0
+		var banner_rates_ok: bool = banner_sections.size() == desktop.GAME_STATE.RARITY_ORDER.size()
+		for section_value in banner_sections:
+			var section: Dictionary = section_value
+			var rarity: String = str(section.get("rarity", ""))
+			var weight: int = int(live_rates.get(rarity, -1))
+			var pool_ids: Array = desktop.game._pool_for_rarity(rarity)
+			var pool_size: int = pool_ids.size()
+			total_weight += weight
+			banner_rates_ok = banner_rates_ok and int(section.get("weight", -2)) == weight \
+					and int(section.get("pool", []).size()) == pool_size
+			var expected_each: float = float(weight) / float(maxi(1, pool_size))
+			banner_rates_ok = banner_rates_ok and abs(float(section.get("each", -1.0)) - expected_each) < 0.0001
+		banner_live_contracts_ok = banner_live_contracts_ok and banner_rates_ok and total_weight == 100
+		var selected_banner: Dictionary = desktop.game.banner_by_id(banner_id)
+		var featured_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(selected_banner.get("featured", "")))
+		var previews: Array = desktop._summon_featured_preview_units(selected_banner)
+		var previews_match_featured := previews.size() == 2 and featured_rank >= 0
+		for preview_value in previews:
+			var preview: Dictionary = preview_value
+			var preview_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(preview.get("rarity", "")))
+			previews_match_featured = previews_match_featured and preview_rank >= featured_rank
+		var guarantee_line := "FEATURED %s  ·  GUARANTEED %s" % [
+				str(selected_banner.get("featured", "")).to_upper(),
+				str(selected_banner.get("guarantee", "")).to_upper()]
+		var pity_line := "PITY %d / %d" % [int(desktop.game.banner_pity.get(banner_id, 0)), int(selected_banner.get("pity", 0))]
+		var cost_line := "%d TOK / PULL" % int(selected_banner.get("cost", 0))
+		var text_labels_fit: bool = desktop.SANS.get_string_size(guarantee_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= 294.0 \
+				and desktop.SANS.get_string_size(pity_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= 140.0 \
+				and desktop.SANS.get_string_size(cost_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= 152.0
+		banner_live_contracts_ok = banner_live_contracts_ok and previews_match_featured \
+				and int(selected_banner.get("pity", 0)) > 0 and int(selected_banner.get("cost", 0)) > 0 \
+				and text_labels_fit
+	_check(banner_geometry_ok, "four tier tabs have disjoint visible hit geometry between the header and footer")
+	_check(banner_live_contracts_ok, "every banner tab presents live rates, previews, pity, and costs within its label wells")
+	_check(desktop.game.tokens == tokens_before_banner_switch and desktop.game.coins == coins_before_banner_switch
+			and desktop.game.summon_count == summons_before_banner_switch
+			and desktop.game.owned == owned_before_banner_switch
+			and desktop.game.banner_pity == pity_before_banner_switch
+			and desktop.game.summon_history == history_before_banner_switch,
+			"switching tier tabs changes presentation only, never saved summon state")
+	_check(motifs.size() == 4 and ring_profiles.size() == 4, "four banners produce four distinct motif and orbit profiles")
+	var chamber_paths: Dictionary = {}
+	var chamber_assets_exist := true
+	for banner in desktop.GAME_STATE.SUMMON_BANNERS:
+		var banner_id := str(banner.get("id", ""))
+		var chamber_path := str(desktop.SUMMON_CHAMBER_PATHS.get(banner_id, ""))
+		chamber_paths[chamber_path] = true
+		chamber_assets_exist = chamber_assets_exist and ResourceLoader.exists(chamber_path)
+	_check(chamber_paths.size() == 4 and chamber_assets_exist, "each live banner has a separate existing chamber view")
+	# A static reduced-motion viewport must render again when the player changes
+	# tier, otherwise its old banner's 3D material remains on screen.
+	desktop.game.reduced_motion = true
+	desktop._viewport_sync_key = ""
+	desktop._sync_viewport_updates()
+	# Simulate the renderer having consumed its one-shot update before the click.
+	desktop.summon_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_page_click(desktop, desktop._summon_banner_rect(1).get_center())
+	desktop._process(0.016)
+	var azure_inner := Color(str(desktop._summon_portal_profile("azure").get("inner", "95e7ff")))
+	var azure_vortex_colour: Color = desktop.summon_vortex_mat.get_shader_parameter("color_cold")
+	_check(desktop.summon_banner == "azure" and desktop.summon_portal_profile_id == "azure"
+			and desktop.summon_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE
+			and desktop._viewport_sync_key.ends_with("|azure/idle")
+			and azure_vortex_colour.is_equal_approx(azure_inner),
+			"changing summon tiers in reduced motion reapplies the shader profile and rearms its static viewport")
+	desktop.game.reduced_motion = false
+	_page_click(desktop, desktop._summon_banner_rect(0).get_center())
+	desktop._process(0.016)
+	_check(desktop.summon_banner == "verdant", "the Verdant tab restores the default rite")
+	# Routing from the five-item navigation; campaign is a world-map destination.
+	_check(desktop.NAV_ITEMS.size() == 5, "five persistent navigation destinations")
 	# Rarity vault: one section per tier, live weights, live pools,
 	# per-card chance = weight / pool (the roll is uniform per tier).
 	var sections: Array = desktop._summon_pool_sections()
@@ -54,9 +242,53 @@ func _run() -> void:
 	_check(weights_ok, "section weights mirror the live banner rates")
 	_check(pools_ok, "section pools mirror the live rarity pools")
 	_check(chances_ok, "per-card chance equals weight over pool size")
+	# Pool details are a live-data modal and never alter summon state.
+	_page_click(desktop, desktop.SUMMON_POOL_OPEN_RECT.get_center())
+	_check(desktop.summon_pool_open, "drop-rate button opens the live pool window")
+	_check(desktop._is_interactive(desktop.SUMMON_POOL_CLOSE_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and not desktop._is_interactive(desktop.SUMMON_POOL_WINDOW.get_center() + desktop.PAGE_CENTER_OFFSET),
+			"pool exposes its close target without advertising blank panel space")
+	_check(desktop.SUMMON_POOL_WINDOW.encloses(desktop.SUMMON_POOL_KEYBOARD_HINT_RECT)
+			and not desktop.SUMMON_POOL_KEYBOARD_HINT_RECT.intersects(Rect2(200, 566, 1780, 242)),
+			"pool keyboard guidance fits below its rarity shelves")
+	_check(desktop._is_interactive(desktop._nav_rect(1).get_center()),
+			"persistent footer remains interactive outside the pool veil")
+	_page_click(desktop, desktop.SUMMON_POOL_CLOSE_RECT.get_center())
+	_check(not desktop.summon_pool_open, "pool close button dismisses the window")
+	_page_click(desktop, desktop.SUMMON_POOL_OPEN_RECT.get_center())
+	var pool_hotkey := InputEventKey.new()
+	pool_hotkey.keycode = KEY_2
+	pool_hotkey.pressed = true
+	desktop._unhandled_key_input(pool_hotkey)
+	_check(desktop.summon_pool_open and desktop.modal == "summon",
+			"open pool window consumes page hotkeys without navigating underneath")
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
+	_check(not desktop.summon_pool_open and desktop.modal == "deck",
+			"visible footer navigation remains routable outside the pool veil")
+	desktop._desktop_click(desktop._nav_rect(2).get_center())
+	_check(desktop.modal == "summon", "footer returns to the summon rite")
+	_page_click(desktop, desktop.SUMMON_POOL_OPEN_RECT.get_center())
+	var pool_tab := InputEventKey.new()
+	pool_tab.keycode = KEY_TAB
+	pool_tab.pressed = true
+	desktop._unhandled_key_input(pool_tab)
+	_check(desktop.summon_pool_keyboard_focus,
+			"Tab shows keyboard focus on the pool window's Close action")
+	var pool_enter := InputEventKey.new()
+	pool_enter.keycode = KEY_ENTER
+	pool_enter.pressed = true
+	desktop._unhandled_key_input(pool_enter)
+	_check(not desktop.summon_pool_open and not desktop.summon_pool_keyboard_focus,
+			"Enter activates the focused pool Close action")
+	_page_click(desktop, desktop.SUMMON_POOL_OPEN_RECT.get_center())
+	var pool_escape := InputEventKey.new()
+	pool_escape.keycode = KEY_ESCAPE
+	pool_escape.pressed = true
+	desktop._unhandled_key_input(pool_escape)
+	_check(not desktop.summon_pool_open, "Escape dismisses the drop-rate window")
 	# Insufficient tokens: notice only, no commit.
 	desktop.game.tokens = 0
-	desktop._desktop_click(Vector2(800, 860))
+	_page_click(desktop, Vector2(930, 860))
 	_check(desktop.notice != "" and desktop.summon_phase == "idle" and desktop.game.summon_count == 0, "insufficient funds refuses the rite")
 	_check(desktop.fx._ping_life.is_empty(), "failed summon does not emit success feedback")
 	var failed_spend_visible := false
@@ -67,7 +299,7 @@ func _run() -> void:
 	# Exact funds: commit happens before the reveal phase begins.
 	desktop.game.coins = 100
 	desktop.game.tokens = 100
-	desktop._desktop_click(Vector2(800, 860))
+	_page_click(desktop, Vector2(930, 860))
 	_check(desktop.game.summon_count == 1, "receipt commits during the channel phase")
 	_check(desktop.summon_phase == "channel", "channel phase plays after commit")
 	_check(desktop.summon_reveal_i == 0, "reveal has not started during channel")
@@ -88,10 +320,32 @@ func _run() -> void:
 	_check(desktop.summon_phase == "reveal", "reveal follows the channel")
 	_check(desktop.summon_shock_t == 0.0, "portal burst starts with the reveal")
 	_check(desktop.summon_reveal_i >= 0 and desktop.summon_receipt.get("results", []).size() == 1, "reveal presents the committed receipt")
-	# Skip fast-forwards without touching state.
+	_check(not desktop.SUMMON_RESULTS_KEYBOARD_HINT_RECT.intersects(desktop.SUMMON_REVEAL_CLOSE_RECT.grow(4.0))
+			and not desktop.SUMMON_RESULTS_KEYBOARD_HINT_RECT.intersects(desktop._nav_rect(0)),
+			"result keyboard guidance fits between the active action and persistent footer")
+	_check(desktop._is_interactive(desktop.SUMMON_REVEAL_SKIP_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+			and desktop._is_interactive(desktop._nav_rect(1).get_center()),
+			"reveal exposes its action while the visible footer remains interactive")
+	desktop._desktop_click(Vector2(500, 400) + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.summon_phase == "reveal" and desktop.modal == "summon",
+			"page-body clicks cannot reach through the committed reveal overlay")
+	# Keyboard focus and activation fast-forward the committed receipt without touching state.
 	var coins_after_commit: int = desktop.game.coins
-	desktop._desktop_click(Vector2(1400, 890))
-	_check(desktop.summon_reveal_i == desktop.summon_receipt["results"].size(), "skip completes the reveal")
+	var reveal_tab := InputEventKey.new()
+	reveal_tab.keycode = KEY_TAB
+	reveal_tab.pressed = true
+	desktop._unhandled_key_input(reveal_tab)
+	_check(desktop.summon_results_keyboard_focus
+			and desktop._summon_reveal_action_rect() == desktop.SUMMON_REVEAL_SKIP_RECT,
+			"Tab shows focus on the active Skip Reveal action")
+	var reveal_enter := InputEventKey.new()
+	reveal_enter.keycode = KEY_ENTER
+	reveal_enter.pressed = true
+	desktop._unhandled_key_input(reveal_enter)
+	_check(desktop.summon_reveal_i == desktop.summon_receipt["results"].size()
+			and desktop.summon_results_keyboard_focus
+			and desktop._summon_reveal_action_rect() == desktop.SUMMON_REVEAL_CLOSE_RECT,
+			"Enter fast-forwards the receipt and carries focus to Close")
 	_check(desktop.summon_arrivals.size() == desktop.summon_receipt["results"].size(), "skip stamps every card arrival")
 	var all_settled := true
 	for key in desktop.summon_arrivals:
@@ -99,15 +353,16 @@ func _run() -> void:
 			all_settled = true and false
 	_check(all_settled, "skipped cards land instantly")
 	_check(desktop.game.coins == coins_after_commit and desktop.game.summon_count == 1, "skipping never re-rolls or refunds")
-	desktop._desktop_click(Vector2(960, 890))
-	_check(desktop.summon_phase == "idle", "close returns the rite to idle")
+	desktop._unhandled_key_input(reveal_enter)
+	_check(desktop.summon_phase == "idle" and not desktop.summon_results_keyboard_focus,
+			"Enter closes a focused, completed reveal")
 	_check(desktop.summon_arrivals.is_empty(), "close clears arrival state")
 	_check(desktop.summon_shock_t >= desktop.SUMMON_SHOCK_TIME, "burst parked after close")
 	# Reduced motion: instant reveal, no flash or travelling UI ring.
 	desktop.fx.clear_all()
 	desktop.game.reduced_motion = true
 	desktop.game.coins = 100
-	desktop._desktop_click(Vector2(800, 860))
+	_page_click(desktop, Vector2(930, 860))
 	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == desktop.summon_receipt["results"].size(), "reduced motion reveals instantly")
 	_check(desktop.fx._ping_life.is_empty(), "reduced motion suppresses summon button pings")
 	var reduced_spend_static := false
@@ -121,9 +376,9 @@ func _run() -> void:
 	_check(float(desktop.summon_arrivals[0]) >= 99.0, "reduced arrivals fully settled")
 	# Rarity-arranged reveal: a ten-pull reveals common-first, legend-last,
 	# grouped into rarity rows, with every receipt index shown exactly once.
-	desktop._desktop_click(Vector2(960, 890))
+	_page_click(desktop, Vector2(1090, 894))
 	desktop.game.tokens = 1000
-	desktop._desktop_click(Vector2(1100, 860))
+	_page_click(desktop, Vector2(1170, 860))
 	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == 10, "reduced ten-pull reveals all ten")
 	var seq10: Array = desktop._reveal_sequence()
 	_check(seq10.size() == 10, "reveal sequence covers the ten-pull")
@@ -164,30 +419,69 @@ func _run() -> void:
 			row_order_ok = false
 		last_row_rank = rr
 	_check(row_order_ok, "rows follow the rarity ladder common to legendary")
-	desktop._desktop_click(Vector2(960, 890))
+	_page_click(desktop, Vector2(1090, 894))
 	_check(desktop.summon_phase == "idle", "ten-pull reveal closes")
 	var vortex_frozen: float = desktop.summon_vortex_time
 	desktop._process(0.1)
 	_check(desktop.summon_vortex_time == vortex_frozen, "reduced motion freezes vortex time")
-	desktop._desktop_click(Vector2(960, 890))
 	desktop.game.reduced_motion = false
 	# Market purchase flow.
 	desktop._desktop_click(Vector2(1200, 1010))
 	_check(desktop.modal == "shop", "nav opens the market")
 	desktop.game.coins = 200
 	desktop.fx.clear_all()
-	var ember_buy_pos: Vector2 = desktop._market_buy_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	var sorted_sale: Array = desktop._shop_sale_items()
+	var ember_index := -1
+	var tide_index := -1
+	var previous_rarity_rank := -1
+	var previous_name := ""
+	var rarity_sort_ok := true
+	for sale_index in range(sorted_sale.size()):
+		var sale_item: Dictionary = sorted_sale[sale_index]
+		var rarity_name := str(sale_item.get("rarity", "common"))
+		var sale_rarity_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(rarity_name)
+		var sale_name := str(sale_item.get("name", ""))
+		if sale_rarity_rank < previous_rarity_rank:
+			rarity_sort_ok = false
+		elif sale_rarity_rank == previous_rarity_rank and sale_name < previous_name:
+			rarity_sort_ok = false
+		previous_rarity_rank = sale_rarity_rank
+		previous_name = sale_name
+		if str(sale_item.get("id", "")) == "ember_idol":
+			ember_index = sale_index
+		elif str(sale_item.get("id", "")) == "tide_charm":
+			tide_index = sale_index
+	_check(rarity_sort_ok and ember_index >= 0 and tide_index >= 0,
+			"market offers are rarity-ordered while retaining both relics")
+	ember_index = maxi(0, ember_index)
+	tide_index = maxi(0, tide_index)
+	_check(desktop._market_offer_state(sorted_sale[ember_index]) == "buy"
+			and desktop._market_offer_state(sorted_sale[tide_index]) == "need_coins",
+			"market distinguishes an affordable offer from a shortfall before purchase")
+	var ember_page := int(ember_index / 12)
+	var ember_slot := ember_index % 12
+	desktop.shop_page = ember_page
+	var ember_buy_pos: Vector2 = (
+		desktop._market_buy_rect(ember_slot).get_center() + desktop.PAGE_CENTER_OFFSET
+	)
 	desktop._desktop_click(ember_buy_pos)
 	_check(desktop.game.artifacts_owned.has("ember_idol") and desktop.game.coins == 20, "market buy commits from the screen")
+	_check(desktop._market_offer_state(sorted_sale[ember_index]) == "owned",
+			"market updates the same offer to its owned state after commit")
 	_check("acquired" in desktop.notice, "market confirms the purchase")
 	_check(desktop.fx._ping_life.size() == 1, "committed market purchase emits its confirmation")
-	_check(desktop.shop_fx_index == 0, "committed market purchase starts its card flourish")
+	_check(desktop.shop_fx_index == ember_slot, "committed market purchase starts its card flourish")
 	desktop.game.reduced_motion = true
 	desktop._update_shop_fx(0.01)
 	_check(desktop.shop_fx_index == -1, "enabling reduced motion cancels the active market flourish")
 	desktop.game.reduced_motion = false
 	desktop.fx.clear_all()
-	var tide_buy_pos: Vector2 = desktop._market_buy_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET
+	var tide_page := int(tide_index / 12)
+	var tide_slot := tide_index % 12
+	desktop.shop_page = tide_page
+	var tide_buy_pos: Vector2 = (
+		desktop._market_buy_rect(tide_slot).get_center() + desktop.PAGE_CENTER_OFFSET
+	)
 	desktop._desktop_click(tide_buy_pos)
 	_check(not desktop.game.artifacts_owned.has("tide_charm"), "market refuses a purchase without funds")
 	_check("Not enough" in desktop.notice, "market explains the refusal")
@@ -202,34 +496,44 @@ func _run() -> void:
 			"reduced motion keeps the market confirmation static")
 	desktop.game.reduced_motion = false
 	# Deck filters round-trip through the new screen.
-	desktop._desktop_click(Vector2(700, 1010))
+	desktop._desktop_click(desktop._nav_rect(1).get_center())
 	_check(desktop.modal == "deck", "nav opens the deck")
-	desktop._desktop_deck_click(Vector2(1266, 789))
+	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(167, 19))
 	_check(desktop.deck_filter == "melee", "deck melee filter engages")
 	for u in desktop._deck_filtered_units():
 		_check(u["type"] == "melee", "melee filter shows only melee units")
-	desktop._desktop_deck_click(Vector2(1152, 789))
+	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(53, 19))
 	_check(desktop.deck_filter == "all", "deck filter returns to all")
-	# Earlier rites may have owned some units: pick the first sealed unit that
-	# lives on collection page 2 (sealed units always sit at coll indices >= 10).
+	# Earlier rites may have owned some units: find an unowned collection card
+	# on a later page using the current 12-card page geometry.
 	var coll: Array = desktop._deck_filtered_units()
 	var sealed_index := -1
-	for i in range(6, coll.size()):
+	var sealed_unit_id := ""
+	for i in range(desktop.COLL_PAGE, coll.size()):
 		var uid: String = str(coll[i]["id"])
 		if uid != "wayfarer" and not desktop.game.owned.has(uid):
 			sealed_index = i
+			sealed_unit_id = uid
 			break
-	_check(sealed_index >= 6, "a sealed unit waits on page 2")
-	while desktop.deck_page < sealed_index / 6:
-		desktop._desktop_deck_click(Vector2(1406, 825))
-	_check(desktop.deck_page == sealed_index / 6, "collection pages to the sealed unit")
-	var sealed_rect: Rect2 = desktop._deck_coll_rect(sealed_index % 6)
-	desktop._desktop_deck_click(sealed_rect.position + sealed_rect.size * 0.5)
-	_check(desktop.modal == "summon", "sealed slot routes to the summon rite")
+	_check(sealed_index >= desktop.COLL_PAGE, "a sealed unit waits beyond the first collection page")
+	var sealed_page: int = int(sealed_index / desktop.COLL_PAGE)
+	for page_step in range(maxi(0, sealed_page - desktop.deck_page)):
+		desktop._desktop_deck_click(desktop.DECK_COLL_PAGE_NEXT_RECT.get_center())
+	_check(desktop.deck_page == sealed_page, "collection pages to the sealed unit")
+	var sealed_rect: Rect2 = desktop._deck_coll_rect(sealed_index % desktop.COLL_PAGE)
+	desktop._desktop_deck_click(sealed_rect.get_center())
+	_check(desktop.modal == "deck" and desktop.card_info_open and desktop.card_info_id == sealed_unit_id,
+			"sealed collection card opens its own Card Info before routing to Summon")
+	desktop._desktop_card_info_click(desktop._ci_lineup_summon().get_center())
+	_check(desktop.modal == "summon" and not desktop.card_info_open,
+			"sealed Card Info action opens the Summon rite")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(desktop.game.save_path))
 	if failures == 0:
 		print("Summon UI smoke tests passed")
 	quit(1 if failures > 0 else 0)
+
+func _page_click(desktop, page_position: Vector2) -> void:
+	desktop._desktop_click(page_position + desktop.PAGE_CENTER_OFFSET)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

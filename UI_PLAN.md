@@ -1,8 +1,10 @@
 # Deck of Doom — individual UI pictures
 
+> **Status:** historical asset inventory, not a current screen or routing specification. Use `README.md` and `GAME_RULES.md` for the active desktop scope and implementation notes.
+
 ## Scope
 
-The artwork is delivered as separate PNG assets, not assembled main-menu screenshots. Each button, bar, icon and frame is its own file. The GDScript project uses some of these assets in the 1920 × 1080 desktop world, deck, campaign, artifact inventory and battle screens. The earlier portrait hub remains a separate scene. Other destinations remain unavailable; see `README.md` for current gameplay scope.
+The artwork is delivered as separate PNG assets, not assembled main-menu screenshots. Each button, bar, icon and frame is its own file. The GDScript project uses some of these assets in the 1920 × 1080 desktop world, deck, campaign, artifact inventory and battle screens. The earlier portrait hub remains a separate scene. Some additional world-marker destinations remain unavailable; see `README.md` for current gameplay scope.
 
 ## Buttons
 
@@ -35,8 +37,8 @@ The artwork is delivered as separate PNG assets, not assembled main-menu screens
 
 ## Character portraits
 
-- `assets/cards/portraits/` contains separate original character pictures for the hero, eight starter units, and a shared Hollow enemy. They are cropped into card interiors at runtime; the art is not baked into the frames.
-- The two reserve units use a temporary profile-icon fallback until their portraits are created.
+- `assets/cards/portraits/` contains original portraits for the eight starter units and a shared Hollow enemy. The hero portrait is `assets/production/deck/hero-portrait.png`; the larger current roster is mapped from `assets/production/units/` in `scripts/desktop.gd`.
+- `_unit_portrait()` uses the card-face fallback for unit IDs without a mapped portrait; this inventory does not track which current roster entries lack dedicated art.
 
 ## Hero and Unit frames
 
@@ -51,4 +53,4 @@ The artwork is delivered as separate PNG assets, not assembled main-menu screens
 - UI assets have real alpha transparency outside their silhouettes. Dark interiors on buttons and bars are intentional UI surfaces; frame centers and icon cutouts are transparent.
 - The two standalone world backgrounds in `assets/backgrounds/` are separate from this individual UI asset pass.
 - The visual style is original dark steel, antique gold and restrained cyan; rarity colors distinguish frames.
-- No Python generator is included in the repository.
+- This inventory does not identify a generator for this particular UI-picture set; the repository has separate generators for other assets.

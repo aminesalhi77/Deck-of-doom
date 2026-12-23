@@ -34,9 +34,20 @@ Useful outputs:
 
 The build uses the Linux x64 FFmpeg/FFprobe packages for this sandbox. On another OS, point `HYPERFRAMES_FFMPEG_PATH` and `HYPERFRAMES_FFPROBE_PATH` at local compatible executables (and update the wrapper/package set as needed).
 
+## Element battle FX: Three.js to Godot
+
+`preview/battle_element_fx.html` builds a deterministic 12-row, 8-frame transparent atlas with the local Three.js module. It contains fire, frost, poison and lightning rows for ranged projectiles, ranged impacts and warrior (melee) slashes. Regenerate it from this directory with:
+
+```sh
+npm run battle-fx:build
+```
+
+The output is `../../assets/production/fx/battle-element-vfx.png` (1024×1536; 128×128 cells). `scripts/fx_director.gd` plays its atlas rows with native Godot `Sprite2D` animations; the game does not load or run Three.js. `scripts/desktop.gd` triggers the projectile, impact and melee rows from committed battle events. Reduced motion skips the animated atlas. The generator and preview are the editable source; the PNG is the runtime asset.
+
 ## Tool fit and limits
 
-- **Motion Canvas** authors and exports the reusable transparent frame sequence; the low-resolution atlas is the Godot integration path.
+- **Three.js** creates the elemental frame atlas; Godot imports and plays it as a native sprite sheet.
+- **Motion Canvas** authors and exports the reusable neutral-melee frame sequence; the low-resolution atlas is the Godot integration path.
 - **HyperFrames** composes the same effect with existing game imagery and exports an MP4. The MP4 is for review/promotion only.
 - **FFmpeg** encodes the HyperFrames render; it does not create the sprite design.
 - **Whisper** is not used: this prototype has no voiceover or dialogue to transcribe. It would help time captions from approved spoken audio, not generate visual assets.
