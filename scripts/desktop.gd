@@ -29,7 +29,15 @@ const FX_FLARE := {
 }
 const CARD_BACK = preload("res://assets/production/fx/fx-card-back.png")
 const PORTAL_VORTEX_SHADER = preload("res://shaders/portal_vortex.gdshader")
-const PORTAL_ARCH = preload("res://assets/production/models/summon-portal-arch.glb")
+# Base architecture is keyed by the banner's authoritative featured rarity:
+# Verdant/uncommon, Azure/rare, Violet/epic, and Rainbow/legendary.
+# The GLBs contain matte PBR surfaces only; their animated glow is separate FX.
+const SUMMON_PORTAL_BASES_BY_RARITY := {
+	"uncommon": preload("res://assets/production/models/summon-portals/summon-portal-verdant.glb"),
+	"rare": preload("res://assets/production/models/summon-portals/summon-portal-azure.glb"),
+	"epic": preload("res://assets/production/models/summon-portals/summon-portal-violet.glb"),
+	"legendary": preload("res://assets/production/models/summon-portals/summon-portal-rainbow.glb"),
+}
 const SUMMON_CORE = preload("res://assets/production/models/summon-core.glb")
 const DOOM_CHEST = preload("res://assets/production/models/doom-chest.glb")
 const BUTTON_PRIMARY_PRESSED = preload("res://assets/ui/buttons/primary-pressed.png")
@@ -147,28 +155,28 @@ const SUMMON_CHAMBER_PATHS := {
 	"violet": "res://assets/production/summon/summon-chamber-violet.png",
 	"rainbow": "res://assets/production/summon/summon-chamber-rainbow.png",
 }
-# A single detailed 3D arch/core assembly is reused; each authoritative banner
-# selects a tuned material, vortex, particle, orbit, and light profile.
+# Four matte architectural bases share the aperture footprint; authoritative
+# banner data selects a featured-rarity base plus a separate VFX profile.
 const SUMMON_PORTAL_PROFILES := {
-	"verdant": {"motif": "leaf", "accent": "d7f5a5", "secondary": "84d59d", "warm": "f4d78f", "stone": "40594a", "inner": "b9f39a",
+	"verdant": {"motif": "leaf", "accent": "d7f5a5", "secondary": "84d59d", "warm": "f4d78f", "inner": "b9f39a",
 		"flow": 0.68, "twist": 1.25, "pattern": 5.0, "gate_spin": 0.13, "ring_spin": 0.20, "camera_offset": -0.08,
 		"mote_amount": 34, "mote_speed": 0.48, "mote_velocity": 0.72, "mote_spread": 22.0, "mote_bias": 1.0, "mote_gravity": 0.82, "ambient_count": 14,
 		"spark_amount": 16, "spark_speed": 0.42, "spark_spread": 48.0, "spark_gravity": 0.0, "anchor_count": 8, "anchor_shape": "orb", "anchor_radius": 1.28,
 		"light_idle": 0.90, "light_channel": 3.2, "light_range": 9.0, "fill_energy": 0.24, "rim_energy": 1.0,
 		"orbit_count": 8, "orbit_speed": 0.10, "orbit_radius": 230.0},
-	"azure": {"motif": "crystal", "accent": "d9f8ff", "secondary": "71bff5", "warm": "a9d9ff", "stone": "3d566b", "inner": "95e7ff",
+	"azure": {"motif": "crystal", "accent": "d9f8ff", "secondary": "71bff5", "warm": "a9d9ff", "inner": "95e7ff",
 		"flow": 0.96, "twist": 1.85, "pattern": 7.0, "gate_spin": -0.10, "ring_spin": 0.28, "camera_offset": 0.12,
 		"mote_amount": 42, "mote_speed": 0.30, "mote_velocity": 0.48, "mote_spread": 8.0, "mote_bias": 0.34, "mote_gravity": -0.12, "ambient_count": 18,
 		"spark_amount": 22, "spark_speed": 0.56, "spark_spread": 18.0, "spark_gravity": -0.08, "anchor_count": 6, "anchor_shape": "crystal", "anchor_radius": 1.34,
 		"light_idle": 1.0, "light_channel": 3.5, "light_range": 10.0, "fill_energy": 0.28, "rim_energy": 1.25,
 		"orbit_count": 6, "orbit_speed": 0.07, "orbit_radius": 252.0},
-	"violet": {"motif": "sigil", "accent": "eed1ff", "secondary": "b879ea", "warm": "ffc3e9", "stone": "4b3c62", "inner": "cf9eff",
+	"violet": {"motif": "sigil", "accent": "eed1ff", "secondary": "b879ea", "warm": "ffc3e9", "inner": "cf9eff",
 		"flow": 1.20, "twist": 2.45, "pattern": 9.0, "gate_spin": 0.09, "ring_spin": -0.38, "camera_offset": -0.14,
 		"mote_amount": 38, "mote_speed": 0.62, "mote_velocity": 0.94, "mote_spread": 68.0, "mote_bias": 0.82, "mote_gravity": 0.10, "ambient_count": 12,
 		"spark_amount": 28, "spark_speed": 0.78, "spark_spread": 128.0, "spark_gravity": 0.04, "anchor_count": 9, "anchor_shape": "rune", "anchor_radius": 1.30,
 		"light_idle": 0.95, "light_channel": 3.8, "light_range": 9.5, "fill_energy": 0.27, "rim_energy": 1.55,
 		"orbit_count": 9, "orbit_speed": 0.15, "orbit_radius": 234.0},
-	"rainbow": {"motif": "prism", "accent": "fff0c4", "secondary": "ff8d94", "warm": "fff8ee", "stone": "5a493f", "inner": "fff1b3",
+	"rainbow": {"motif": "prism", "accent": "fff0c4", "secondary": "ff8d94", "warm": "fff8ee", "inner": "fff1b3",
 		"flow": 1.58, "twist": 3.20, "pattern": 11.0, "gate_spin": 0.18, "ring_spin": 0.54, "camera_offset": 0.0,
 		"mote_amount": 52, "mote_speed": 0.86, "mote_velocity": 1.18, "mote_spread": 132.0, "mote_bias": 0.58, "mote_gravity": 0.18, "ambient_count": 24,
 		"spark_amount": 36, "spark_speed": 1.12, "spark_spread": 174.0, "spark_gravity": 0.0, "anchor_count": 12, "anchor_shape": "prism", "anchor_radius": 1.36,
@@ -653,6 +661,7 @@ var summon_spark_material: StandardMaterial3D = null
 var summon_vortex_mat: ShaderMaterial = null
 var summon_portal_profile_id := ""
 var summon_portal_front_z := 0.5
+var summon_portal_arch_rarity := ""
 var summon_portal_arch: Node3D = null
 var summon_portal_core: Node3D = null
 var summon_portal_ring_nodes: Array[MeshInstance3D] = []
@@ -5907,10 +5916,23 @@ func _apply_summon_portal_profile() -> void:
 	var profile := _summon_portal_profile()
 	var accent := Color(str(profile.get("accent", "78ce9b")))
 	var secondary := Color(str(profile.get("secondary", "66c9e8")))
+	var rarity := _summon_portal_rarity_for_banner(summon_banner)
+	if summon_portal_arch_rarity != rarity:
+		summon_portal_front_z = _install_summon_portal_arch(rarity)
+		if summon_portal_core != null:
+			summon_portal_core.position.z = summon_portal_front_z + SUMMON_CORE_FORWARD_OFFSET
+		if summon_gate != null:
+			var vortex_disc := summon_gate.get_node_or_null("VortexDisc") as MeshInstance3D
+			if vortex_disc != null:
+				vortex_disc.position.z = summon_portal_front_z
+			for cap_node in summon_portal_cap_nodes:
+				cap_node.position.z = summon_portal_front_z + 0.10
+			if summon_motes != null:
+				summon_motes.position.z = summon_portal_front_z + 0.24
+			if summon_sparks != null:
+				summon_sparks.position.z = summon_portal_front_z + 0.32
 	if summon_gate != null:
 		summon_gate.rotation.y = 0.0
-	if summon_portal_arch != null:
-		_style_arch(summon_portal_arch, profile)
 	if summon_portal_core != null:
 		_style_summon_core(summon_portal_core, profile)
 	var layouts := _summon_ring_layout(summon_banner)
@@ -6006,31 +6028,6 @@ func _apply_summon_portal_profile() -> void:
 	if summon_spark_material != null:
 		summon_spark_material.albedo_color = Color(secondary, 0.9)
 	summon_portal_profile_id = summon_banner
-
-
-func _style_arch(root: Node3D, profile: Dictionary) -> void:
-	# The source GLB has pale default stone. Keep its authored silhouette, but
-	# hue the basalt and edge-inlay meshes to the selected sigil's chamber.
-	var stone := Color(str(profile.get("stone", "494340")))
-	var accent := Color(str(profile.get("accent", "78ce9b")))
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh_node := node as MeshInstance3D
-		if mesh_node == null:
-			continue
-		var mat := StandardMaterial3D.new()
-		var mesh_name := String(mesh_node.name).to_lower()
-		if "innerring" in mesh_name or "keystone" in mesh_name:
-			mat.albedo_color = stone.lerp(accent, 0.30)
-			mat.metallic = 0.36
-			mat.roughness = 0.42
-			mat.emission_enabled = true
-			mat.emission = accent
-			mat.emission_energy_multiplier = float(profile.get("rim_energy", 1.0)) * 0.28
-		else:
-			mat.albedo_color = stone.lightened(0.08) if "pillar" in mesh_name or "voussoir" in mesh_name or "arch" in mesh_name else stone.darkened(0.08)
-			mat.roughness = 0.84
-			mat.metallic = 0.08
-		mesh_node.material_override = mat
 
 
 func _style_summon_core(root: Node3D, profile: Dictionary) -> void:
@@ -8302,9 +8299,21 @@ func _summon_portal_profile(banner_id: String = "") -> Dictionary:
 	return profile
 
 
+func _summon_portal_rarity_for_banner(banner_id: String) -> String:
+	# Keep the model mapping tied to the game's authored banner data rather than
+	# duplicating or changing its rates, featured tiers, or guarantee labels.
+	for banner_value in GAME_STATE.SUMMON_BANNERS:
+		var banner: Dictionary = banner_value
+		if str(banner.get("id", "")) == banner_id:
+			var rarity := str(banner.get("featured", ""))
+			if SUMMON_PORTAL_BASES_BY_RARITY.has(rarity):
+				return rarity
+	return "uncommon"
+
+
 func _update_summon_portal(delta: float) -> void:
-	# Each live banner tunes the same authored gate into its own material,
-	# vortex, orbit, particle and light language. Game/save state stays untouched.
+	# Each live banner selects its featured-rarity base and separate vortex,
+	# orbit, particle, and light language. Game/save state stays untouched.
 	if summon_portal_profile_id != summon_banner:
 		_apply_summon_portal_profile()
 	var profile := _summon_portal_profile()
@@ -10351,7 +10360,43 @@ func _update_sparring_ready_fx() -> void:
 				fx.float_text(_page_fx_pos(center), "DRILL READY", GOLD, 15)
 		sparring_ready_seen[i] = ready
 
-# --- Summon 3D gate (original runtime-built primitive assembly) ---------------
+# --- Summon 3D gate: authored matte bases plus separate runtime VFX -----------
+
+func _install_summon_portal_arch(rarity: String) -> float:
+	if summon_gate == null:
+		return summon_portal_front_z
+	if summon_portal_arch != null and is_instance_valid(summon_portal_arch):
+		var old_parent := summon_portal_arch.get_parent()
+		if old_parent != null:
+			old_parent.remove_child(summon_portal_arch)
+		summon_portal_arch.queue_free()
+	summon_portal_arch = null
+	summon_gate.rotation = Vector3.ZERO
+	var arch_resource: PackedScene = SUMMON_PORTAL_BASES_BY_RARITY.get(
+		rarity, SUMMON_PORTAL_BASES_BY_RARITY["uncommon"]
+	) as PackedScene
+	var arch_instance := arch_resource.instantiate()
+	if not arch_instance is Node3D:
+		arch_instance.queue_free()
+		push_error("Summon portal base for %s is not a Node3D scene." % rarity)
+		return summon_portal_front_z
+	var arch_3d := arch_instance as Node3D
+	arch_3d.name = "PortalArch"
+	summon_portal_arch = arch_3d
+	summon_portal_arch_rarity = rarity
+	summon_gate.add_child(arch_3d)
+	var bounds := _node_bounds(arch_3d)
+	if bounds.size.y <= 0.001:
+		push_error("Summon portal base for %s has no measurable mesh bounds." % rarity)
+		return summon_portal_front_z
+	arch_3d.scale = Vector3.ONE * (3.6 / bounds.size.y)
+	bounds = _node_bounds(arch_3d)
+	arch_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
+	arch_3d.position.y += -0.79 - bounds.position.y
+	arch_3d.position.z -= bounds.position.z + bounds.size.z * 0.5
+	var fitted_bounds := _node_bounds(arch_3d)
+	return fitted_bounds.position.z + fitted_bounds.size.z + SUMMON_PORTAL_SURFACE_CLEARANCE
+
 
 func _build_summon_gate() -> void:
 	if summon_viewport != null:
@@ -10399,36 +10444,9 @@ func _build_summon_gate() -> void:
 	dais_trim.material_override = dais_trim_material
 	dais_trim.position.y = -0.78
 	summon_gate.add_child(dais_trim)
-	# Original portal arch (GLB), normalized and seated on the floor disc.
-	var arch := PORTAL_ARCH
-	if arch is PackedScene:
-		var arch_instance: Node = arch.instantiate()
-		if arch_instance is Node3D:
-			var arch_3d := arch_instance as Node3D
-			arch_3d.name = "PortalArch"
-			summon_portal_arch = arch_3d
-			summon_gate.add_child(arch_3d)
-			var bounds := _node_bounds(arch_3d)
-			if bounds.size.y > 0.001:
-				var factor := 3.6 / bounds.size.y
-				arch_3d.scale = Vector3.ONE * factor
-				bounds = _node_bounds(arch_3d)
-				arch_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
-				arch_3d.position.y += -0.79 - bounds.position.y
-				arch_3d.position.z -= bounds.position.z + bounds.size.z * 0.5
-				var fitted_bounds := _node_bounds(arch_3d)
-				portal_front_z = fitted_bounds.position.z + fitted_bounds.size.z + SUMMON_PORTAL_SURFACE_CLEARANCE
-			_style_arch(arch_3d, _summon_portal_profile())
-	else:
-		# Fallback: two primitive pillars if the model cannot load.
-		for x in [-1.15, 1.15]:
-			var pillar := BoxMesh.new()
-			pillar.size = Vector3(0.5, 3.4, 0.5)
-			var pillar_node := MeshInstance3D.new()
-			pillar_node.mesh = pillar
-			pillar_node.material_override = stone
-			pillar_node.position = Vector3(x, 0.9, 0.0)
-			summon_gate.add_child(pillar_node)
+	# Select the matte arch from the banner's featured rarity. Vortex, core,
+	# orbit rings, motes, sparks, and lights are distinct runtime VFX objects.
+	portal_front_z = _install_summon_portal_arch(_summon_portal_rarity_for_banner(summon_banner))
 	summon_portal_front_z = portal_front_z
 	# Floating core orb (original GLB): emissive heart of the portal.
 	var core := SUMMON_CORE
