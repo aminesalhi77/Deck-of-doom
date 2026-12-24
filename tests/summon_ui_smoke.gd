@@ -28,7 +28,7 @@ func _run() -> void:
 	_check(desktop.summon_viewport.get_child_count() >= 2, "gate viewport contains gate and camera")
 	_check(desktop.summon_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
 			"only the active animated summon portal renders continuously")
-	# Portal scene: original GLB arch, shader vortex, camera, light, motes.
+	# Portal scene: rarity-specific matte GLB arch, shader vortex, camera, light, motes.
 	var arch_found := false
 	var disc_found := false
 	var vortex_disc: MeshInstance3D = null
@@ -38,14 +38,19 @@ func _run() -> void:
 		if child is MeshInstance3D and str(child.name) == "VortexDisc" and child.material_override is ShaderMaterial:
 			disc_found = true
 			vortex_disc = child as MeshInstance3D
-	_check(arch_found, "original GLB portal arch instantiates in the gate")
-	_check(disc_found, "vortex disc carries the portal shader")
+	_check(arch_found, "rarity-specific GLB portal base instantiates in the gate")
+	_check(disc_found, "vortex disc carries the separate portal shader")
+	_check(desktop.summon_portal_arch_rarity == "uncommon"
+			and desktop.summon_portal_arch != null
+			and _portal_base_mesh_count(desktop.summon_portal_arch) == 4
+			and _portal_base_is_matte(desktop.summon_portal_arch),
+			"default Verdant base maps to Uncommon, stays matte, and uses four material batches")
 	var arch_parts_are_spatially_separated := false
 	var arch_fills_the_gate := false
 	if desktop.summon_portal_arch != null:
-		var left_shaft := desktop.summon_portal_arch.find_child("PillarShaftL", true, false) as MeshInstance3D
-		var right_shaft := desktop.summon_portal_arch.find_child("PillarShaftR", true, false) as MeshInstance3D
-		var keystone := desktop.summon_portal_arch.find_child("Keystone", true, false) as MeshInstance3D
+		var left_shaft := desktop.summon_portal_arch.find_child("PillarShaftL", true, false) as Node3D
+		var right_shaft := desktop.summon_portal_arch.find_child("PillarShaftR", true, false) as Node3D
+		var keystone := desktop.summon_portal_arch.find_child("Keystone", true, false) as Node3D
 		var arch_bounds: AABB = desktop._node_bounds(desktop.summon_portal_arch)
 		arch_parts_are_spatially_separated = left_shaft != null and right_shaft != null \
 				and keystone != null and left_shaft.global_position.x < -1.0 \
@@ -143,6 +148,13 @@ func _run() -> void:
 			"portal has tiered sigils, four keyed caps and two rim lights")
 	var motifs: Dictionary = {}
 	var ring_profiles: Dictionary = {}
+	var portal_base_rarities: Dictionary = {}
+	var expected_portal_motifs := {
+		"verdant": "LeafCrest",
+		"azure": "CrystalCrown",
+		"violet": "VioletCrest",
+		"rainbow": "CelestialCrown",
+	}
 	var previous_banner_rects: Array[Rect2] = []
 	var banner_geometry_ok := true
 	var banner_live_contracts_ok := true
@@ -155,6 +167,8 @@ func _run() -> void:
 	for banner_index in range(desktop.GAME_STATE.SUMMON_BANNERS.size()):
 		var banner: Dictionary = desktop.GAME_STATE.SUMMON_BANNERS[banner_index]
 		var banner_id := str(banner.get("id", ""))
+		var featured_rarity := str(banner.get("featured", ""))
+		portal_base_rarities[featured_rarity] = true
 		var profile: Dictionary = desktop._summon_portal_profile(banner_id)
 		motifs[str(profile.get("motif", ""))] = true
 		var layout: Array = desktop._summon_ring_layout(banner_id)
@@ -177,6 +191,15 @@ func _run() -> void:
 		banner_live_contracts_ok = banner_live_contracts_ok and desktop.summon_banner == banner_id
 		desktop._update_summon_portal(0.0)
 		_check(desktop.summon_portal_profile_id == banner_id, "%s applies its own portal profile" % banner_id)
+		var portal_motif_name := str(expected_portal_motifs.get(banner_id, ""))
+		var portal_motif_node: Node = null
+		if desktop.summon_portal_arch != null:
+			portal_motif_node = desktop.summon_portal_arch.find_child(portal_motif_name, true, false)
+		_check(desktop.summon_portal_arch_rarity == featured_rarity
+				and portal_motif_node != null
+				and _portal_base_mesh_count(desktop.summon_portal_arch) == 4
+				and _portal_base_is_matte(desktop.summon_portal_arch),
+				"%s selects its featured-rarity matte base in four material batches" % banner_id)
 		_check(is_equal_approx(float(desktop.summon_vortex_mat.get_shader_parameter("u_pattern")), float(profile["pattern"])),
 				"%s drives a unique vortex pattern" % banner_id)
 		var visible_anchor_count := 0
@@ -231,6 +254,11 @@ func _run() -> void:
 			and desktop.game.summon_history == history_before_banner_switch,
 			"switching tier tabs changes presentation only, never saved summon state")
 	_check(motifs.size() == 4 and ring_profiles.size() == 4, "four banners produce four distinct motif and orbit profiles")
+	_check(portal_base_rarities.size() == 4
+			and portal_base_rarities.has("uncommon") and portal_base_rarities.has("rare")
+			and portal_base_rarities.has("epic") and portal_base_rarities.has("legendary")
+			and not portal_base_rarities.has("common"),
+			"four portal bases map to the existing featured rarities without adding or relabeling a game tier")
 	var chamber_paths: Dictionary = {}
 	var chamber_assets_exist := true
 	for banner in desktop.GAME_STATE.SUMMON_BANNERS:
@@ -605,3 +633,40 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("Summon UI smoke test failed: " + message)
 		failures += 1
+
+
+func _portal_base_mesh_count(root_node: Node3D) -> int:
+	if root_node == null:
+		return 0
+	return root_node.find_children("*", "MeshInstance3D", true, false).size()
+
+
+func _portal_base_is_matte(root_node: Node3D) -> bool:
+	if root_node == null:
+		return false
+	var found_material := false
+	for node in root_node.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var override_material := mesh_instance.material_override
+		if override_material != null:
+			found_material = true
+			if not _portal_material_is_matte(override_material):
+				return false
+			continue
+		for surface_index in range(mesh_instance.mesh.get_surface_count()):
+			var surface_material := mesh_instance.mesh.surface_get_material(surface_index)
+			if surface_material == null:
+				continue
+			found_material = true
+			if not _portal_material_is_matte(surface_material):
+				return false
+	return found_material
+
+
+func _portal_material_is_matte(material: Material) -> bool:
+	if not material is BaseMaterial3D:
+		return false
+	var base_material := material as BaseMaterial3D
+	return not base_material.emission_enabled and base_material.emission.is_equal_approx(Color.BLACK)
