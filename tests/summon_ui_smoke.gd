@@ -428,7 +428,8 @@ func _run() -> void:
 	var focused_summon_hint_width: float = desktop.SANS.get_string_size(
 			focused_summon_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
 			desktop.SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE).x
-	_check(desktop.summon_idle_keyboard_focus and desktop.summon_idle_focus_index == 0
+	_check(desktop.summon_idle_keyboard_focus and not desktop._shell_keyboard_available()
+			and desktop.summon_idle_focus_index == 0
 			and desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(0)
 			and focused_summon_hint.contains("ENTER / SPACE ACTIVATE")
 			and focused_summon_hint.contains("F EXIT")
@@ -475,8 +476,8 @@ func _run() -> void:
 	_check(desktop.summon_banner == "verdant" and desktop.summon_idle_keyboard_focus,
 			"keyboard focus can return to the original banner after closing the pool")
 	_send_key(desktop, KEY_F)
-	_check(not desktop.summon_idle_keyboard_focus,
-			"F exits idle-rite focus without navigating or committing a pull")
+	_check(not desktop.summon_idle_keyboard_focus and desktop._shell_keyboard_available(),
+			"F exits idle-rite focus, restores shell guidance, and never navigates or commits a pull")
 	# Insufficient tokens: notice only, no commit.
 	desktop.fx.clear_all()
 	desktop.game.tokens = 0

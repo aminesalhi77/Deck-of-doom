@@ -1951,6 +1951,118 @@ func _run() -> void:
 	)
 	_check(desktop.modal == "inventory" and keyboard_prepared_id == first_formation_unit_id,
 			"visible Deck relic-preparation shortcut also works by keyboard")
+	var inventory_focus_hint: String = desktop._inventory_keyboard_hint_copy()
+	var inventory_focus_hint_width: float = desktop.SANS.get_string_size(
+			inventory_focus_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			desktop.INVENTORY_KEYBOARD_HINT_FONT_SIZE).x
+	var inventory_hint_coin_rect := Rect2(276.0, 906.0, 280.0, 26.0)
+	var inventory_hint_summary_rect := Rect2(1210.0, 908.0, 480.0, 22.0)
+	_check(inventory_focus_hint.contains("F: FOCUS LOADOUT")
+			and inventory_focus_hint_width <= desktop.INVENTORY_KEYBOARD_HINT_RECT.size.x
+			and desktop.INVENTORY_FOOTER.encloses(desktop.INVENTORY_KEYBOARD_HINT_RECT)
+			and not desktop.INVENTORY_KEYBOARD_HINT_RECT.intersects(inventory_hint_coin_rect)
+			and not desktop.INVENTORY_KEYBOARD_HINT_RECT.intersects(inventory_hint_summary_rect),
+			"Artifacts shows concise loadout-focus guidance within the footer without covering purse or ledger")
+	var loadout_equipment_before_keyboard: Dictionary = desktop.game.equipment.duplicate(true)
+	var loadout_upgrades_before_keyboard: Dictionary = desktop.game.upgrades.duplicate(true)
+	var loadout_coins_before_keyboard: int = desktop.game.coins
+	var loadout_owned_before_keyboard: Array = desktop.game.owned.duplicate()
+	var loadout_selected_before_keyboard: Array = desktop.game.selected.duplicate()
+	var loadout_artifacts_before_keyboard: Array = desktop.game.artifacts_owned.duplicate()
+	var loadout_start_index: int = desktop.inventory_card_index
+	var keyboard_relics: Array = desktop._inventory_relics()
+	var keyboard_relic_id: String = str(keyboard_relics[0].get("id", ""))
+	var keyboard_relic_cost: int = desktop.game.upgrade_cost(keyboard_relic_id)
+	desktop.game.equipment.erase(keyboard_relic_id)
+	desktop.game.upgrades[keyboard_relic_id] = 0
+	desktop.game.coins = maxi(desktop.game.coins, keyboard_relic_cost)
+	_send_key(desktop, KEY_F)
+	var focused_inventory_hint: String = desktop._inventory_keyboard_hint_copy()
+	_check(desktop.inventory_keyboard_focus and not desktop._shell_keyboard_available()
+			and desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_CARD_SELECT_PREVIOUS
+			and focused_inventory_hint.contains("ENTER / SPACE ACTIVATE")
+			and focused_inventory_hint.contains("F EXIT"),
+			"F focuses the loadout selector with a visible action outline and activation guidance")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_CARD_SELECT_NEXT,
+			"arrow navigation focuses the next owned-card selector")
+	var second_formation_unit_id: String = str(desktop.game.selected[1])
+	var second_formation_card_index := -1
+	for loadout_card_index in range(keyboard_prepared_cards.size()):
+		if str(keyboard_prepared_cards[loadout_card_index].get("id", "")) == second_formation_unit_id:
+			second_formation_card_index = loadout_card_index
+			break
+	var loadout_card_steps := 0
+	while str(desktop._inventory_cards()[desktop.inventory_card_index].get("id", "")) \
+			!= second_formation_unit_id and loadout_card_steps < keyboard_prepared_cards.size():
+		_send_key(desktop, KEY_ENTER)
+		loadout_card_steps += 1
+	var selected_loadout_card_id: String = str(
+			desktop._inventory_cards()[desktop.inventory_card_index].get("id", "")
+	)
+	_check(second_formation_card_index >= 0 and selected_loadout_card_id == second_formation_unit_id
+			and desktop._inventory_card_context_label(selected_loadout_card_id) == "FORMATION MEMBER 2 / 8",
+			"keyboard card selection traverses from the first to the second formation member with live context")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop._inventory_keyboard_focus_rect() == desktop._inventory_equip_rect(0),
+			"Tab moves from card selection to the first available relic Equip action")
+	_send_key(desktop, KEY_ENTER)
+	_check(str(desktop.game.equipment.get(keyboard_relic_id, "")) == selected_loadout_card_id,
+			"keyboard Equip assigns the live relic to the focused formation member")
+	_send_key(desktop, KEY_TAB)
+	var keyboard_coins_before_upgrade: int = desktop.game.coins
+	var keyboard_upgrade_cost: int = desktop.game.upgrade_cost(keyboard_relic_id)
+	_send_key(desktop, KEY_ENTER)
+	_check(int(desktop.game.upgrades.get(keyboard_relic_id, 0)) == 1
+			and desktop.game.coins == keyboard_coins_before_upgrade - keyboard_upgrade_cost,
+			"keyboard Upgrade uses the existing save-backed relic price and level")
+	for artifact_value in GAME.ARTIFACTS:
+		if desktop.game.artifacts_owned.size() > desktop.INVENTORY_PAGE_SIZE:
+			break
+		var additional_relic_id := str(artifact_value.get("id", ""))
+		if not desktop.game.artifacts_owned.has(additional_relic_id):
+			desktop.game.artifacts_owned.append(additional_relic_id)
+	var page_focus_targets: Array[Dictionary] = desktop._inventory_keyboard_focus_targets()
+	var page_next_focus_index := -1
+	for focus_target_index in range(page_focus_targets.size()):
+		if str(page_focus_targets[focus_target_index].get("id", "")) == "page_next":
+			page_next_focus_index = focus_target_index
+			break
+	var inventory_keyboard_paging_ok := page_next_focus_index >= 0
+	if inventory_keyboard_paging_ok:
+		var tabs_to_page_next := posmod(page_next_focus_index - desktop.inventory_focus_index,
+				page_focus_targets.size())
+		for _tab_step in range(tabs_to_page_next):
+			_send_key(desktop, KEY_TAB)
+		inventory_keyboard_paging_ok = desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_PAGE_NEXT
+		_send_key(desktop, KEY_ENTER)
+		inventory_keyboard_paging_ok = inventory_keyboard_paging_ok \
+				and desktop.inventory_relic_page == 1 \
+				and desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_PAGE_BACK
+		_send_key(desktop, KEY_ENTER)
+		inventory_keyboard_paging_ok = inventory_keyboard_paging_ok \
+				and desktop.inventory_relic_page == 0
+	_check(inventory_keyboard_paging_ok,
+			"keyboard Tab/Enter pages forward and back while keeping the visible focus target on the available action")
+	_send_key(desktop, KEY_F)
+	desktop.game.equipment = loadout_equipment_before_keyboard.duplicate(true)
+	desktop.game.upgrades = loadout_upgrades_before_keyboard.duplicate(true)
+	desktop.game.coins = loadout_coins_before_keyboard
+	desktop.game.owned = loadout_owned_before_keyboard.duplicate()
+	desktop.game.selected = loadout_selected_before_keyboard.duplicate()
+	desktop.game.artifacts_owned = loadout_artifacts_before_keyboard.duplicate()
+	desktop.game.save()
+	desktop.inventory_card_index = loadout_start_index
+	desktop.inventory_relic_page = 0
+	desktop.notice = ""
+	_check(not desktop.inventory_keyboard_focus and desktop._shell_keyboard_available()
+			and desktop.game.equipment == loadout_equipment_before_keyboard
+			and desktop.game.upgrades == loadout_upgrades_before_keyboard
+			and desktop.game.coins == loadout_coins_before_keyboard
+			and desktop.game.owned == loadout_owned_before_keyboard
+			and desktop.game.selected == loadout_selected_before_keyboard
+			and desktop.game.artifacts_owned == loadout_artifacts_before_keyboard,
+			"loadout keyboard review restores all saved ownership, formation, equipment, upgrade, and currency state")
 	desktop._navigate("deck")
 	desktop._desktop_deck_click(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center())
 	_check(desktop.modal == "campaign", "Deck's visible campaign button routes directly to Campaign")

@@ -324,6 +324,8 @@ const INVENTORY_SELECTED_PORTRAIT_RECT := Rect2(338, 254, 70, 82)
 const INVENTORY_CARD_SELECT_PREVIOUS := Rect2(210, 252, 112, 84)
 const INVENTORY_CARD_SELECT_NEXT := Rect2(1872, 252, 108, 84)
 const INVENTORY_FOOTER := Rect2(210, 894, 1770, 54)
+const INVENTORY_KEYBOARD_HINT_RECT := Rect2(575, 906, 600, 22)
+const INVENTORY_KEYBOARD_HINT_FONT_SIZE := 12
 const INVENTORY_PAGE_BACK := Rect2(1718, 898, 50, 44)
 const INVENTORY_PAGE_NEXT := Rect2(1920, 898, 50, 44)
 const SPARRING_PICKER_RECT := Rect2(620, 300, 880, 560)
@@ -532,6 +534,8 @@ var summon_pool_keyboard_focus := false
 var summon_results_keyboard_focus := false
 var summon_idle_keyboard_focus := false
 var summon_idle_focus_index := 0
+var inventory_keyboard_focus := false
+var inventory_focus_index := 0
 var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
 var sparring_info := -1                  # slot info popup open (BDe UpgradeSlotPopUp)
@@ -1618,7 +1622,9 @@ func _shell_keyboard_available() -> bool:
 	return not opening_intro_active and not transition_active \
 			and not audio_settings_open and not more_menu_open and not confirm_retreat \
 			and not results_open and not history_open and not battle_guide_open and not card_info_open \
-			and not (modal == "summon" and (summon_pool_open or summon_phase != "idle")) \
+			and not (modal == "summon" and (summon_pool_open or summon_phase != "idle" \
+				or summon_idle_keyboard_focus)) \
+			and not (modal == "inventory" and inventory_keyboard_focus) \
 			and not (modal == "sparring" and (sparring_info >= 0 or sparring_pick >= 0))
 
 
@@ -4896,6 +4902,99 @@ func _inventory_card_context_label(card_id: String) -> String:
 	return "OWNED · NOT IN FORMATION"
 
 
+func _inventory_keyboard_focus_targets() -> Array[Dictionary]:
+	var targets: Array[Dictionary] = []
+	var cards := _inventory_cards()
+	if cards.is_empty():
+		return targets
+	var selected_index := clampi(inventory_card_index, 0, cards.size() - 1)
+	var selected_card_id := str(cards[selected_index].get("id", ""))
+	targets.append({"id": "select_previous", "kind": "select_previous",
+			"rect": INVENTORY_CARD_SELECT_PREVIOUS})
+	targets.append({"id": "select_next", "kind": "select_next",
+			"rect": INVENTORY_CARD_SELECT_NEXT})
+	var relics := _inventory_relics()
+	var page_count := _inventory_page_count(relics.size())
+	var page := clampi(inventory_relic_page, 0, page_count - 1)
+	var page_start := page * INVENTORY_PAGE_SIZE
+	var page_end := mini(page_start + INVENTORY_PAGE_SIZE, relics.size())
+	for slot in range(page_end - page_start):
+		var relic_id := str(relics[page_start + slot].get("id", ""))
+		if str(game.equipment.get(relic_id, "")) == selected_card_id \
+				or _inventory_equip_available(relic_id, selected_card_id):
+			targets.append({"id": "equip:" + relic_id, "kind": "equip",
+					"slot": slot, "rect": _inventory_equip_rect(slot)})
+		if _inventory_upgrade_available(relic_id):
+			targets.append({"id": "upgrade:" + relic_id, "kind": "upgrade",
+					"slot": slot, "rect": _inventory_upgrade_rect(slot)})
+	if page > 0:
+		targets.append({"id": "page_previous", "kind": "page_previous",
+				"rect": INVENTORY_PAGE_BACK})
+	if page < page_count - 1:
+		targets.append({"id": "page_next", "kind": "page_next",
+				"rect": INVENTORY_PAGE_NEXT})
+	return targets
+
+
+func _inventory_keyboard_focus_rect() -> Rect2:
+	var targets := _inventory_keyboard_focus_targets()
+	if targets.is_empty():
+		return Rect2()
+	var index := clampi(inventory_focus_index, 0, targets.size() - 1)
+	return targets[index].get("rect", Rect2())
+
+
+func _inventory_keyboard_focus_begin() -> void:
+	var targets := _inventory_keyboard_focus_targets()
+	if targets.is_empty():
+		inventory_keyboard_focus = false
+		return
+	shell_keyboard_focus = false
+	shell_focus_return_valid = false
+	inventory_keyboard_focus = true
+	inventory_focus_index = 0
+
+
+func _inventory_keyboard_focus_move(direction: int) -> void:
+	var targets := _inventory_keyboard_focus_targets()
+	if targets.is_empty():
+		inventory_keyboard_focus = false
+		inventory_focus_index = 0
+		return
+	inventory_focus_index = posmod(inventory_focus_index + direction, targets.size())
+
+
+func _inventory_keyboard_focus_activate() -> void:
+	var targets := _inventory_keyboard_focus_targets()
+	if targets.is_empty():
+		inventory_keyboard_focus = false
+		inventory_focus_index = 0
+		return
+	inventory_focus_index = clampi(inventory_focus_index, 0, targets.size() - 1)
+	var target: Dictionary = targets[inventory_focus_index]
+	var target_id := str(target.get("id", ""))
+	var target_rect: Rect2 = target.get("rect", Rect2())
+	match str(target.get("kind", "")):
+		"select_previous", "select_next", "equip", "upgrade", "page_previous", "page_next":
+			_desktop_inventory_click(target_rect.get_center())
+	var updated_targets := _inventory_keyboard_focus_targets()
+	if updated_targets.is_empty():
+		inventory_keyboard_focus = false
+		inventory_focus_index = 0
+		return
+	for index in range(updated_targets.size()):
+		if str(updated_targets[index].get("id", "")) == target_id:
+			inventory_focus_index = index
+			return
+	inventory_focus_index = clampi(inventory_focus_index, 0, updated_targets.size() - 1)
+
+
+func _inventory_keyboard_hint_copy() -> String:
+	if inventory_keyboard_focus:
+		return "TAB / ARROWS MOVE  ·  ENTER / SPACE ACTIVATE  ·  F EXIT"
+	return "F: FOCUS LOADOUT  ·  TAB / ARROWS MOVE AFTER F"
+
+
 func _draw_desktop_inventory() -> void:
 	_draw_page_backdrop(_lazy_texture(ARTIFACT_ARCHIVE_BG_PATH, WORLD_WILDS), false)
 	var header_left := INVENTORY_HEADER_LEFT
@@ -5037,6 +5136,13 @@ func _draw_desktop_inventory() -> void:
 	_text(SANS, "PAGE %d / %d" % [inventory_relic_page + 1, relic_page_total],
 			Rect2(1777.0, 910.0, 136.0, 20.0), 12, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_button(INVENTORY_PAGE_NEXT, "›", inventory_relic_page < relic_page_total - 1)
+	_text_fit(SANS, _inventory_keyboard_hint_copy(), INVENTORY_KEYBOARD_HINT_RECT,
+			INVENTORY_KEYBOARD_HINT_FONT_SIZE, INVENTORY_KEYBOARD_HINT_FONT_SIZE,
+			MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	if inventory_keyboard_focus:
+		var inventory_focus_rect := _inventory_keyboard_focus_rect()
+		if inventory_focus_rect.size.x > 0.0 and inventory_focus_rect.size.y > 0.0:
+			draw_rect(inventory_focus_rect.grow(4.0), Color(TEAL, 0.96), false, 1.7)
 
 
 func _open_results(victory: bool) -> void:
@@ -7163,6 +7269,8 @@ func _navigate(destination: String) -> void:
 	summon_results_keyboard_focus = false
 	summon_idle_keyboard_focus = false
 	summon_idle_focus_index = 0
+	inventory_keyboard_focus = false
+	inventory_focus_index = 0
 	more_menu_open = false
 	more_menu_keyboard_focus = false
 	more_menu_focus_index = 0
@@ -7519,6 +7627,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
+	if modal == "inventory" and event.keycode == KEY_F:
+		if inventory_keyboard_focus:
+			inventory_keyboard_focus = false
+		else:
+			_inventory_keyboard_focus_begin()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if modal == "inventory" and inventory_keyboard_focus \
+			and event.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN,
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		match event.keycode:
+			KEY_TAB:
+				_inventory_keyboard_focus_move(-1 if event.shift_pressed else 1)
+			KEY_LEFT, KEY_UP:
+				_inventory_keyboard_focus_move(-1)
+			KEY_RIGHT, KEY_DOWN:
+				_inventory_keyboard_focus_move(1)
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_inventory_keyboard_focus_activate()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if modal == "deck" and event.keycode == KEY_E:
 		_open_formation_loadout()
 		queue_redraw()
@@ -7619,6 +7750,7 @@ func _clear_keyboard_focus_for_pointer() -> void:
 	summon_pool_keyboard_focus = false
 	summon_results_keyboard_focus = false
 	summon_idle_keyboard_focus = false
+	inventory_keyboard_focus = false
 
 
 func _desktop_down(pos: Vector2) -> void:
