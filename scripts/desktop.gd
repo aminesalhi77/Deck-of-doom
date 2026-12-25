@@ -267,6 +267,7 @@ const MORE_MENU_CLOSE_RECT := Rect2(1810, 552, 42, 40)
 const AUDIO_SETTINGS_BUTTON = Rect2(1738, 985, 132, 64)
 const SHELL_FOCUS_MORE := 5
 const SHELL_FOCUS_AUDIO := 6
+const SHELL_FOCUS_WORLD := 7
 const SHELL_FOCUS_COUNT := 7
 const SHELL_KEYBOARD_HINT_RECT := Rect2(1265, 1058, 330, 16)
 const OPENING_SKIP_RECT := Rect2(1722, 72, 158, 48)
@@ -299,6 +300,8 @@ const MARKET_CONTENT_PANEL := Rect2(305, 302, 1565, 608)
 const MARKET_CATEGORY_PANEL := Rect2(320, 322, 190, 568)
 const MARKET_CATALOG_PANEL := Rect2(522, 322, 596, 568)
 const MARKET_DETAIL_PANEL := Rect2(1130, 322, 740, 568)
+const MARKET_CATALOG_TITLE := "RELICS FOR SALE"
+const MARKET_STOCK_TITLE := "MARKET STOCK"
 const STORE_DAILY_RECT := Rect2(305, 330, 520, 300)
 const STORE_DAILY_CLAIM_RECT := Rect2(329, 530, 472, 56)
 const STORE_WEEKLY_RECT := Rect2(860, 330, 520, 300)
@@ -361,6 +364,11 @@ const RESULTS_KEYBOARD_HINT_RECT := Rect2(880, 864, 420, 18)
 const WORLD_VIEW := Rect2(0, 126, 1920, 832)
 const WORLD_PAGE_BACK := Rect2(1505, 510, 160, 60)
 const WORLD_PAGE_NEXT := Rect2(1680, 510, 172, 60)
+const WORLD_EXPEDITION_PANEL := Rect2(30, 414, 390, 378)
+const WORLD_EXPEDITION_BUTTON := Rect2(54, 718, 342, 52)
+const WORLD_UNAVAILABLE_DESTINATIONS := {
+	"treasure": true, "quests": true, "guild": true, "alchemist": true,
+}
 # Campaign uses one illustrated world map. PAGE_CENTER_OFFSET shifts this page-
 # space viewport onto the visible World field, so its overview hit bounds stop
 # above the persistent navigation rail rather than extending beneath it.
@@ -372,6 +380,7 @@ const CAMPAIGN_MAP_SOURCE_SIZE := Vector2(1376, 768)
 const CAMPAIGN_WORLD_ROUTE_BENDS := [28.0, -34.0, 24.0, -30.0, 36.0, -26.0, 28.0, -32.0, 24.0]
 const CAMPAIGN_OVERVIEW_HUD_RECT := Rect2(170, 146, 490, 146)
 const CAMPAIGN_DETAIL_PANEL := Rect2(1534, 150, 436, 786)
+const CAMPAIGN_FORMATION_STATUS_RECT := Rect2(1568, 636, 364, 18)
 # Keep all nine live enemy identities, strength and attack types visible in
 # the narrow route panel; portrait tiles follow the reference's three-column grid.
 const CAMPAIGN_ENEMY_PREVIEW_COLUMNS := 3
@@ -1453,17 +1462,94 @@ func _draw_shared_shell_header(tail_height: float = 0.0) -> void:
 	if game.save_blocked:
 		_text_fit(SANS, game.load_error, Rect2(430, 39, 320, 24), 11, 8, Color("ffb4a4"))
 
-	_text(SANS, "CAMPAIGN PROGRESS", Rect2(760, 13, 400, 17), 10,
+	var shell_context := _shell_header_context()
+	_text(SANS, str(shell_context["label"]), Rect2(760, 13, 400, 17), 10,
 			Color("aebfc5"), HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SERIF_BOLD, "%d / %d NODES" % [game.completed, GAME_STATE.STAGES.size()],
-			Rect2(760, 31, 400, 24), 15, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	var progress := clampf(float(game.completed) / float(maxi(1, GAME_STATE.STAGES.size())), 0.0, 1.0)
+	_text_fit(SERIF_BOLD, str(shell_context["value"]), Rect2(760, 31, 400, 24),
+			15, 11, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var track := Rect2(785, 68, 350, 5)
 	draw_rect(track, Color("070d12", 0.88))
-	if progress > 0.0:
-		draw_rect(Rect2(track.position, Vector2(track.size.x * progress, track.size.y)), Color(GOLD, 0.92))
-	draw_rect(track, Color("94a8b0", 0.36), false, 1.0)
+	if bool(shell_context["show_progress"]):
+		var progress := clampf(float(shell_context["progress"]), 0.0, 1.0)
+		if progress > 0.0:
+			draw_rect(Rect2(track.position, Vector2(track.size.x * progress, track.size.y)),
+					Color(shell_context["accent"], 0.92))
+		draw_rect(track, Color("94a8b0", 0.36), false, 1.0)
+	else:
+		draw_line(Vector2(track.position.x, track.get_center().y),
+				Vector2(track.end.x, track.get_center().y), Color("94a8b0", 0.24), 1.0)
 	_draw_resource_capsule_group(game.coins if coin_shown < 0.0 else int(round(coin_shown)))
+
+
+func _shell_header_context() -> Dictionary:
+	var total_stages := maxi(1, GAME_STATE.STAGES.size())
+	var completed := clampi(game.completed, 0, total_stages)
+	var campaign_progress := float(completed) / float(total_stages)
+	var context := {
+		"label": "CAMPAIGN PROGRESS",
+		"value": "%d / %d NODES" % [completed, total_stages],
+		"progress": campaign_progress,
+		"show_progress": true,
+		"accent": GOLD,
+	}
+	match modal:
+		"deck":
+			var selected_count: int = mini(game.selected.size(), 8)
+			context["label"] = "FORMATION READINESS"
+			context["value"] = "%d / 8 UNITS" % selected_count
+			context["progress"] = float(selected_count) / 8.0
+			context["accent"] = TEAL if selected_count == 8 else GOLD
+		"dungeon":
+			var cleared_rooms := 0
+			for wing in GAME_STATE.DUNGEON_WINGS:
+				var wing_id := str(wing.get("id", ""))
+				cleared_rooms += clampi(int(game.dungeon_progress.get(wing_id, -1)) + 1, 0, 3)
+			context["label"] = "DUNGEON DEPTHS"
+			context["value"] = "%d / 12 ROOMS CLEARED" % cleared_rooms
+			context["progress"] = float(cleared_rooms) / 12.0
+			context["accent"] = TEAL
+		"inventory":
+			context["label"] = "ARTIFACT LOADOUT"
+			context["value"] = "CHOOSE A CARD  ·  REVIEW ITS RELICS"
+			context["show_progress"] = false
+			context["accent"] = GOLD
+		"shop":
+			context["label"] = "THE FIELD MARKET"
+			context["value"] = "RELICS  ·  TOKENS  ·  SUPPLIES"
+			context["show_progress"] = false
+		"store":
+			context["label"] = "SUPPLY DEPOT"
+			context["value"] = "DAILY GIFTS  ·  WEEKLY BUNDLES"
+			context["show_progress"] = false
+		"arena":
+			context["label"] = "THE ASHEN CIRCUIT"
+			context["value"] = "THREE EXHIBITION BOUTS"
+			context["show_progress"] = false
+		"town":
+			context["label"] = "TOWN HALL"
+			context["value"] = "SERVICES  ·  RECORDS  ·  FACTIONS"
+			context["show_progress"] = false
+		"sparring":
+			context["label"] = "SPARRING PIT"
+			context["value"] = "%d TRAINING SLOTS" % game.sparring_slots.size()
+			context["show_progress"] = false
+		"codex":
+			context["label"] = "FIELD CODEX"
+			context["value"] = "HEROES  ·  UNITS  ·  BIOMES"
+			context["show_progress"] = false
+		"battle":
+			context["label"] = "ACTIVE ENCOUNTER"
+			if battle_dungeon_id != "":
+				var wing := _dungeon_data(battle_dungeon_id)
+				context["value"] = str(wing.get("name", "DUNGEON"))
+			elif stage_index >= 0 and stage_index < GAME_STATE.STAGES.size():
+				context["value"] = str(GAME_STATE.STAGES[stage_index].get("name", "CAMPAIGN"))
+			else:
+				context["value"] = "THE ASHEN CIRCUIT"
+			context["show_progress"] = false
+		"campaign", "":
+			context["label"] = "CAMPAIGN PROGRESS"
+	return context
 
 
 func _draw_world_header() -> void:
@@ -1490,7 +1576,13 @@ func _shell_focus_rect(index: int) -> Rect2:
 			return MORE_MENU_BUTTON
 		SHELL_FOCUS_AUDIO:
 			return AUDIO_SETTINGS_BUTTON
+		SHELL_FOCUS_WORLD:
+			return WORLD_EXPEDITION_BUTTON if modal == "" and _world_expedition_visible() else Rect2()
 	return Rect2()
+
+
+func _shell_focus_count_for_context() -> int:
+	return SHELL_FOCUS_COUNT + 1 if modal == "" and _world_expedition_visible() else SHELL_FOCUS_COUNT
 
 
 func _shell_navigation_index_for(destination: String) -> int:
@@ -1520,14 +1612,15 @@ func _shell_keyboard_available() -> bool:
 
 
 func _shell_move_focus(direction: int) -> void:
+	var focus_count := _shell_focus_count_for_context()
 	if not shell_keyboard_focus:
 		if direction < 0:
-			shell_focus_index = SHELL_FOCUS_COUNT - 1
+			shell_focus_index = focus_count - 1
 		else:
 			shell_focus_index = _shell_current_navigation_index()
 		shell_keyboard_focus = true
 	else:
-		shell_focus_index = posmod(shell_focus_index + direction, SHELL_FOCUS_COUNT)
+		shell_focus_index = posmod(shell_focus_index + direction, focus_count)
 	shell_focus_return_valid = false
 	queue_redraw()
 
@@ -1535,7 +1628,7 @@ func _shell_move_focus(direction: int) -> void:
 func _shell_restore_return_focus() -> void:
 	if shell_focus_return_valid:
 		shell_keyboard_focus = true
-		shell_focus_index = clampi(shell_focus_return_index, 0, SHELL_FOCUS_COUNT - 1)
+		shell_focus_index = clampi(shell_focus_return_index, 0, _shell_focus_count_for_context() - 1)
 	shell_focus_return_valid = false
 	queue_redraw()
 
@@ -1551,7 +1644,8 @@ func _shell_focus_and_navigate(index: int) -> void:
 
 
 func _shell_activate_focus() -> void:
-	if not shell_keyboard_focus or shell_focus_index < 0 or shell_focus_index >= SHELL_FOCUS_COUNT:
+	if not shell_keyboard_focus or shell_focus_index < 0 \
+			or shell_focus_index >= _shell_focus_count_for_context():
 		return
 	if shell_focus_index < NAV_ITEMS.size():
 		shell_focus_return_valid = false
@@ -1568,6 +1662,10 @@ func _shell_activate_focus() -> void:
 		summon_results_keyboard_focus = false
 		AudioManager.play_sfx("ui_click")
 		queue_redraw()
+		return
+	if shell_focus_index == SHELL_FOCUS_WORLD and modal == "" and _world_expedition_visible():
+		shell_focus_return_valid = false
+		_activate_world_expedition()
 		return
 	if shell_focus_index == SHELL_FOCUS_AUDIO:
 		shell_focus_return_index = SHELL_FOCUS_AUDIO
@@ -2084,6 +2182,7 @@ func _draw_desktop_world() -> void:
 		_draw_world_marker(place, p)
 	_draw_world_page_controls()
 	_draw_world_page_indicator()
+	_draw_world_expedition_card()
 
 func _world_source_rect(texture: Texture2D, panel: Rect2) -> Rect2:
 	var texture_size := texture.get_size()
@@ -2174,11 +2273,151 @@ func _draw_world_embers() -> void:
 		var source_size := visible.size / sprite.size * WORLD_LIGHT.get_size()
 		draw_texture_rect_region(WORLD_LIGHT, visible, Rect2(source_pos, source_size), Color(1.0, 0.59, 0.29, ember.z))
 
+func _world_destination_is_live(destination: String) -> bool:
+	return not WORLD_UNAVAILABLE_DESTINATIONS.has(destination)
+
+
+func _world_expedition_visible() -> bool:
+	return _world_page_index() == 0
+
+
+func _world_next_expedition() -> Dictionary:
+	var index := game.campaign_next_stage()
+	if index < 0 or index >= GAME_STATE.STAGES.size():
+		return {}
+	var stage: Dictionary = GAME_STATE.STAGES[index]
+	var biome_index := int(index / GAME_STATE.CAMPAIGN_NODES_PER_BIOME)
+	if biome_index < 0 or biome_index >= GAME_STATE.CAMPAIGN_BIOMES.size():
+		return {}
+	var route_slot := index % GAME_STATE.CAMPAIGN_NODES_PER_BIOME
+	return {
+		"index": index,
+		"stage": stage,
+		"biome": GAME_STATE.CAMPAIGN_BIOMES[biome_index],
+		"route": GAME_STATE.CAMPAIGN_ROUTE_LABELS[route_slot],
+	}
+
+
+func _world_expedition_destination() -> String:
+	return "deck" if not game.deck_ready() else "campaign"
+
+
+func _activate_world_expedition() -> void:
+	if modal != "" or not _world_expedition_visible():
+		return
+	var destination := _world_expedition_destination()
+	if shell_keyboard_focus:
+		shell_focus_index = _shell_navigation_index_for(destination)
+	_navigate(destination)
+
+
+func _draw_world_expedition_card() -> void:
+	if not _world_expedition_visible():
+		return
+	var panel := WORLD_EXPEDITION_PANEL
+	var info := _world_next_expedition()
+	var has_frontier := not info.is_empty()
+	var accent := GOLD
+	if has_frontier:
+		var stage_biome: Dictionary = info["biome"]
+		accent = Color(str(stage_biome.get("tint", "d9b978")))
+	_draw_modern_surface(panel, Color("08131c", 0.96), Color(accent, 0.68), 19, 1)
+	_draw_modern_surface(panel.grow(-5.0), Color("101e28", 0.36), Color("8b9da3", 0.18), 15, 1)
+	draw_rect(Rect2(panel.position + Vector2(1.0, 20.0), Vector2(3.0, panel.size.y - 40.0)),
+			Color(accent, 0.86))
+	draw_texture_rect(ICONS["campaign"], Rect2(panel.position + Vector2(22.0, 18.0),
+			Vector2(30.0, 30.0)), false, Color(accent, 0.96))
+	_text(SANS, "FIELD BRIEFING", Rect2(panel.position.x + 62.0, panel.position.y + 20.0,
+			218.0, 18.0), 11, Color("a7bec1"))
+	var badge := Rect2(panel.end.x - 111.0, panel.position.y + 17.0, 88.0, 25.0)
+	_draw_modern_surface(badge, Color("0a151d", 0.90), Color(accent, 0.36), 9, 1)
+	var next_index := int(info.get("index", -1))
+	var progress_label := "%02d / %02d" % [mini(next_index + 1, GAME_STATE.STAGES.size()), GAME_STATE.STAGES.size()]
+	if not has_frontier:
+		progress_label = "%02d / %02d" % [clampi(game.completed, 0, GAME_STATE.STAGES.size()), GAME_STATE.STAGES.size()]
+	_text(SANS, progress_label, Rect2(badge.position.x + 3.0, badge.position.y + 5.0,
+			badge.size.x - 6.0, 15.0), 10, Color("e4d7b4"), HORIZONTAL_ALIGNMENT_CENTER)
+
+	var stage: Dictionary = info.get("stage", {})
+	var biome: Dictionary = info.get("biome", {})
+	var stage_name := str(stage.get("name", "The road ahead")) if has_frontier else "ALL ROADS EXPLORED"
+	_text_fit(SERIF_BOLD, stage_name, Rect2(panel.position.x + 24.0, panel.position.y + 61.0,
+			panel.size.x - 48.0, 34.0), 24, 17, Color("f0e8d9"))
+	var biome_name := str(biome.get("name", "The Ashen Road"))
+	var route_name := str(info.get("route", "FRONTIER")) if has_frontier else "FRONTIER COMPLETE"
+	_text_fit(SANS, "%s  ·  %s" % [biome_name.to_upper(), route_name],
+			Rect2(panel.position.x + 25.0, panel.position.y + 99.0, panel.size.x - 50.0, 18.0),
+			10, 8, accent)
+	var subtitle := str(stage.get("subtitle", "Every road beyond this point has been cleared."))
+	_text_wrap(SANS, subtitle, Rect2(panel.position.x + 25.0, panel.position.y + 127.0,
+			panel.size.x - 50.0, 42.0), 12, Color("c1cbca"), 2)
+	draw_line(Vector2(panel.position.x + 24.0, panel.position.y + 181.0),
+			Vector2(panel.end.x - 24.0, panel.position.y + 181.0), Color("91a4a9", 0.22), 1.0)
+
+	var kind := str(stage.get("kind", "route")) if has_frontier else "complete"
+	var kind_label := "BATTLE"
+	match kind:
+		"elite": kind_label = "ELITE"
+		"boss": kind_label = "GUARDIAN"
+		"event": kind_label = "CHOICE"
+		"rest": kind_label = "REST STOP"
+		"treasure": kind_label = "CACHE"
+		"complete": kind_label = "CLEARED"
+	var kind_chip := Rect2(panel.position.x + 24.0, panel.position.y + 194.0, 128.0, 25.0)
+	_draw_modern_surface(kind_chip, Color(accent, 0.12), Color(accent, 0.44), 8, 1)
+	_text(SANS, kind_label, Rect2(kind_chip.position.x + 3.0, kind_chip.position.y + 5.0,
+			kind_chip.size.x - 6.0, 15.0), 9, Color("eadfca"), HORIZONTAL_ALIGNMENT_CENTER)
+	if has_frontier and game.campaign_stage_is_battle(next_index):
+		var bounty := game.campaign_battle_first_clear_reward(next_index, 1)
+		_text(SANS, "FIRST CLEAR  ·  %d+ COINS" % bounty,
+				Rect2(panel.position.x + 166.0, panel.position.y + 197.0, panel.size.x - 190.0, 20.0),
+				10, Color("efd18c"))
+	else:
+		_text(SANS, "ROUTE REWARD SHOWN BEFORE ENTRY" if has_frontier else "RETURN TO REVIEW THE MAP",
+				Rect2(panel.position.x + 166.0, panel.position.y + 197.0, panel.size.x - 190.0, 20.0),
+				9, Color("b2c0c0"))
+
+	var ready := game.deck_ready()
+	var formation_text := "%d / 8 UNITS  ·  FORMATION READY" % mini(game.selected.size(), 8)
+	if not ready:
+		formation_text = "%d / 8 UNITS  ·  COMPLETE YOUR DECK" % mini(game.selected.size(), 8)
+	var status_color := Color("9ad8b3") if ready else Color("edc27d")
+	draw_circle(Vector2(panel.position.x + 32.0, panel.position.y + 239.0), 5.0, status_color)
+	_text_fit(SANS, formation_text, Rect2(panel.position.x + 45.0, panel.position.y + 230.0,
+			panel.size.x - 69.0, 20.0), 11, 9, status_color)
+
+	var completed_nodes := clampi(game.completed, 0, GAME_STATE.STAGES.size())
+	var progress_text := "ROAD PROGRESS  ·  %d / %d NODES" % [completed_nodes, GAME_STATE.STAGES.size()]
+	_text(SANS, progress_text, Rect2(panel.position.x + 25.0, panel.position.y + 267.0,
+			panel.size.x - 50.0, 15.0), 9, Color("a7b7ba"))
+	var track := Rect2(panel.position.x + 25.0, panel.position.y + 286.0, panel.size.x - 50.0, 4.0)
+	draw_rect(track, Color("04090e", 0.92))
+	if completed_nodes > 0:
+		draw_rect(Rect2(track.position, Vector2(track.size.x * float(completed_nodes) /
+				float(maxi(1, GAME_STATE.STAGES.size())), track.size.y)), Color(accent, 0.88))
+	draw_rect(track, Color("83969b", 0.32), false, 1.0)
+
+	var action_label := "PLAN EXPEDITION" if ready else "BUILD YOUR FORMATION"
+	if not has_frontier:
+		action_label = "REVIEW CAMPAIGN MAP"
+	_draw_button(WORLD_EXPEDITION_BUTTON, action_label, true)
+	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_WORLD:
+		_draw_modern_surface(WORLD_EXPEDITION_BUTTON.grow(4.0), Color(0, 0, 0, 0), Color(TEAL, 0.98), 16, 2)
+	var enter_hint := Rect2(WORLD_EXPEDITION_BUTTON.end.x - 47.0,
+			WORLD_EXPEDITION_BUTTON.position.y + 17.0, 35.0, 18.0)
+	_draw_modern_surface(enter_hint, Color("071017", 0.66), Color("91a3a7", 0.28), 5, 1)
+	_text(SANS, "↵", enter_hint, 11, Color("d6e1df"), HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
-	var featured: bool = place["id"] == "campaign"
+	var destination := str(place.get("id", ""))
+	var featured: bool = destination == "campaign"
+	var available := _world_destination_is_live(destination)
 	var radius := 68.0 if featured else 58.0
 	var hovered := _world_marker_pointer_hovered(p)
 	var accent := Color("8cdee0") if featured else Color("d9c78f")
+	if not available:
+		accent = Color("99a7a8")
 	if hovered:
 		var pulse := 0.62 if game.reduced_motion else 0.50 + 0.20 * sin(_atmos_t * 2.0)
 		var halo := radius + 42.0
@@ -2203,21 +2442,32 @@ func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
 					48, Color(TEAL, 0.52), 1.0, true)
 	var icon_size := 62.0 if featured else 54.0
 	var icon_tint := Color("a8e4e2") if featured else Color("e0dfd3")
-	draw_texture_rect(ICONS[place["id"]],
+	if not available:
+		icon_tint = Color("89999b")
+	draw_texture_rect(ICONS[destination],
 			Rect2(p - Vector2.ONE * icon_size * 0.5, Vector2.ONE * icon_size), false, icon_tint)
 
-	var label_rect := Rect2(p.x - 114.0, p.y + radius - 1.0, 228.0, 36.0)
+	var label_height := 46.0 if not available else 36.0
+	var label_rect := Rect2(p.x - 114.0, p.y + radius - 1.0, 228.0, label_height)
 	var label_border := Color(TEAL, 0.72) if featured else Color("83949b", 0.38)
+	if not available:
+		label_border = Color("879496", 0.52)
 	if hovered:
 		label_border = Color(GOLD, 0.78)
-	_draw_modern_surface(label_rect, Color("0b151e", 0.94), label_border, 10, 1)
+	_draw_modern_surface(label_rect, Color("0b151e", 0.96), label_border, 10, 1)
 	var label_color := Color("e8dbb8") if featured else Color("e2e5e0")
+	if not available:
+		label_color = Color("aab8b7")
 	if hovered:
 		label_color = Color("fff2ce")
-	_text(SERIF_BOLD, str(place["label"]),
-			Rect2(label_rect.position.x + 5.0, label_rect.position.y + 8.0,
-					label_rect.size.x - 10.0, 20.0), 12 if not featured else 13,
+	_text_fit(SERIF_BOLD, str(place["label"]),
+			Rect2(label_rect.position.x + 5.0, label_rect.position.y + 5.0,
+					label_rect.size.x - 10.0, 18.0), 12 if not featured else 13, 10,
 			label_color, HORIZONTAL_ALIGNMENT_CENTER)
+	if not available:
+		_text(SANS, "COMING SOON", Rect2(label_rect.position.x + 5.0,
+				label_rect.position.y + 26.0, label_rect.size.x - 10.0, 13.0),
+			8, Color("d2b783"), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _section_header(kicker: String, title: String, subtitle: String) -> void:
 	# Shared page heading: one quiet surface and a restrained teal rule replace
@@ -3007,6 +3257,19 @@ func _draw_campaign_enemy_roster(
 				CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE,
 				CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE, MUTED)
 
+func _campaign_formation_status_text() -> String:
+	var selected_count := mini(game.selected.size(), 8)
+	if game.deck_ready():
+		return "%d / 8 UNITS  ·  FORMATION READY" % selected_count
+	return "%d / 8 UNITS  ·  FORMATION INCOMPLETE" % selected_count
+
+
+func _campaign_battle_action_label(index: int) -> String:
+	if not game.deck_ready():
+		return "BUILD YOUR FORMATION"
+	return "REPLAY BATTLE" if game.campaign_stage_cleared(index) else "ENTER BATTLE"
+
+
 func _draw_campaign_details(index: int) -> void:
 	var panel := CAMPAIGN_DETAIL_PANEL
 	var content_x := panel.position.x + 34.0
@@ -3085,6 +3348,16 @@ func _draw_campaign_details(index: int) -> void:
 	if is_battle:
 		_draw_campaign_enemy_roster(
 				enemies, _campaign_enemy_preview_portrait_ids, 466.0 if not unlocked else 448.0)
+		var formation_ready := game.deck_ready()
+		var formation_color := Color("8fd0ac") if formation_ready else Color("e2bd7a")
+		var formation_rect := CAMPAIGN_FORMATION_STATUS_RECT
+		_draw_modern_surface(formation_rect, Color("0f272a", 0.88) if formation_ready else Color("2c251b", 0.88),
+				Color(formation_color, 0.48), 8, 1)
+		draw_circle(Vector2(formation_rect.position.x + 13.0, formation_rect.get_center().y),
+				4.0, formation_color)
+		_text_fit(SANS, _campaign_formation_status_text(),
+				Rect2(formation_rect.position.x + 25.0, formation_rect.position.y + 1.0,
+					formation_rect.size.x - 32.0, 16.0), 11, 9, formation_color)
 	var first_clear_base := game.campaign_battle_first_clear_reward(index, 1)
 	var first_clear_max := game.campaign_battle_first_clear_reward(index, 3)
 	var reward_line := "FIRST CLEAR  ·  %d–%d COINS" % [first_clear_base, first_clear_max]
@@ -3126,11 +3399,11 @@ func _draw_campaign_details(index: int) -> void:
 			_draw_button(CAMPAIGN_EVENT_AID_RECT, "AID  +%d" % aid_reward, unlocked)
 			_draw_button(CAMPAIGN_EVENT_TOLL_RECT, "COLLECT  +%d" % toll_reward, unlocked)
 	else:
-		var action_label := "ENTER BATTLE"
+		var action_label := _campaign_battle_action_label(index)
 		if not is_battle:
 			action_label = "CLAIM CACHE" if kind == "treasure" else "REST AT CAMP"
-		if cleared:
-			action_label = "REPLAY BATTLE" if is_battle else "ROUTE RESOLVED"
+			if cleared:
+				action_label = "ROUTE RESOLVED"
 		_draw_button(CAMPAIGN_ENTER_RECT, action_label, unlocked and (is_battle or not cleared))
 	_draw_button(CAMPAIGN_FRONTIER_RECT, frontier_label, frontier >= 0)
 	_draw_button(CAMPAIGN_EDIT_DECK_RECT, "EDIT YOUR DECK", false)
@@ -7165,6 +7438,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ENTER, KEY_KP_ENTER:
 			if shell_keyboard_focus:
 				_shell_activate_focus()
+			elif modal == "" and _world_expedition_visible():
+				_activate_world_expedition()
 			else:
 				return
 		KEY_LEFT:
@@ -7461,6 +7736,9 @@ func _desktop_world_click(pos: Vector2) -> void:
 		target_offset = 720.0
 		AudioManager.play_sfx("ui_click")
 		return
+	if WORLD_EXPEDITION_BUTTON.has_point(pos) and _world_expedition_visible():
+		_activate_world_expedition()
+		return
 	if not WORLD_VIEW.has_point(pos):
 		return
 	for place in WORLD_PLACES:
@@ -7552,6 +7830,9 @@ func _desktop_campaign_click(pos: Vector2) -> void:
 			_campaign_resolve_action(campaign_selected_stage, "toll")
 			return
 	if CAMPAIGN_ENTER_RECT.has_point(pos):
+		if game.campaign_stage_is_battle(campaign_selected_stage) and not game.deck_ready():
+			_navigate("deck")
+			return
 		_campaign_enter_stage(campaign_selected_stage)
 		return
 	if not CAMPAIGN_MAP_VIEW.has_point(pos):
@@ -8152,7 +8433,8 @@ func _is_interactive(pos: Vector2) -> bool:
 		pos -= PAGE_CENTER_OFFSET
 	match modal:
 		"":
-			if WORLD_PAGE_BACK.has_point(pos) or WORLD_PAGE_NEXT.has_point(pos):
+			if WORLD_PAGE_BACK.has_point(pos) or WORLD_PAGE_NEXT.has_point(pos) \
+						or (WORLD_EXPEDITION_BUTTON.has_point(pos) and _world_expedition_visible()):
 				return true
 			for place in WORLD_PLACES:
 				var p: Vector2 = _world_marker_position(place)
@@ -9500,6 +9782,12 @@ func _draw_market_offer_action(rect: Rect2, label: String, state: String) -> voi
 	_draw_button_label(rect, label, label_color, 14, 9)
 
 
+func _coin_shortfall_label(amount: int) -> String:
+	var shortfall := maxi(0, amount)
+	var coin_noun := "COIN" if shortfall == 1 else "COINS"
+	return "NEED %d MORE %s" % [shortfall, coin_noun]
+
+
 func _market_offer_label(state: String) -> String:
 	match state:
 		"saving_disabled":
@@ -9521,7 +9809,7 @@ func _market_detail_offer_label(item: Dictionary, state: String) -> String:
 		"buy":
 			return "BUY FOR %d COINS" % int(item.get("price", 0))
 		_:
-			return "NEED %d MORE COINS" % maxi(0, int(item.get("price", 0)) - game.coins)
+			return _coin_shortfall_label(int(item.get("price", 0)) - game.coins)
 
 
 func _market_pack_state(pack: Dictionary) -> String:
@@ -9530,14 +9818,14 @@ func _market_pack_state(pack: Dictionary) -> String:
 	return "buy" if game.coins >= int(pack.get("price", 0)) else "need_coins"
 
 
-func _market_pack_label(state: String) -> String:
+func _market_pack_label(pack: Dictionary, state: String) -> String:
 	match state:
 		"buy":
 			return "BUY TOKENS"
 		"saving_disabled":
 			return "SAVING DISABLED"
 		_:
-			return "NEED COINS"
+			return _coin_shortfall_label(int(pack.get("price", 0)) - game.coins)
 
 
 func _store_daily_state() -> String:
@@ -9558,10 +9846,34 @@ func _store_weekly_state() -> String:
 	return "buy"
 
 
+func _store_weekly_label(state: String) -> String:
+	match state:
+		"saving_disabled":
+			return "SAVING DISABLED"
+		"claimed":
+			return "CLAIMED THIS WEEK"
+		"need_coins":
+			return _coin_shortfall_label(int(GAME_STATE.WEEKLY_GRANT["price"]) - game.coins)
+		"all_relics_owned":
+			return "ALL RELICS OWNED"
+		_:
+			return "BUY  ·  %d COINS" % int(GAME_STATE.WEEKLY_GRANT["price"])
+
+
 func _store_supply_state(pack: Dictionary) -> String:
 	if game.save_blocked:
 		return "saving_disabled"
 	return "buy" if game.coins >= int(pack.get("price", 0)) else "need_coins"
+
+
+func _store_supply_label(pack: Dictionary, state: String) -> String:
+	match state:
+		"saving_disabled":
+			return "SAVING DISABLED"
+		"need_coins":
+			return _coin_shortfall_label(int(pack.get("price", 0)) - game.coins)
+		_:
+			return "BUY"
 
 
 func _store_supply_row_rect(i: int) -> Rect2:
@@ -9573,7 +9885,7 @@ func _store_supply_row_rect(i: int) -> Rect2:
 
 func _store_supply_buy_rect(i: int) -> Rect2:
 	var row := _store_supply_row_rect(i)
-	return Rect2(row.position + Vector2(row.size.x - 106, 12), Vector2(90, 42))
+	return Rect2(row.position + Vector2(row.size.x - 134, 12), Vector2(118, 42))
 
 
 func _market_pack_buy(i: int) -> Rect2:
@@ -9619,13 +9931,13 @@ func _draw_desktop_shop() -> void:
 	var rarity_counts := _shop_rarity_counts(all_sale)
 
 	_draw_modern_surface(MARKET_CATALOG_PANEL, Color("0a151e", 0.91), Color("6e828a", 0.34), 14, 1)
-	_draw_panel_heading(MARKET_CATALOG_PANEL, "RELIC COLLECTION", 17, HORIZONTAL_ALIGNMENT_LEFT, 16.0, 8.0, 36.0)
-	_text_fit(SANS, "%d RELICS  ·  %d OWNED" % [all_sale.size(), owned_count],
+	_draw_panel_heading(MARKET_CATALOG_PANEL, MARKET_CATALOG_TITLE, 17, HORIZONTAL_ALIGNMENT_LEFT, 16.0, 8.0, 36.0)
+	_text_fit(SANS, "%d FOR SALE  ·  %d OWNED" % [all_sale.size(), owned_count],
 			Rect2(MARKET_CATALOG_PANEL.position.x + 250.0, MARKET_CATALOG_PANEL.position.y + 13.0,
 					MARKET_CATALOG_PANEL.size.x - 270.0, 20.0), 11, 9, MUTED,
 				HORIZONTAL_ALIGNMENT_RIGHT)
 
-	_text(SANS, "RELIC LEDGER", Rect2(338, 520, 154, 18), 10, Color("8bd7d9"),
+	_text(SANS, MARKET_STOCK_TITLE, Rect2(338, 520, 154, 18), 10, Color("8bd7d9"),
 			HORIZONTAL_ALIGNMENT_CENTER)
 	_text_fit(SERIF_BOLD, "%d / %d OWNED" % [owned_count, all_sale.size()],
 			Rect2(334, 546, 162, 24), 13, 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -9640,7 +9952,7 @@ func _draw_desktop_shop() -> void:
 		_text(SERIF_BOLD, str(rarity_counts.get(rarity, 0)),
 				Rect2(rarity_row.end.x - 34.0, rarity_row.position.y + 3.0, 26.0, 18.0), 11, INK,
 				HORIZONTAL_ALIGNMENT_RIGHT)
-	_text_wrap(SANS, "Relics are permanent and saved account-wide.",
+	_text_wrap(SANS, "Starter relics begin in your inventory; only priced offers appear here.",
 			Rect2(338, 786, 154, 62), 10, MUTED, 3)
 
 	for slot in range(sale.size()):
@@ -9690,7 +10002,8 @@ func _draw_desktop_shop() -> void:
 					10, 8, Color("9ed7aa"))
 		else:
 			var state_label := "READY TO BUY" if offer_state == "buy" else (
-					"NEED %d MORE COINS" % maxi(0, int(item.get("price", 0)) - game.coins) if offer_state == "need_coins" else "SAVING DISABLED")
+					_coin_shortfall_label(int(item.get("price", 0)) - game.coins)
+					if offer_state == "need_coins" else "SAVING DISABLED")
 			_text_fit(SANS, state_label, Rect2(info_x, rect.position.y + 119.0, 206.0, 16.0),
 					9, 8, Color("9dd7b2") if offer_state == "buy" else Color("d3b37d"))
 		var price_x := rect.end.x - 119.0
@@ -9758,7 +10071,8 @@ func _draw_desktop_shop() -> void:
 						price_well.size.x - 68.0, 34.0), 21, 15, GOLD)
 		var detail_status := "IN COLLECTION · OWNED" if offer_state == "owned" else (
 				"READY TO PURCHASE" if offer_state == "buy" else (
-					"NEED %d MORE COINS" % maxi(0, int(selected_item.get("price", 0)) - game.coins) if offer_state == "need_coins" else "PURCHASES TEMPORARILY DISABLED"))
+					_coin_shortfall_label(int(selected_item.get("price", 0)) - game.coins)
+					if offer_state == "need_coins" else "PURCHASES TEMPORARILY DISABLED"))
 		var status_color: Color = Color("9ed7aa") if offer_state == "owned" else (TEAL if offer_state == "buy" else Color("d3b37d"))
 		_text_fit(SANS, detail_status, Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 384.0,
 				details_width, 22.0), 11, 9, status_color)
@@ -9837,7 +10151,7 @@ func _draw_desktop_sparring() -> void:
 				)
 				if game.coins < slot_cost:
 					_text(
-						SANS, "NEED %d MORE COINS" % (slot_cost - game.coins),
+						SANS, _coin_shortfall_label(slot_cost - game.coins),
 						Rect2(rect.position.x + 132, rect.position.y + 178, 344, 18), 10,
 						MUTED, HORIZONTAL_ALIGNMENT_CENTER
 					)
@@ -10312,7 +10626,7 @@ func _draw_market_crates() -> void:
 		var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
 		var rect := _market_pack_rect(i)
 		var pack_state := _market_pack_state(pack)
-		var buy_label := _market_pack_label(pack_state)
+		var buy_label := _market_pack_label(pack, pack_state)
 		var accent := Color(TEAL)
 		if pack_state == "need_coins":
 			accent = Color("c39a62")
@@ -10430,16 +10744,7 @@ func _draw_desktop_store() -> void:
 	_text(SANS, "Tokens plus one unreached relic.", Rect2(weekly.position.x + 24, weekly.position.y + 54, 472, 20), 13, MUTED)
 	_text(SERIF_BOLD, "100 TOKENS  +  RANDOM RELIC", Rect2(weekly.position.x + 24, weekly.position.y + 96, 472, 34), 20, TEAL)
 	var weekly_state := _store_weekly_state()
-	var weekly_label := "BUY  ·  %d COINS" % int(GAME_STATE.WEEKLY_GRANT["price"])
-	match weekly_state:
-		"saving_disabled":
-			weekly_label = "SAVING DISABLED"
-		"claimed":
-			weekly_label = "CLAIMED THIS WEEK"
-		"need_coins":
-			weekly_label = "NEED COINS  ·  %d" % int(GAME_STATE.WEEKLY_GRANT["price"])
-		"all_relics_owned":
-			weekly_label = "ALL RELICS OWNED"
+	var weekly_label := _store_weekly_label(weekly_state)
 	_draw_button(STORE_WEEKLY_CLAIM_RECT, weekly_label, weekly_state == "buy")
 	_text(SANS, "Resets each week.", Rect2(weekly.position.x + 24, weekly.position.y + 264, 472, 18), 11, MUTED)
 	# Supplies: repeatable token crates. The panel and all rows fit the 1920px canvas.
@@ -10455,11 +10760,7 @@ func _draw_desktop_store() -> void:
 		_text(SERIF_BOLD, "%d" % int(pack["price"]), Rect2(row.position.x + 228, row.position.y + 10, 72, 28), 18, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 		_text(SANS, "COINS", Rect2(row.position.x + 228, row.position.y + 40, 72, 14), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 		var supply_state := _store_supply_state(pack)
-		var supply_label := "BUY"
-		if supply_state == "need_coins":
-			supply_label = "NEED COINS"
-		elif supply_state == "saving_disabled":
-			supply_label = "SAVING DISABLED"
+		var supply_label := _store_supply_label(pack, supply_state)
 		_draw_button(_store_supply_buy_rect(i), supply_label, supply_state == "buy")
 	# Back to the market square.
 	_draw_button(STORE_BACK_RECT, "BACK TO THE MARKET", true)
