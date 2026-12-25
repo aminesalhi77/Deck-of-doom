@@ -57,8 +57,8 @@ func _run() -> void:
 	_check(bloom_material != null
 			and bloom_material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
 			and desktop.summon_portal_bloom.texture == desktop.WORLD_LIGHT
-			and desktop.summon_portal_bloom.modulate.a >= 0.06
-			and desktop.summon_portal_bloom.modulate.a <= 0.16
+			and desktop.summon_portal_bloom.modulate.a >= 0.025
+			and desktop.summon_portal_bloom.modulate.a <= 0.08
 			and desktop.summon_portal_bloom.scale.x >= 2.0
 			and desktop.summon_portal_bloom.scale.x <= 2.9,
 			"emissive bloom uses bounded additive alpha and scale inside the portal effect viewport")
@@ -229,6 +229,32 @@ func _run() -> void:
 				and int(selected_banner.get("pity", 0)) > 0 and int(selected_banner.get("cost", 0)) > 0 \
 				and text_labels_fit
 	_check(banner_geometry_ok, "four tier tabs have disjoint visible hit geometry between the header and footer")
+	var pull_hit_geometry_ok := true
+	for pull_count in [1, 10]:
+		var pull_rect: Rect2 = desktop._summon_pull_rect(pull_count)
+		var visible_pull_rect := Rect2(pull_rect.position + desktop.PAGE_CENTER_OFFSET, pull_rect.size)
+		pull_hit_geometry_ok = pull_hit_geometry_ok \
+				and visible_pull_rect.position.x >= 0.0 \
+				and visible_pull_rect.end.x <= 1920.0 \
+				and visible_pull_rect.end.y < desktop._nav_rect(0).position.y \
+				and desktop._is_interactive(visible_pull_rect.get_center())
+	var one_pull_visible := Rect2(
+		desktop._summon_pull_rect(1).position + desktop.PAGE_CENTER_OFFSET,
+		desktop._summon_pull_rect(1).size
+	)
+	var ten_pull_visible := Rect2(
+		desktop._summon_pull_rect(10).position + desktop.PAGE_CENTER_OFFSET,
+		desktop._summon_pull_rect(10).size
+	)
+	var pull_gap_center := Vector2(
+		(one_pull_visible.end.x + ten_pull_visible.position.x) * 0.5,
+		one_pull_visible.get_center().y
+	)
+	pull_hit_geometry_ok = pull_hit_geometry_ok \
+			and not one_pull_visible.intersects(ten_pull_visible) \
+			and not desktop._is_interactive(pull_gap_center)
+	_check(pull_hit_geometry_ok,
+			"reference-mapped one- and ten-pull hit targets match their visible buttons and keep a clear gap")
 	_check(banner_live_contracts_ok, "every banner keeps its live rates, preview, pity, price, and mapped 2D portal")
 	_check(desktop.game.tokens == tokens_before_banner_switch and desktop.game.coins == coins_before_banner_switch
 			and desktop.game.summon_count == summons_before_banner_switch
@@ -390,7 +416,7 @@ func _run() -> void:
 	_check(not desktop.summon_pool_open, "Escape dismisses the drop-rate window")
 	# Insufficient tokens: notice only, no commit.
 	desktop.game.tokens = 0
-	_page_click(desktop, Vector2(930, 860))
+	_page_click(desktop, desktop._summon_pull_rect(1).get_center())
 	_check(desktop.notice != "" and desktop.summon_phase == "idle" and desktop.game.summon_count == 0, "insufficient funds refuses the rite")
 	_check(desktop.fx._ping_life.is_empty(), "failed summon does not emit success feedback")
 	var failed_spend_visible := false
@@ -401,7 +427,7 @@ func _run() -> void:
 	# Exact funds: commit happens before the reveal phase begins.
 	desktop.game.coins = 100
 	desktop.game.tokens = 100
-	_page_click(desktop, Vector2(930, 860))
+	_page_click(desktop, desktop._summon_pull_rect(1).get_center())
 	_check(desktop.game.summon_count == 1, "receipt commits during the channel phase")
 	_check(desktop.summon_phase == "channel", "channel phase plays after commit")
 	_check(desktop.summon_reveal_i == 0, "reveal has not started during channel")
@@ -470,7 +496,7 @@ func _run() -> void:
 	desktop.fx.clear_all()
 	desktop.game.reduced_motion = true
 	desktop.game.coins = 100
-	_page_click(desktop, Vector2(930, 860))
+	_page_click(desktop, desktop._summon_pull_rect(1).get_center())
 	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == desktop.summon_receipt["results"].size(), "reduced motion reveals instantly")
 	_check(desktop.fx._ping_life.is_empty(), "reduced motion suppresses summon button pings")
 	var reduced_spend_static := false
@@ -486,7 +512,7 @@ func _run() -> void:
 	# grouped into rarity rows, with every receipt index shown exactly once.
 	_page_click(desktop, Vector2(1090, 894))
 	desktop.game.tokens = 1000
-	_page_click(desktop, Vector2(1170, 860))
+	_page_click(desktop, desktop._summon_pull_rect(10).get_center())
 	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == 10, "reduced ten-pull reveals all ten")
 	var seq10: Array = desktop._reveal_sequence()
 	_check(seq10.size() == 10, "reveal sequence covers the ten-pull")
