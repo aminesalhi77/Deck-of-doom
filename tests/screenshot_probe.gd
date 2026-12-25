@@ -4,7 +4,7 @@ extends SceneTree
 # Run with the project renderer (not --headless's dummy renderer):
 #   godot --path . --resolution 1920x1080 --script res://tests/screenshot_probe.gd -- \
 #       --suite full --motion normal --out-dir /tmp/deck-of-doom-p0/1920-normal
-#   Use --suite summon to capture only the W5 banner/odds/reveal states while tuning its portal.
+#   Use --suite campaign, deck, inventory, summon, or battle for focused page captures.
 #
 # The script mutates only an isolated GameState and writes PNGs/manifests to
 # the caller-selected directory. It never points at the player's save file.
@@ -109,8 +109,16 @@ func _run() -> void:
 
 	if suite_name == "probe":
 		await _capture_probe()
+	elif suite_name == "campaign":
+		await _capture_campaign()
+	elif suite_name == "deck":
+		await _capture_deck()
+	elif suite_name == "inventory":
+		await _capture_inventory()
 	elif suite_name == "summon":
 		await _capture_summon()
+	elif suite_name == "battle":
+		await _capture_battle_field_state()
 	elif suite_name == "high-risk":
 		await _capture_high_risk()
 	elif suite_name == "market":
@@ -329,6 +337,7 @@ func _reset_campaign_fixture(cleared: Dictionary = {}) -> void:
 	desktop.game.stars.clear()
 	desktop.campaign_selected_stage = 0
 	desktop.campaign_selected_biome = -1
+	desktop.campaign_hover_biome = -1
 	desktop.campaign_biome_open = false
 	desktop.campaign_zoom_active = false
 	desktop.notice = ""
@@ -337,7 +346,11 @@ func _capture_campaign() -> void:
 	_set_modal("campaign")
 	_reset_campaign_fixture()
 	await _warm_page(3)
-	await _capture("02-campaign-overview")
+	await _capture("02-campaign-overview-choose-region")
+	await _move_pointer_to_logical(desktop._campaign_biome_screen_point(0))
+	await _capture("02-campaign-overview-biome-preview")
+	await _move_pointer_to_logical(
+			desktop.CAMPAIGN_OVERVIEW_HUD_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
 
 	_reset_campaign_fixture()
 	desktop.campaign_selected_biome = 0
@@ -382,12 +395,14 @@ func _capture_deck() -> void:
 	await _capture("03-deck-filter-ranged")
 	desktop.deck_filter = "all"
 	desktop._open_card_info("warden")
+	await _wait_for_requested_textures()
 	await _capture("03-deck-card-detail")
 	desktop.card_info_skill = true
-	await _warm_page(2)
+	await _wait_for_requested_textures()
 	await _capture("03-deck-skill-subpanel")
 	desktop.card_info_skill = false
 	desktop.card_info_artifact = "ash_blade"
+	await _wait_for_requested_textures()
 	await _capture("03-deck-relic-subpanel")
 	desktop.card_info_artifact = ""
 	desktop.card_info_open = false
@@ -451,6 +466,33 @@ func _set_inventory_owner(unit_id: String, owned_relics: Array, equipped: Dictio
 			desktop.inventory_card_index = index
 			break
 
+func _inventory_banner_portrait_blue_variance(image: Image) -> float:
+	if image == null or image.is_empty():
+		return 0.0
+	var scale_x := float(image.get_width()) / 1920.0
+	var scale_y := float(image.get_height()) / 1080.0
+	var portrait_rect: Rect2 = desktop.INVENTORY_SELECTED_PORTRAIT_RECT
+	var page_offset: Vector2 = desktop.PAGE_CENTER_OFFSET
+	var inset := 3.0
+	var left := maxi(0, int(ceil((portrait_rect.position.x + page_offset.x) * scale_x + inset)))
+	var top := maxi(0, int(ceil((portrait_rect.position.y + page_offset.y) * scale_y + inset)))
+	var right := mini(image.get_width(), int(floor((portrait_rect.end.x + page_offset.x) * scale_x - inset)))
+	var bottom := mini(image.get_height(), int(floor((portrait_rect.end.y + page_offset.y) * scale_y - inset)))
+	var blue_sum := 0.0
+	var blue_square_sum := 0.0
+	var samples := 0
+	for y in range(top, bottom):
+		for x in range(left, right):
+			var blue := image.get_pixel(x, y).b
+			blue_sum += blue
+			blue_square_sum += blue * blue
+			samples += 1
+	if samples == 0:
+		return 0.0
+	var mean := blue_sum / float(samples)
+	return maxf(0.0, blue_square_sum / float(samples) - mean * mean)
+
+
 func _capture_inventory() -> void:
 	_set_modal("inventory")
 	var starter_relics: Array = []
@@ -459,13 +501,22 @@ func _capture_inventory() -> void:
 			starter_relics.append(str(artifact["id"]))
 	_set_inventory_owner("wayfarer", starter_relics, {})
 	await _warm_page(4)
+	await _wait_for_requested_textures()
 	await _capture("05-artifacts-few-owned-unequipped")
 
 	var all_relics: Array = []
 	for artifact in GAME.ARTIFACTS:
 		all_relics.append(str(artifact["id"]))
 	_set_inventory_owner("warden", all_relics, {})
+	desktop.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	await _wait_for_requested_textures()
 	await _capture("05-artifacts-many-owned-unequipped")
+	var warden_banner_image: Image = root.get_texture().get_image()
+	var warden_banner_variance := _inventory_banner_portrait_blue_variance(warden_banner_image)
+	if warden_banner_variance <= 0.0025:
+		_fail("inventory Warden banner portrait lacks source-art detail (blue variance %.5f)" % warden_banner_variance)
 	_set_inventory_owner("warden", all_relics, {"ash_blade": "warden", "ward_plate": "warden"})
 	await _capture("05-artifacts-selected-card-equipped-set-progress")
 	_set_inventory_owner("warden", all_relics, {"ash_blade": "scout"})

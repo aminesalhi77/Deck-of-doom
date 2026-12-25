@@ -2,6 +2,7 @@
 #include "godot_impact_effect.hpp"
 #include "godot_light_rig.hpp"
 #include "godot_offer_rng.hpp"
+#include "godot_portal_effect.hpp"
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
@@ -17,6 +18,7 @@ static void initialize_effects(ModuleInitializationLevel level) {
         GDREGISTER_CLASS(DeckSpringMotion);
         GDREGISTER_CLASS(DeckFrameBeam);
         GDREGISTER_CLASS(DeckOfferRng);
+        GDREGISTER_CLASS(DeckSummonPortalEffect);
     }
 }
 static void uninitialize_effects(ModuleInitializationLevel) {}

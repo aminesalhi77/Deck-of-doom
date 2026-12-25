@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate four original, non-emissive Summon portal arch GLBs.
+"""Regenerate the archived 3D Summon portal base GLBs.
 
-The models share a camera/viewport-compatible opening but use distinct
-low-poly ornament: leaf, crystal, arcane sigil, and celestial crown. Glow and
-animation are deliberately separate runtime shader/particle layers.
+These legacy models are retained for provenance only; the current game uses
+2D rarity-mapped PNG portals and does not load these files. The models share a
+camera/viewport-compatible opening but use distinct low-poly leaf, crystal,
+arcane-sigil, and celestial-crown ornament.
 
 Run from the repository root:
     python3 tools/gen_summon_portals.py

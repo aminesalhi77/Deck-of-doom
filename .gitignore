@@ -1,5 +1,8 @@
 .godot/
 *.import
+# Portrait import caps are project performance settings and must travel with the assets.
+!assets/production/units/*.png.import
+!assets/production/summon/backgrounds/*.png.import
 *.os
 .sconsign.dblite
 *.gd.uid

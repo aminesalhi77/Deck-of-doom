@@ -14,6 +14,7 @@ const CARD_FRAMES = {
 	"unit-epic": preload("res://assets/cards/frames/unit-epic.png"),
 	"unit-legendary": preload("res://assets/cards/frames/unit-legendary.png"),
 }
+const UI_DESIGN_SYSTEM = preload("res://scripts/ui_design_system.gd")
 const BATTLE_BACKDROP_PATH := "res://assets/production/battle/battle-backdrop-source.png"
 const RALLY_ICON = preload("res://assets/production/battle/icon-rally.png")
 const FX_SLASH = preload("res://assets/production/battle/fx-slash.png")
@@ -28,17 +29,43 @@ const FX_FLARE := {
 	"legendary": preload("res://assets/production/fx/fx-flare-legendary.png"),
 }
 const CARD_BACK = preload("res://assets/production/fx/fx-card-back.png")
-const PORTAL_VORTEX_SHADER = preload("res://shaders/portal_vortex.gdshader")
-# Base architecture is keyed by the banner's authoritative featured rarity:
-# Verdant/uncommon, Azure/rare, Violet/epic, and Rainbow/legendary.
-# The GLBs contain matte PBR surfaces only; their animated glow is separate FX.
-const SUMMON_PORTAL_BASES_BY_RARITY := {
-	"uncommon": preload("res://assets/production/models/summon-portals/summon-portal-verdant.glb"),
-	"rare": preload("res://assets/production/models/summon-portals/summon-portal-azure.glb"),
-	"epic": preload("res://assets/production/models/summon-portals/summon-portal-violet.glb"),
-	"legendary": preload("res://assets/production/models/summon-portals/summon-portal-rainbow.glb"),
+# The approved world plates already contain their own monumental gateways.
+# Keep each aperture's mask and floor-reflection anchors in source-image space;
+# a small 2D shader viewport animates only the opening, never a second gate.
+const SUMMON_WORLD_SOURCE_SIZE := Vector2(1376.0, 768.0)
+const SUMMON_WORLD_PROFILES_BY_RARITY := {
+	"uncommon": {
+		"path": "res://assets/production/summon/backgrounds/verdant-uncommon.png",
+		"aperture_center": Vector2(689.0, 410.0), "aperture_size": Vector2(180.0, 312.0),
+		"aperture_shape": 0.0, "reflection_center": Vector2(689.0, 613.0),
+		"reflection_size": Vector2(390.0, 82.0),
+	},
+	"rare": {
+		"path": "res://assets/production/summon/backgrounds/azure-rare.png",
+		"aperture_center": Vector2(688.0, 372.0), "aperture_size": Vector2(236.0, 266.0),
+		"aperture_shape": 0.0, "reflection_center": Vector2(688.0, 562.0),
+		"reflection_size": Vector2(430.0, 92.0),
+	},
+	"epic": {
+		"path": "res://assets/production/summon/backgrounds/violet-epic.png",
+		"aperture_center": Vector2(688.0, 354.0), "aperture_size": Vector2(238.0, 252.0),
+		"aperture_shape": 0.76, "reflection_center": Vector2(688.0, 548.0),
+		"reflection_size": Vector2(410.0, 86.0),
+	},
+	"legendary": {
+		"path": "res://assets/production/summon/backgrounds/prismatic-legendary.png",
+		"aperture_center": Vector2(690.0, 369.0), "aperture_size": Vector2(138.0, 142.0),
+		"aperture_shape": 1.0, "reflection_center": Vector2(690.0, 494.0),
+		"reflection_size": Vector2(370.0, 76.0),
+	},
 }
-const SUMMON_CORE = preload("res://assets/production/models/summon-core.glb")
+const SUMMON_APERTURE_SHADER = preload("res://shaders/summon_aperture.gdshader")
+const SUMMON_PORTAL_TIER_BY_RARITY := {
+	"uncommon": 0,
+	"rare": 1,
+	"epic": 2,
+	"legendary": 3,
+}
 const DOOM_CHEST = preload("res://assets/production/models/doom-chest.glb")
 const BUTTON_PRIMARY_PRESSED = preload("res://assets/ui/buttons/primary-pressed.png")
 const BUTTON_SECONDARY_PRESSED = preload("res://assets/ui/buttons/secondary-pressed.png")
@@ -148,40 +175,18 @@ const NAV_ICONS = {
 	"inventory": preload("res://assets/production/navigation/ready/icon-inventory.png"),
 }
 const DECK_ARCHIVE_BACKDROP_PATH := "res://assets/production/deck/collection-hall-backdrop.png"
-const SUMMON_CHAMBER = preload("res://assets/production/summon/summon-chamber-source.png")
-const SUMMON_CHAMBER_PATHS := {
-	"verdant": "res://assets/production/summon/summon-chamber-verdant.png",
-	"azure": "res://assets/production/summon/summon-chamber-azure.png",
-	"violet": "res://assets/production/summon/summon-chamber-violet.png",
-	"rainbow": "res://assets/production/summon/summon-chamber-rainbow.png",
-}
-# Four matte architectural bases share the aperture footprint; authoritative
-# banner data selects a featured-rarity base plus a separate VFX profile.
+const SUMMON_WORLD_BACKDROP_BASE := Rect2(50.0, -16.0, 2000.0, 1112.0)
+# Tier-authored 2D palette and ambience. C++ computes bounded particle/ring
+# timing; this table remains presentation-only and has no game-state inputs.
 const SUMMON_PORTAL_PROFILES := {
-	"verdant": {"motif": "leaf", "accent": "d7f5a5", "secondary": "84d59d", "warm": "f4d78f", "inner": "b9f39a",
-		"flow": 0.68, "twist": 1.25, "pattern": 5.0, "gate_spin": 0.13, "ring_spin": 0.20, "camera_offset": -0.08,
-		"mote_amount": 34, "mote_speed": 0.48, "mote_velocity": 0.72, "mote_spread": 22.0, "mote_bias": 1.0, "mote_gravity": 0.82, "ambient_count": 14,
-		"spark_amount": 16, "spark_speed": 0.42, "spark_spread": 48.0, "spark_gravity": 0.0, "anchor_count": 8, "anchor_shape": "orb", "anchor_radius": 1.28,
-		"light_idle": 0.90, "light_channel": 3.2, "light_range": 9.0, "fill_energy": 0.24, "rim_energy": 1.0,
-		"orbit_count": 8, "orbit_speed": 0.10, "orbit_radius": 230.0},
-	"azure": {"motif": "crystal", "accent": "d9f8ff", "secondary": "71bff5", "warm": "a9d9ff", "inner": "95e7ff",
-		"flow": 0.96, "twist": 1.85, "pattern": 7.0, "gate_spin": -0.10, "ring_spin": 0.28, "camera_offset": 0.12,
-		"mote_amount": 42, "mote_speed": 0.30, "mote_velocity": 0.48, "mote_spread": 8.0, "mote_bias": 0.34, "mote_gravity": -0.12, "ambient_count": 18,
-		"spark_amount": 22, "spark_speed": 0.56, "spark_spread": 18.0, "spark_gravity": -0.08, "anchor_count": 6, "anchor_shape": "crystal", "anchor_radius": 1.34,
-		"light_idle": 1.0, "light_channel": 3.5, "light_range": 10.0, "fill_energy": 0.28, "rim_energy": 1.25,
-		"orbit_count": 6, "orbit_speed": 0.07, "orbit_radius": 252.0},
-	"violet": {"motif": "sigil", "accent": "eed1ff", "secondary": "b879ea", "warm": "ffc3e9", "inner": "cf9eff",
-		"flow": 1.20, "twist": 2.45, "pattern": 9.0, "gate_spin": 0.09, "ring_spin": -0.38, "camera_offset": -0.14,
-		"mote_amount": 38, "mote_speed": 0.62, "mote_velocity": 0.94, "mote_spread": 68.0, "mote_bias": 0.82, "mote_gravity": 0.10, "ambient_count": 12,
-		"spark_amount": 28, "spark_speed": 0.78, "spark_spread": 128.0, "spark_gravity": 0.04, "anchor_count": 9, "anchor_shape": "rune", "anchor_radius": 1.30,
-		"light_idle": 0.95, "light_channel": 3.8, "light_range": 9.5, "fill_energy": 0.27, "rim_energy": 1.55,
-		"orbit_count": 9, "orbit_speed": 0.15, "orbit_radius": 234.0},
-	"rainbow": {"motif": "prism", "accent": "fff0c4", "secondary": "ff8d94", "warm": "fff8ee", "inner": "fff1b3",
-		"flow": 1.58, "twist": 3.20, "pattern": 11.0, "gate_spin": 0.18, "ring_spin": 0.54, "camera_offset": 0.0,
-		"mote_amount": 52, "mote_speed": 0.86, "mote_velocity": 1.18, "mote_spread": 132.0, "mote_bias": 0.58, "mote_gravity": 0.18, "ambient_count": 24,
-		"spark_amount": 36, "spark_speed": 1.12, "spark_spread": 174.0, "spark_gravity": 0.0, "anchor_count": 12, "anchor_shape": "prism", "anchor_radius": 1.36,
-		"light_idle": 1.1, "light_channel": 4.4, "light_range": 11.0, "fill_energy": 0.36, "rim_energy": 2.0,
-		"orbit_count": 12, "orbit_speed": 0.21, "orbit_radius": 258.0},
+	"verdant": {"motif": "leaf", "accent": "a4d98a", "secondary": "68b98a", "warm": "d2c995", "inner": "7ec69d",
+		"orbit_speed": 0.10, "ambient_count": 14, "mote_speed": 0.46, "surface_speed": 0.56},
+	"azure": {"motif": "crystal", "accent": "8bd5ef", "secondary": "5ca8df", "warm": "a9d9ff", "inner": "6ec8e8",
+		"orbit_speed": 0.17, "ambient_count": 18, "mote_speed": 0.34, "surface_speed": 0.74},
+	"violet": {"motif": "sigil", "accent": "c19add", "secondary": "9d69c4", "warm": "d5acd2", "inner": "a576d0",
+		"orbit_speed": 0.21, "ambient_count": 12, "mote_speed": 0.58, "surface_speed": 0.92},
+	"rainbow": {"motif": "prism", "accent": "e6c781", "secondary": "92d7db", "warm": "f1dfb1", "inner": "b3a7d7",
+		"orbit_speed": 0.28, "ambient_count": 20, "mote_speed": 0.68, "surface_speed": 1.14},
 }
 const SUMMON_PORTAL_GLOWS := {
 	"verdant": preload("res://assets/production/fx/fx-glow-green.png"),
@@ -189,7 +194,6 @@ const SUMMON_PORTAL_GLOWS := {
 	"violet": preload("res://assets/production/fx/fx-glow-violet.png"),
 	"rainbow": preload("res://assets/production/fx/fx-glow-gold.png"),
 }
-const SUMMON_CIRCLE_PATH := "res://assets/production/summon/summon-circle.png"
 const SUMMON_POOL_WINDOW := Rect2(195, 484, 1790, 350)
 const SUMMON_POOL_ODDS_HEADER_RECT := Rect2(262, 568, 760, 22)
 const SUMMON_POOL_HINT_HEADER_RECT := Rect2(1138, 568, 820, 22)
@@ -203,18 +207,8 @@ const SUMMON_POOL_KEYBOARD_HINT_RECT := Rect2(235, 810, 1710, 16)
 const SUMMON_REVEAL_SKIP_RECT := Rect2(1440, 866, 190, 50)
 const SUMMON_REVEAL_CLOSE_RECT := Rect2(940, 866, 300, 56)
 const SUMMON_RESULTS_KEYBOARD_HINT_RECT := Rect2(660, 930, 800, 16)
-const SUMMON_VORTEX_RADIUS := 1.02
-const SUMMON_PORTAL_CENTER_Y := 0.94
-const SUMMON_PORTAL_SURFACE_CLEARANCE := 0.06
-const SUMMON_CAMERA_IDLE_DISTANCE := 5.8
-const SUMMON_CAMERA_CHANNEL_DOLLY := 0.65
-const SUMMON_CAMERA_PITCH_DEGREES := -8.0
-const SUMMON_CORE_MAX_EXTENT := 0.58
-const SUMMON_CORE_FORWARD_OFFSET := 0.07
-const SUMMON_CONTACT_SHADOW = preload("res://assets/production/fx/summon-contact-shadow.png")
-const SUMMON_CONTACT_SHADOW_SIZE := Vector2(440.0, 64.0)
-const SUMMON_CONTACT_SHADOW_OFFSET := Vector2(0.0, 96.0)
-const SUMMON_CONTACT_SHADOW_OPACITY := 0.52
+const SUMMON_PORTAL_VIEWPORT_SIZE := Vector2i(520, 520)
+const SUMMON_PORTAL_VIEW_CENTER := Vector2(260.0, 260.0)
 const PREVIEW_SHADOW_BIAS := 0.04
 const PREVIEW_SHADOW_NORMAL_BIAS := 0.20
 const PREVIEW_SHADOW_OPACITY := 0.52
@@ -288,11 +282,17 @@ const CODEX_DETAIL_PANEL := Rect2(1495, 344, 375, 520)
 const CODEX_PAGE_BACK := Rect2(1170, 883, 54, 42)
 const CODEX_PAGE_NEXT := Rect2(1372, 883, 54, 42)
 const CODEX_SUMMON_BUTTON := Rect2(1530, 799, 305, 44)
-const MARKET_PAGE_SIZE := 12
-const MARKET_PAGE_BACK_RECT := Rect2(860, 866, 56, 40)
-const MARKET_PAGE_NEXT_RECT := Rect2(1244, 866, 56, 40)
+const MARKET_PAGE_SIZE := 3
+const MARKET_PAGE_BACK_RECT := Rect2(666, 844, 48, 36)
+const MARKET_PAGE_NEXT_RECT := Rect2(1008, 844, 48, 36)
+const MARKET_PAGE_LABEL_RECT := Rect2(728, 844, 260, 36)
 const MARKET_RELIC_NOTICE_RECT := Rect2(305, 934, 1565, 20)
 const MARKET_TOKEN_NOTICE_RECT := Rect2(305, 700, 1565, 24)
+const MARKET_BALANCE_RECT := Rect2(1390, 268, 480, 40)
+const MARKET_CONTENT_PANEL := Rect2(305, 302, 1565, 608)
+const MARKET_CATEGORY_PANEL := Rect2(320, 322, 190, 568)
+const MARKET_CATALOG_PANEL := Rect2(522, 322, 596, 568)
+const MARKET_DETAIL_PANEL := Rect2(1130, 322, 740, 568)
 const STORE_DAILY_RECT := Rect2(305, 330, 520, 300)
 const STORE_DAILY_CLAIM_RECT := Rect2(329, 530, 472, 56)
 const STORE_WEEKLY_RECT := Rect2(860, 330, 520, 300)
@@ -306,7 +306,9 @@ const INVENTORY_CARD_ORIGIN := Vector2(210, 372)
 const INVENTORY_CARD_SIZE := Vector2(316, 488)
 const INVENTORY_CARD_STEP := 344.0
 const INVENTORY_LEDGER_RECT := Rect2(1245, 372, 735, 488)
+const INVENTORY_LEDGER_ICONS := ["inventory", "forge", "upgrade", "gold"]
 const INVENTORY_HEADER_LEFT := 210.0
+const INVENTORY_SELECTED_PORTRAIT_RECT := Rect2(338, 254, 70, 82)
 const INVENTORY_CARD_SELECT_PREVIOUS := Rect2(210, 252, 112, 84)
 const INVENTORY_CARD_SELECT_NEXT := Rect2(1872, 252, 108, 84)
 const INVENTORY_FOOTER := Rect2(210, 894, 1770, 54)
@@ -364,12 +366,12 @@ const CAMPAIGN_MAP_SOURCE_SIZE := Vector2(1376, 768)
 const CAMPAIGN_WORLD_ROUTE_BENDS := [28.0, -34.0, 24.0, -30.0, 36.0, -26.0, 28.0, -32.0, 24.0]
 const CAMPAIGN_OVERVIEW_HUD_RECT := Rect2(170, 146, 490, 146)
 const CAMPAIGN_DETAIL_PANEL := Rect2(1534, 150, 436, 786)
-# Keep all nine live enemy identities, strength and attack types readable in
-# the narrow route panel; the two-column layout uses five compact rows.
-const CAMPAIGN_ENEMY_PREVIEW_COLUMNS := 2
-const CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE := Vector2(180.0, 34.0)
+# Keep all nine live enemy identities, strength and attack types visible in
+# the narrow route panel; portrait tiles follow the reference's three-column grid.
+const CAMPAIGN_ENEMY_PREVIEW_COLUMNS := 3
+const CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE := Vector2(116.0, 52.0)
 const CAMPAIGN_ENEMY_PREVIEW_COLUMN_GAP := 8.0
-const CAMPAIGN_ENEMY_PREVIEW_ROW_GAP := 3.0
+const CAMPAIGN_ENEMY_PREVIEW_ROW_GAP := 5.0
 const CAMPAIGN_BACK_RECT := Rect2(206, 154, 180, 42)
 const CAMPAIGN_ENTER_RECT := Rect2(1568, 730, 364, 52)
 const CAMPAIGN_EVENT_AID_RECT := Rect2(1568, 730, 177, 52)
@@ -451,10 +453,18 @@ const LAZY_TEXTURE_CACHE_LIMIT := 64
 const HOLLOW_PORTRAIT := preload("res://assets/cards/portraits/hollow.png")
 const UNIT_PORTRAIT_DIR := "res://assets/production/units/"
 const BATTLE_FX_ABOVE_GAP := 44.0
+const BATTLE_CARD_HEIGHT := 300.0
+const BATTLE_SECOND_ROW_Y := 508.0
+const BATTLE_RESERVE_COUNT_Y := 816.0
+const BATTLE_RESERVE_ICON_Y := 850.0
+const BATTLE_RESERVE_ICON_SIZE := Vector2(60.0, 84.0)
+const BATTLE_RESERVE_ICON_STEP := 72.0
+var ui_design_system = UI_DESIGN_SYSTEM.new()
 var page_draw_active := false
 var inventory_relic_page := 0            # three large relics per page beside the fixed collection ledger
 var sparring_picker_page := 0
 var native_impact: Object
+var native_summon_portal_effect: Object = null
 var native_light_rig: Object = null
 var _fallback_shadow_budget := 0
 var _fallback_shadow_lights_used := 0
@@ -608,7 +618,7 @@ func _refresh_shop_showcase_icons() -> void:
 			)
 
 
-func _draw_art_cover(tex: Texture2D, rect: Rect2) -> void:
+func _draw_art_cover(tex: Texture2D, rect: Rect2, modulate: Color = Color.WHITE) -> void:
 	# Aspect-fill crop, biased toward the top so heads stay in frame.
 	var tw := float(tex.get_width())
 	var th := float(tex.get_height())
@@ -623,7 +633,7 @@ func _draw_art_cover(tex: Texture2D, rect: Rect2) -> void:
 	else:
 		var h := tw / ra
 		src = Rect2(0, (th - h) * 0.3, tw, h)
-	draw_texture_rect_region(tex, rect, src)
+	draw_texture_rect_region(tex, rect, src, modulate)
 
 
 func _draw_texture_contain(tex: Texture2D, rect: Rect2, modulate: Color = Color.WHITE) -> void:
@@ -645,31 +655,22 @@ const SKILL_ICON_PATHS := {
 	"SURGE": "res://assets/production/skills/icon-surge.png",
 	"REGENERATE": "res://assets/production/skills/icon-regenerate.png",
 }
-# Portal choreography: phase-driven vortex/camera/light, shockwave, card fly-ins.
+# Portal art is 2D Sprite2D content in a lazy SubViewport. C++ owns the
+# presentation-only orbit/spark choreography; the saved summon flow is separate.
 var summon_shock_t := SUMMON_SHOCK_TIME
 var summon_arrivals: Dictionary = {}
 var summon_portal_progress := 0.0
 var summon_vortex_time := 0.0
-var summon_camera: Camera3D = null
-var summon_portal_key_light: DirectionalLight3D = null
-var summon_portal_light: OmniLight3D = null
-var summon_portal_fill_lights: Array[OmniLight3D] = []
-var summon_motes: CPUParticles3D = null
-var summon_mote_material: StandardMaterial3D = null
-var summon_sparks: CPUParticles3D = null
-var summon_spark_material: StandardMaterial3D = null
-var summon_vortex_mat: ShaderMaterial = null
 var summon_portal_profile_id := ""
-var summon_portal_front_z := 0.5
-var summon_portal_arch_rarity := ""
-var summon_portal_arch: Node3D = null
-var summon_portal_core: Node3D = null
-var summon_portal_ring_nodes: Array[MeshInstance3D] = []
-var summon_portal_ring_materials: Array[StandardMaterial3D] = []
-var summon_portal_orbits: Array[Dictionary] = []
-var summon_portal_anchor_nodes: Array[MeshInstance3D] = []
-var summon_portal_anchor_material: StandardMaterial3D = null
-var summon_portal_cap_nodes: Array[MeshInstance3D] = []
+var summon_world_backdrop_rect := SUMMON_WORLD_BACKDROP_BASE
+var summon_world_background: Texture2D = null
+var summon_portal_viewport_root: Node2D = null
+var summon_portal_surface: ColorRect = null
+var summon_portal_surface_material: ShaderMaterial = null
+var summon_portal_glow: Sprite2D = null
+var summon_portal_bloom: Sprite2D = null
+var summon_portal_rings: Array[Sprite2D] = []
+var summon_portal_particles: Array[Sprite2D] = []
 # Results procession (battle payoff) and the Town Hall trophy viewport.
 var results_open := false
 var results_keyboard_focus := false
@@ -688,7 +689,8 @@ var shop_page := 0
 var town_tab := 0                        # TownHallWindow-style tabs: 0 services, 1 records, 2 factions
 var town_keyboard_focus := false
 var town_focus_index := 0
-var shop_tab := "relics"  # Black Deck MarketWindow tabs: relics grid | token packs
+var shop_tab := "relics"  # Market categories: relics | token packs
+var shop_selected_relic_id := ""
 var dungeon_selected := 0
 var campaign_selected_stage := 0
 var campaign_selected_biome := -1
@@ -726,20 +728,25 @@ const ELEMENT_COLORS := {"fire": Color("ef9b64"), "poison": Color("8fd376"),
 		"frost": Color("87dce5"), "lightning": Color("d5c7ff")}
 # --- Pass 9: deck-builder interface, directional transitions, nav slab ---
 const HERO_PORTRAIT := preload("res://assets/production/deck/hero-portrait.png")
-const HERO_PANEL := Rect2(180, 145, 470, 706)
-const DECK_LINEUP_HEADER := Rect2(700, 118, 1146, 46)
-const DECK_GRID_ORIGIN := Vector2(700, 176)
-const DECK_GRID_CARD := Vector2(276, 150)
-const DECK_GRID_GAP := Vector2(14, 14)
-const DECK_KIND_ROW := Rect2(700, 516, 334, 38)
-const DECK_ATTACK_ROW := Rect2(1048, 516, 334, 38)
-const DECK_COLL_PAGE_BACK_RECT := Rect2(1740, 574, 42, 30)
-const DECK_COLL_PAGE_NEXT_RECT := Rect2(1792, 574, 42, 30)
-const DECK_VIEW_CAMPAIGN_RECT := Rect2(180, 866, 470, 46)
-const COLL_ORIGIN := Vector2(700, 618)
-const COLL_CARD := Vector2(200, 124)
+const DECK_COLLECTION_PANEL := Rect2(190, 145, 1340, 645)
+const DECK_COLLECTION_HEADER := Rect2(202, 153, 1316, 40)
+const HERO_PANEL := Rect2(1550, 145, 390, 790)
+const DECK_LINEUP_PANEL := Rect2(190, 796, 1340, 138)
+const DECK_LINEUP_HEADER := Rect2(202, 804, 1316, 34)
+const DECK_GRID_ORIGIN := Vector2(202, 844)
+const DECK_GRID_CARD := Vector2(150, 80)
+const DECK_GRID_GAP := Vector2(10, 0)
+const DECK_FILTER_CHIP_SIZE := Vector2(106, 38)
+const DECK_FILTER_CHIP_STEP := 114.0
+const DECK_KIND_ROW := Rect2(214, 204, 334, 38)
+const DECK_ATTACK_ROW := Rect2(562, 204, 334, 38)
+const DECK_COLL_PAGE_BACK_RECT := Rect2(1400, 160, 36, 28)
+const DECK_COLL_PAGE_NEXT_RECT := Rect2(1442, 160, 36, 28)
+const DECK_VIEW_CAMPAIGN_RECT := Rect2(1256, 804, 262, 34)
+const COLL_ORIGIN := Vector2(202, 266)
+const COLL_CARD := Vector2(200, 246)
 const COLL_GAP := 14.0
-const COLL_ROW_GAP := 12.0
+const COLL_ROW_GAP := 24.0
 const COLL_COLUMNS := 6
 const COLL_PAGE := 12
 var deck_kind := "all"            # "all" | "hero" | "units" (CardType filter)
@@ -758,7 +765,6 @@ var summon_flash := 0.0
 var summon_reveal_i := 0
 var summon_receipt: Dictionary = {}
 var summon_viewport: SubViewport = null
-var summon_gate: Node3D = null
 var history_offset := 0
 var transition_active := false
 var transition_elapsed := 0.0
@@ -799,9 +805,11 @@ func _ready() -> void:
 	# The native extension is optional for gameplay; rules do not depend on it.
 	if ClassDB.class_exists("DeckImpactEffect"):
 		native_impact = ClassDB.instantiate("DeckImpactEffect")
+	if ClassDB.class_exists("DeckSummonPortalEffect"):
+		native_summon_portal_effect = ClassDB.instantiate("DeckSummonPortalEffect")
 	if ClassDB.class_exists("DeckLightRig"):
 		native_light_rig = ClassDB.instantiate("DeckLightRig")
-	# Page-only 3D scenes are created on first visit, not on the boot path.
+	# Page-only render viewports are created on first visit, not on the boot path.
 	# The shared atmosphere instance is created by hub.gd's _ready via super._ready().
 	fx = FX_DIRECTOR.new()
 	fx.name = "FxDirector"
@@ -1053,7 +1061,7 @@ func _ensure_page_viewport(destination: String) -> void:
 	match destination:
 		"summon":
 			if summon_viewport == null:
-				_build_summon_gate()
+				_build_summon_portal_viewport()
 		"battle":
 			if battle_arena == null:
 				_build_battle_arena()
@@ -1347,84 +1355,105 @@ func _draw_opening_embers(time_value: float, alpha: float) -> void:
 
 func _draw_resource_pill(rect: Rect2, label: String, value: String, icon: Texture2D, tint: Color) -> void:
 	var hovered := _hovered(rect)
-	_nine_slice(TEX_RESOURCE_CHIP, rect, 16.0, Color(1, 1, 1, 1.0 if hovered else 0.92))
-	if hovered:
-		draw_rect(rect.grow(-6.0), Color(tint, 0.06))
-		draw_rect(rect, Color(tint, 0.62), false, 1.0)
+	var fill := Color("15232d") if not hovered else Color("1b303a")
+	var border := Color("50636e", 0.65) if not hovered else Color(TEAL, 0.72)
+	_draw_modern_surface(rect, fill, border, 16, 1)
 	draw_texture_rect(icon, Rect2(rect.position + Vector2(12, 14), Vector2(28, 28)), false,
-			Color(1, 1, 1, 1.0 if hovered else 0.88))
-	var value_size := _fit_font_size(SERIF_BOLD, value, rect.size.x - 60.0, 15, 12)
-	_text(SERIF_BOLD, value, Rect2(rect.position.x + 48, rect.position.y + 8, rect.size.x - 60, 24),
+			Color(1, 1, 1, 1.0 if hovered else 0.92))
+	var value_size := _fit_font_size(SERIF_BOLD, value, rect.size.x - 62.0, 16, 10)
+	_text(SERIF_BOLD, value, Rect2(rect.position.x + 48, rect.position.y + 7, rect.size.x - 58, 25),
 			value_size, tint if not hovered else INK)
-	_text(SANS, label, Rect2(rect.position.x + 48, rect.position.y + 33, rect.size.x - 60, 14),
+	_text(SANS, label, Rect2(rect.position.x + 49, rect.position.y + 34, rect.size.x - 58, 13),
 			9, MUTED)
 
+
 func _draw_world_resource_pill(rect: Rect2, value: String, icon: Texture2D, tint: Color) -> void:
-	_nine_slice(TEX_RESOURCE_CHIP, rect, 16.0, Color(1, 1, 1, 0.94))
+	var hovered := _hovered(rect)
+	_draw_modern_surface(rect, Color("15232d", 0.94), Color(TEAL if hovered else GOLD, 0.54), 24, 1)
 	draw_texture_rect(icon, Rect2(rect.position + Vector2(12, 12), Vector2(34, 34)), false)
-	var value_size := _fit_font_size(SERIF_BOLD, value, rect.size.x - 64.0, 17, 12)
+	var value_size := _fit_font_size(SERIF_BOLD, value, rect.size.x - 64.0, 17, 11)
 	_text(SERIF_BOLD, value, Rect2(rect.position.x + 54.0, rect.position.y + 14.0,
 			rect.size.x - 64.0, 30.0), value_size, tint)
 
-func _draw_world_header() -> void:
-	var header_height := 126.0
-	draw_rect(Rect2(0, 0, 1920, header_height), Color("101820"))
-	draw_texture_rect(TEX_WINDOW_TOP, Rect2(0, 0, 1920, header_height), false, Color(1, 1, 1, 0.76))
-	draw_line(Vector2(0, header_height - 1.0), Vector2(1920, header_height - 1.0), Color(GOLD, 0.76), 2.0)
-	_text(SERIF_BOLD, "DECK OF DOOM", Rect2(76, 38, 380, 38), 30, Color("e7d29c"))
-	_text(SANS, "THE ASHEN ROAD", Rect2(78, 78, 320, 16), 10, GOLD)
+
+func _format_resource_count(value: int) -> String:
+	var raw := str(maxi(0, value))
+	var formatted := ""
+	for index in range(raw.length()):
+		if index > 0 and (raw.length() - index) % 3 == 0:
+			formatted += ","
+		formatted += raw.substr(index, 1)
+	return formatted
+
+
+func _draw_resource_capsule_group(shown_coins: int) -> void:
+	var capsule := Rect2(1310, 19, 560, 58)
+	var hovered := _hovered(capsule)
+	_draw_modern_surface(capsule,
+			Color("17242f", 0.93 if not hovered else 0.98),
+			Color("7b909b", 0.34 if not hovered else 0.70), 29, 1)
+	var values := [
+		_format_resource_count(shown_coins),
+		_format_resource_count(game.tokens),
+		_format_resource_count(game.gems),
+	]
+	var icons: Array = [ICONS["gold"], ICONS["summon"], ICONS["gems"]]
+	var tints: Array[Color] = [Color("efd18c"), Color("89d7df"), Color("cdb5e8")]
+	var segment_width := capsule.size.x / 3.0
+	for index in range(3):
+		var segment_x := capsule.position.x + float(index) * segment_width
+		if index > 0:
+			draw_line(Vector2(segment_x, capsule.position.y + 13.0),
+					Vector2(segment_x, capsule.end.y - 13.0), Color("a6b8c0", 0.18), 1.0)
+		draw_texture_rect(icons[index], Rect2(segment_x + 13.0, capsule.position.y + 14.0,
+				30.0, 30.0), false, Color(1, 1, 1, 0.96))
+		var value_rect := Rect2(segment_x + 51.0, capsule.position.y + 12.0,
+				segment_width - 59.0, 32.0)
+		var value_text := str(values[index])
+		var value_size := _fit_font_size(SERIF_BOLD, value_text, value_rect.size.x, 17, 10)
+		_text(SERIF_BOLD, value_text, value_rect, value_size, tints[index])
+
+
+func _draw_shared_shell_header(tail_height: float = 0.0) -> void:
+	# One persistent header language across World and every destination. The
+	# content stays in the same slots; only World/Campaign add a short backdrop
+	# fade below the 96px bar so the map can begin at its existing y=126 edge.
+	draw_rect(Rect2(0, 0, 1920, 96), Color("0b151e", 0.94))
+	draw_rect(Rect2(0, 0, 1920, 2), Color(TEAL, 0.16))
+	draw_line(Vector2(0, 95), Vector2(1920, 95), Color("8ba1ab", 0.30), 1.0)
+	if tail_height > 0.0:
+		var band_count := 4
+		var band_height := tail_height / float(band_count)
+		for band in range(band_count):
+			var fade := 0.16 * (1.0 - float(band) / float(band_count))
+			draw_rect(Rect2(0, 96.0 + float(band) * band_height, 1920, band_height),
+					Color("0b151e", fade))
+
+	_text(SERIF_BOLD, "DECK OF DOOM", Rect2(74, 18, 405, 37), 29, Color("eee6d7"))
+	_text(SANS, "THE ASHEN ROAD", Rect2(78, 57, 320, 16), 10, Color("8acbd0"))
 	if game.save_blocked:
-		_text_fit(SANS, game.load_error, Rect2(480, 52, 280, 24), 11, 8, Color("ffb4a4"))
-	_text(SANS, "CAMPAIGN PROGRESS:", Rect2(790, 31, 340, 17), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		_text_fit(SANS, game.load_error, Rect2(430, 39, 320, 24), 11, 8, Color("ffb4a4"))
+
+	_text(SANS, "CAMPAIGN PROGRESS", Rect2(760, 13, 400, 17), 10,
+			Color("aebfc5"), HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, "%d / %d NODES" % [game.completed, GAME_STATE.STAGES.size()],
-			Rect2(820, 50, 280, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER)
+			Rect2(760, 31, 400, 24), 15, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var progress := clampf(float(game.completed) / float(maxi(1, GAME_STATE.STAGES.size())), 0.0, 1.0)
-	var track := Rect2(824, 92, 272, 6)
-	draw_rect(track, Color("080e14", 0.86))
+	var track := Rect2(785, 68, 350, 5)
+	draw_rect(track, Color("070d12", 0.88))
 	if progress > 0.0:
-		draw_rect(Rect2(track.position, Vector2(track.size.x * progress, track.size.y)), GOLD)
-	draw_rect(track, Color(GOLD, 0.46), false, 1.0)
-	draw_line(Vector2(808, 100), Vector2(948, 100), Color(GOLD, 0.48), 1.0)
-	draw_line(Vector2(972, 100), Vector2(1112, 100), Color(GOLD, 0.48), 1.0)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(960, 107), Vector2(968, 115), Vector2(960, 123), Vector2(952, 115),
-	]), Color("c6a25d"))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(960, 111), Vector2(964, 115), Vector2(960, 119), Vector2(956, 115),
-	]), Color("6fa6a3"))
-	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
-	_draw_world_resource_pill(Rect2(1310, 33, 180, 58), str(shown_coins), ICONS["gold"], GOLD)
-	_draw_world_resource_pill(Rect2(1500, 33, 180, 58), str(game.tokens), ICONS["summon"], TEAL)
-	_draw_world_resource_pill(Rect2(1690, 33, 180, 58), str(game.gems), ICONS["gems"], Color("c6a2de"))
+		draw_rect(Rect2(track.position, Vector2(track.size.x * progress, track.size.y)), Color(GOLD, 0.92))
+	draw_rect(track, Color("94a8b0", 0.36), false, 1.0)
+	_draw_resource_capsule_group(game.coins if coin_shown < 0.0 else int(round(coin_shown)))
+
+
+func _draw_world_header() -> void:
+	_draw_shared_shell_header(30.0)
+
 
 func _draw_desktop_header() -> void:
-	if modal == "" or modal == "campaign":
-		# Campaign and the World atlas share the reference's taller, persistent rail.
-		_draw_world_header()
-		return
-	draw_rect(Rect2(0, 0, 1920, 96), Color("101820"))
-	# The original ornamental header strip carries the antique-brass direction
-	# without baking resource counts or labels into an image.
-	draw_texture_rect(TEX_WINDOW_TOP, Rect2(0, 0, 1920, 96), false, Color(1, 1, 1, 0.74))
-	draw_line(Vector2(0, 95), Vector2(1920, 95), Color(GOLD, 0.76), 2)
-	draw_texture_rect(OPENING_SIGIL, Rect2(22, 16, 58, 58), false, Color(1, 0.9, 0.68, 0.58))
-	_text(SERIF_BOLD, "DECK OF DOOM", Rect2(88, 19, 340, 34), 25, INK)
-	_text(SANS, "THE ASHEN ROAD", Rect2(90, 57, 320, 17), 10, GOLD)
-	if game.save_blocked:
-		_text_fit(SANS, game.load_error, Rect2(430, 33, 330, 30), 12, 9, Color("ffb4a4"))
-	_text(SANS, "CAMPAIGN", Rect2(790, 19, 310, 16), 10, GOLD)
-	_text(SERIF_BOLD, "%d / %d NODES" % [game.completed, GAME_STATE.STAGES.size()],
-			Rect2(790, 41, 190, 24), 14, INK)
-	var progress := clampf(float(game.completed) / float(maxi(1, GAME_STATE.STAGES.size())), 0.0, 1.0)
-	var track := Rect2(984, 48, 290, 8)
-	draw_rect(track, Color("080e14", 0.82))
-	if progress > 0.0:
-		draw_rect(Rect2(track.position, Vector2(track.size.x * progress, track.size.y)), GOLD)
-	draw_rect(track, Color(GOLD, 0.38), false, 1.0)
-	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
-	_draw_resource_pill(Rect2(1310, 19, 180, 58), "COINS", str(shown_coins), ICONS["gold"], GOLD)
-	_draw_resource_pill(Rect2(1500, 19, 180, 58), "TOKENS", str(game.tokens), ICONS["summon"], TEAL)
-	_draw_resource_pill(Rect2(1690, 19, 180, 58), "GEMS", str(game.gems), ICONS["gems"], Color("b8dce1"))
+	var map_context := modal == "" or modal == "campaign"
+	_draw_shared_shell_header(30.0 if map_context else 0.0)
 
 func _nav_rect(index: int) -> Rect2:
 	# Five primary destinations are evenly spaced before the overflow menu.
@@ -1446,11 +1475,18 @@ func _shell_focus_rect(index: int) -> Rect2:
 
 
 func _shell_navigation_index_for(destination: String) -> int:
+	# Secondary destinations inherit the parent tab so the dock keeps a truthful
+	# location cue instead of appearing unselected inside an active workflow.
+	var parent_destination := destination
+	match destination:
+		"store": parent_destination = "shop"
+		"campaign", "town", "arena", "sparring", "dungeon", "codex", "quests", \
+		"treasure", "guild", "forge", "alchemist", "battle", "":
+			parent_destination = ""
 	for index in range(NAV_ITEMS.size()):
-		if str(NAV_ITEMS[index].get("id", "")) == destination:
+		if str(NAV_ITEMS[index].get("id", "")) == parent_destination:
 			return index
 	return 0
-
 
 func _shell_current_navigation_index() -> int:
 	return _shell_navigation_index_for(modal)
@@ -1539,68 +1575,69 @@ func _nav_utility_group_rect() -> Rect2:
 
 
 func _draw_desktop_navigation() -> void:
-	# Persistent bottom rail uses the same bevelled brass controls as the rest
-	# of the interface; the active slab still glides without moving hit targets.
-	draw_rect(Rect2(0, 958, 1920, 122), Color("101b21"))
-	draw_line(Vector2(0, 958), Vector2(1920, 958), Color(GOLD, 0.6), 2)
-	for i in range(NAV_ITEMS.size()):
-		var nav_rect := _nav_rect(i)
-		var nav_hover := _hovered(nav_rect)
-		var nav_tint := Color(1, 1, 1, 0.96 if nav_hover else 0.78)
-		_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, nav_rect, 34.0, 13.0, nav_tint)
-		if nav_hover:
-			draw_rect(nav_rect.grow(-8.0), Color(GOLD, 0.06))
-	if modal != "campaign":
-		var slab := Rect2(nav_slab_x, 974, 245, 80)
-		if TEX_GLOW_VIOLET != null and not game.reduced_motion:
-			var pulse := 0.22 + 0.08 * sin(_atmos_t * 2.4)
-			draw_texture_rect(TEX_GLOW_VIOLET, Rect2(slab.position + Vector2(-8, -8), slab.size + Vector2(16, 16)), false, Color(1, 1, 1, pulse))
-		_nine_slice_flexible(BUTTON_PRIMARY_ORNATE, slab, 34.0, 13.0)
-	for i in range(NAV_ITEMS.size()):
-		var item: Dictionary = NAV_ITEMS[i]
-		var rect := _nav_rect(i)
-		var active: bool = modal == item["id"]
-		var icon_scale := 1.0
-		if active and not game.reduced_motion:
-			icon_scale = 1.04 + 0.04 * sin(_atmos_t * 2.4)
-		draw_texture_rect(NAV_ICONS[item["icon"]], Rect2(
-				rect.position.x + 8 + 28.0 * (1.0 - icon_scale),
-				rect.position.y + 12 + 28.0 * (1.0 - icon_scale),
-				56.0 * icon_scale, 56.0 * icon_scale), false)
-		_text(SANS, item["name"], Rect2(rect.position.x + 70, rect.position.y + 24, 142, 24),
-				14, INK if active else MUTED)
-		_text(SANS, item["key"], Rect2(rect.end.x - 34, rect.position.y + 27, 24, 20), 12, GOLD,
-				HORIZONTAL_ALIGNMENT_CENTER)
-		if shell_keyboard_focus and shell_focus_index == i:
-			draw_rect(rect.grow(4.0), Color(TEAL, 0.96), false, 2.0)
-	# Two utility actions share one framed dock, as in the reference shell, while
-	# their established hit rectangles and modal behavior remain independent.
+	# The dock is a quiet, reusable surface. Hit targets and keyboard focus remain
+	# on the same rectangles as before; only the visual language is replaced.
+	var dock := Rect2(0, 958, 1920, 122)
+	draw_rect(dock, Color("09141c", 0.97))
+	draw_rect(Rect2(0, 958, 1920, 2), Color(TEAL, 0.18))
+	draw_line(Vector2(0, 960), Vector2(1920, 960), Color("7d929c", 0.28), 1.0)
+	draw_line(Vector2(0, 1079), Vector2(1920, 1079), Color("04090d", 0.68), 1.0)
+
+	var active_index := _shell_current_navigation_index()
+	var active_rect := _nav_rect(active_index)
+	var slab_x := nav_slab_x if nav_slab_x >= 0.0 else active_rect.position.x
+	var slab := Rect2(slab_x, active_rect.position.y, active_rect.size.x, active_rect.size.y)
+	_draw_modern_surface(slab, Color("17313a", 0.96), Color(TEAL, 0.78), 18, 1)
+	_draw_modern_surface(slab.grow(-4.0), Color("142831", 0.56), Color(GOLD, 0.26), 14, 1)
+
+	for index in range(NAV_ITEMS.size()):
+		var item: Dictionary = NAV_ITEMS[index]
+		var rect := _nav_rect(index)
+		var active := index == active_index
+		var hovered := _hovered(rect)
+		if not active and hovered:
+			_draw_modern_surface(rect.grow(-4.0), Color("14222b", 0.84),
+					Color("82949c", 0.34), 15, 1)
+		var icon_tint := Color("91dce0") if active else Color("bbc8cb", 0.88)
+		draw_texture_rect(NAV_ICONS[item["icon"]],
+				Rect2(rect.position.x + 18.0, rect.position.y + 18.0, 44.0, 44.0), false, icon_tint)
+		_text(SANS, item["name"], Rect2(rect.position.x + 72.0, rect.position.y + 26.0, 136.0, 22.0),
+				14, Color("f1eadb") if active else Color("a7b4ba"))
+		var key_rect := Rect2(rect.end.x - 34.0, rect.position.y + 30.0, 20.0, 18.0)
+		_draw_modern_surface(key_rect, Color("0b151d", 0.70), Color("71848d", 0.26), 5, 1)
+		_text(SANS, str(item["key"]), key_rect, 9, Color("8d9da2"), HORIZONTAL_ALIGNMENT_CENTER)
+		if shell_keyboard_focus and shell_focus_index == index:
+			_draw_modern_surface(rect.grow(4.0), Color(0, 0, 0, 0), Color(TEAL, 0.96), 20, 2)
+
+	# Menu and Audio share a restrained utility capsule, but retain independent
+	# hit rectangles, focus stops and modal ownership.
 	var utility_group := _nav_utility_group_rect()
+	_draw_modern_surface(utility_group, Color("111d26", 0.88), Color("71828b", 0.42), 18, 1)
 	var menu_hover := _hovered(MORE_MENU_BUTTON)
 	var audio_hover := _hovered(AUDIO_SETTINGS_BUTTON)
-	var utility_hover := menu_hover or audio_hover
-	var utility_active := more_menu_open or audio_settings_open
-	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, utility_group, 34.0, 13.0,
-			Color(1, 1, 1, 1.0 if utility_hover or utility_active else 0.84))
-	if menu_hover or more_menu_open:
-		draw_rect(MORE_MENU_BUTTON.grow(-8.0), Color(GOLD, 0.07))
-	if audio_hover or audio_settings_open:
-		draw_rect(AUDIO_SETTINGS_BUTTON.grow(-8.0), Color(TEAL, 0.07))
+	var menu_active := more_menu_open
+	var audio_active := audio_settings_open
+	if menu_hover or menu_active:
+		_draw_modern_surface(MORE_MENU_BUTTON.grow(-4.0), Color("1c3038", 0.92), Color(GOLD, 0.54), 13, 1)
+	if audio_hover or audio_active:
+		_draw_modern_surface(AUDIO_SETTINGS_BUTTON.grow(-4.0), Color("1c3038", 0.92), Color(TEAL, 0.58), 13, 1)
 	var divider_x := (MORE_MENU_BUTTON.end.x + AUDIO_SETTINGS_BUTTON.position.x) * 0.5
 	draw_line(Vector2(divider_x, utility_group.position.y + 10.0),
-			Vector2(divider_x, utility_group.end.y - 10.0), Color(GOLD, 0.42), 1.0)
+			Vector2(divider_x, utility_group.end.y - 10.0), Color("94a5ab", 0.30), 1.0)
+
 	var menu_center_x := MORE_MENU_BUTTON.get_center().x
 	for line_index in range(3):
 		var line_y := 995.0 + float(line_index) * 9.0
 		draw_line(Vector2(menu_center_x - 16.0, line_y), Vector2(menu_center_x + 16.0, line_y),
-				Color(GOLD if more_menu_open else INK, 0.96), 2.5)
-	_text(SANS, "MENU", Rect2(MORE_MENU_BUTTON.position.x + 4, 1024, MORE_MENU_BUTTON.size.x - 8, 18),
-			10, INK, HORIZONTAL_ALIGNMENT_CENTER)
+				Color(GOLD if menu_active or menu_hover else Color("c1ced1"), 0.94), 2.5)
+	_text(SANS, "MENU", Rect2(MORE_MENU_BUTTON.position.x + 4.0, 1024,
+			MORE_MENU_BUTTON.size.x - 8.0, 18.0), 10, Color("d9e0df"), HORIZONTAL_ALIGNMENT_CENTER)
 	if game.can_claim_daily():
 		draw_circle(Vector2(MORE_MENU_BUTTON.end.x - 10, MORE_MENU_BUTTON.position.y + 10), 4, Color("e8bd67"))
+
 	var audio_center := AUDIO_SETTINGS_BUTTON.get_center()
 	var audio_icon_center := Vector2(audio_center.x, AUDIO_SETTINGS_BUTTON.position.y + 22.0)
-	var audio_color := Color("f2d48c") if audio_hover or audio_settings_open else INK
+	var audio_color := Color("8cdee1") if audio_hover or audio_active else Color("c1ced1")
 	var speaker := PackedVector2Array([
 		Vector2(audio_icon_center.x - 20.0, audio_icon_center.y - 5.0),
 		Vector2(audio_icon_center.x - 12.0, audio_icon_center.y - 5.0),
@@ -1620,14 +1657,14 @@ func _draw_desktop_navigation() -> void:
 	_text(SANS, audio_label,
 			Rect2(AUDIO_SETTINGS_BUTTON.position.x + 4.0, AUDIO_SETTINGS_BUTTON.end.y - 22.0,
 					AUDIO_SETTINGS_BUTTON.size.x - 8.0, 16.0),
-			9, INK if not AudioManager.muted else Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+			9, Color("e6ad94") if AudioManager.muted else Color("d9e0df"), HORIZONTAL_ALIGNMENT_CENTER)
 	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_MORE:
-		draw_rect(MORE_MENU_BUTTON.grow(4.0), Color(TEAL, 0.96), false, 2.0)
+		_draw_modern_surface(MORE_MENU_BUTTON.grow(4.0), Color(0, 0, 0, 0), Color(TEAL, 0.96), 20, 2)
 	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_AUDIO:
-		draw_rect(AUDIO_SETTINGS_BUTTON.grow(4.0), Color(TEAL, 0.96), false, 2.0)
+		_draw_modern_surface(AUDIO_SETTINGS_BUTTON.grow(4.0), Color(0, 0, 0, 0), Color(TEAL, 0.96), 20, 2)
 	if _shell_keyboard_available():
 		_text(SANS, "TAB / SHIFT-TAB FOCUS  ·  ENTER OPEN", SHELL_KEYBOARD_HINT_RECT,
-				8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+				9, Color("98aab0"), HORIZONTAL_ALIGNMENT_CENTER)
 	if desktop_message != "":
 		_text_fit(SANS, desktop_message, Rect2(1600, 959, 270, 18), 10, 8, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	if more_menu_open:
@@ -1654,11 +1691,11 @@ func _draw_more_menu() -> void:
 		var rect := _more_menu_item_rect(index)
 		var hover := _hovered(rect)
 		var focused := more_menu_keyboard_focus and more_menu_focus_index == index
-		_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, rect, 34.0, 13.0,
-				Color(1, 1, 1, 1.0 if hover or focused else 0.82))
+		var row_fill := Color("15242d", 0.94) if not hover and not focused else Color("1d333b", 0.98)
+		var row_border := Color("647984", 0.48) if not hover and not focused else Color(GOLD, 0.70)
+		_draw_modern_surface(rect, row_fill, row_border, 13, 1)
 		if focused:
-			draw_rect(rect.grow(-5.0), Color(GOLD, 0.08))
-			draw_rect(rect.grow(-5.0), Color(GOLD, 0.9), false, 1.5)
+			_draw_modern_surface(rect.grow(-4.0), Color(0, 0, 0, 0), Color(TEAL, 0.76), 10, 1)
 		if icons[index] != null:
 			draw_texture_rect(icons[index], Rect2(rect.position + Vector2(12, 12), Vector2(38, 38)), false)
 		else:
@@ -1941,57 +1978,63 @@ func _world_route_curve(start: Vector2, finish: Vector2, bend: float) -> PackedV
 func _draw_world_routes() -> void:
 	var pulse := 1.0
 	if not game.reduced_motion:
-		pulse = 0.88 + 0.12 * sin(_atmos_t * 1.25)
+		pulse = 0.90 + 0.10 * sin(_atmos_t * 1.15)
 	for page in range(WORLD_ROUTE_LINKS.size()):
 		var marker_positions: Dictionary = {}
 		for place in WORLD_PLACES:
 			if int(place["page"]) == page:
 				marker_positions[str(place["id"])] = _world_marker_position(place)
-		var links: Array = WORLD_ROUTE_LINKS[page]
-		for link_value in links:
+		for link_value in WORLD_ROUTE_LINKS[page]:
 			var link: Dictionary = link_value
 			var from_id := str(link["from"])
 			var to_id := str(link["to"])
 			if not marker_positions.has(from_id) or not marker_positions.has(to_id):
 				continue
 			var points := _world_route_curve(
-				marker_positions[from_id], marker_positions[to_id], float(link["bend"]))
-			draw_polyline(points, Color(0.94, 0.53, 0.22, 0.14 * pulse), 13.0, true)
-			draw_polyline(points, Color(1.0, 0.68, 0.32, 0.36 * pulse), 4.5, true)
-			draw_polyline(points, Color(1.0, 0.86, 0.61, 0.78 * pulse), 1.35, true)
-
-func _draw_world_page_button(rect: Rect2, label: String, enabled: bool) -> void:
-	var hovered := enabled and _hovered(rect)
-	var alpha := 0.92 if enabled else 0.56
-	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, rect, 34.0, 13.0, Color(1, 1, 1, alpha))
-	if hovered:
-		draw_rect(rect.grow(-8.0), Color(GOLD, 0.08))
-	var label_color := GOLD if enabled else MUTED
-	if hovered:
-		label_color = INK
-	_text(SERIF_BOLD, label, Rect2(rect.position.x + 5.0, rect.position.y + 17.0,
-			rect.size.x - 10.0, 24.0), 12, label_color, HORIZONTAL_ALIGNMENT_CENTER)
+					marker_positions[from_id], marker_positions[to_id], float(link["bend"]))
+			# Keep the route readable over the painting without making the map
+			# look like a glowing wireframe.
+			draw_polyline(points, Color(0.94, 0.53, 0.22, 0.10 * pulse), 7.0, true)
+			draw_polyline(points, Color(1.0, 0.70, 0.39, 0.44 * pulse), 2.4, true)
+			draw_polyline(points, Color(1.0, 0.88, 0.68, 0.68 * pulse), 1.0, true)
 
 func _draw_world_page_controls() -> void:
+	# One segmented control shows both pages and the current page at a glance.
+	# Visual tabs stay inside their existing hit rectangles, preserving the
+	# 15px non-interactive seam and every pointer target exactly as authored.
 	var page := _world_page_index()
-	_draw_world_page_button(WORLD_PAGE_BACK, "‹  WILDS", page == 1)
-	_draw_world_page_button(WORLD_PAGE_NEXT, "SETTLEMENT  ›", page == 0)
+	var group := Rect2(WORLD_PAGE_BACK.position,
+			Vector2(WORLD_PAGE_NEXT.end.x - WORLD_PAGE_BACK.position.x, WORLD_PAGE_BACK.size.y))
+	_draw_modern_surface(group, Color("0b151e", 0.88), Color("81939c", 0.48), 18, 1)
+	var segment_rects: Array[Rect2] = [WORLD_PAGE_BACK, WORLD_PAGE_NEXT]
+	var labels := ["WILDS", "SETTLEMENT"]
+	for index in range(segment_rects.size()):
+		var hit_rect: Rect2 = segment_rects[index]
+		var selected := index == page
+		var hovered := _hovered(hit_rect)
+		var visual_rect := hit_rect.grow(-4.0)
+		if selected:
+			_draw_modern_surface(visual_rect, Color("1a3940", 0.98), Color(TEAL, 0.74), 13, 1)
+		elif hovered:
+			_draw_modern_surface(visual_rect, Color("182a33", 0.92), Color("8699a1", 0.48), 13, 1)
+		_text(SANS, labels[index], Rect2(hit_rect.position.x + 4.0, hit_rect.position.y + 19.0,
+				hit_rect.size.x - 8.0, 21.0), 12,
+				Color("e9f1ed") if selected else Color("a9b6bb"), HORIZONTAL_ALIGNMENT_CENTER)
+	var divider_x := (WORLD_PAGE_BACK.end.x + WORLD_PAGE_NEXT.position.x) * 0.5
+	draw_line(Vector2(divider_x, group.position.y + 17.0),
+			Vector2(divider_x, group.end.y - 17.0), Color("a0b0b5", 0.28), 1.0)
+	draw_line(Vector2(divider_x - 3.0, group.position.y + 24.0),
+			Vector2(divider_x + 3.0, group.position.y + 36.0), Color(TEAL, 0.78), 1.5)
+
 
 func _draw_world_page_indicator() -> void:
-	var page := _world_page_index()
-	var rect := Rect2(812, 888, 296, 50)
-	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, rect, 34.0, 13.0, Color(1, 1, 1, 0.78))
-	for page_dot in range(2):
-		var dot_center := Vector2(rect.position.x + 28.0, rect.position.y + 17.0 + float(page_dot) * 15.0)
-		var active := page_dot == page
-		draw_circle(dot_center, 5.0, Color(GOLD, 0.34 if not active else 0.92))
-		draw_circle(dot_center, 2.3, Color(INK, 0.76 if not active else 1.0))
-	var page_name := "THE WILDS" if page == 0 else "THE SETTLEMENT"
+	# Keep page context attached to its selector instead of duplicating it in a
+	# second floating card near the center of the map.
+	var group_width := WORLD_PAGE_NEXT.end.x - WORLD_PAGE_BACK.position.x
+	var rect := Rect2(WORLD_PAGE_BACK.position.x, WORLD_PAGE_BACK.end.y + 5.0, group_width, 25.0)
 	var destination_count := _world_visible_places().size()
-	_text(SERIF_BOLD, page_name, Rect2(rect.position.x + 48.0, rect.position.y + 4.0,
-			rect.size.x - 58.0, 17.0), 11, GOLD)
-	_text(SANS, "%d DESTINATIONS  ·  %d / 2  ·  DRAG TO PAN" % [destination_count, page + 1],
-			Rect2(rect.position.x + 48.0, rect.position.y + 25.0, rect.size.x - 58.0, 14.0), 9, MUTED)
+	_text(SANS, "%d DESTINATIONS  ·  %d / 2  ·  DRAG TO PAN" % [destination_count, _world_page_index() + 1],
+			rect, 10, Color("d4dddc"), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_desktop_world() -> void:
 	_draw_world_segment(WORLD_WILDS, 0)
@@ -2114,40 +2157,59 @@ func _draw_world_embers() -> void:
 
 func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
 	var featured: bool = place["id"] == "campaign"
-	var r := 72.0 if featured else 58.0
+	var radius := 68.0 if featured else 58.0
 	var hovered := _world_marker_pointer_hovered(p)
+	var accent := Color("8cdee0") if featured else Color("d9c78f")
 	if hovered:
-		var accent := GOLD if featured else Color("8fd3d1")
-		var pulse := 0.62 if game.reduced_motion else 0.48 + 0.24 * sin(_atmos_t * 2.2)
-		var halo := r + 50.0
-		draw_texture_rect(WORLD_LIGHT, Rect2(p - Vector2.ONE * halo, Vector2.ONE * halo * 2.0),
-				true, Color(accent, 0.10 + 0.07 * pulse))
-		draw_circle(p, r + 16, Color(accent, 0.12 + 0.08 * pulse))
-		var orbit_start := 0.0 if game.reduced_motion else fposmod(_atmos_t * 0.7, TAU)
-		draw_arc(p, r + 20.0, orbit_start, orbit_start + PI * 0.84, 40,
-				Color(accent, 0.56), 2.0, true)
-		draw_arc(p, r + 24.0, orbit_start + PI, orbit_start + PI * 1.78, 40,
-				Color(GOLD, 0.34), 1.4, true)
-	draw_circle(p, r + 8, Color(0.01, 0.02, 0.025, 0.65))
-	draw_circle(p, r - 2, Color("1b3034"))
-	draw_texture_rect(CIRCLE, Rect2(p - Vector2.ONE * (r + 7), Vector2.ONE * (r + 7) * 2), false)
-	draw_texture_rect(ICONS[place["id"]], Rect2(p - Vector2.ONE * r * 0.59, Vector2.ONE * r * 1.18), false)
-	var plaque := Rect2(p.x - 114, p.y + r - 1, 228, 36)
-	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, plaque, 34.0, 13.0,
-			Color(1, 1, 1, 0.98 if hovered else 0.86))
-	_text(SERIF_BOLD, place["label"], Rect2(plaque.position.x + 4.0, plaque.position.y + 8.0,
-			plaque.size.x - 8.0, 20.0), 12, GOLD if featured else INK, HORIZONTAL_ALIGNMENT_CENTER)
+		var pulse := 0.62 if game.reduced_motion else 0.50 + 0.20 * sin(_atmos_t * 2.0)
+		var halo := radius + 42.0
+		draw_texture_rect(WORLD_LIGHT,
+				Rect2(p - Vector2.ONE * halo, Vector2.ONE * halo * 2.0), false,
+				Color(accent, 0.10 + 0.06 * pulse))
+		draw_circle(p, radius + 10.0, Color(accent, 0.08 + 0.07 * pulse))
+		var orbit_start := 0.0 if game.reduced_motion else fposmod(_atmos_t * 0.56, TAU)
+		draw_arc(p, radius + 16.0, orbit_start, orbit_start + PI * 0.78, 48,
+				Color(accent, 0.62), 1.5, true)
+
+	# Modern map pins: quiet dark faces, a thin readable rim and a small accent
+	# ring on the primary Campaign destination; no heavy medallion texture.
+	draw_circle(p + Vector2(0.0, 5.0), radius + 7.0, Color(0.006, 0.012, 0.017, 0.72))
+	draw_circle(p, radius, Color("0b151d", 0.96))
+	draw_circle(p, radius - 4.0, Color("172630", 0.98))
+	draw_arc(p, radius - 1.0, 0.0, TAU, 72, Color("9aabb0", 0.48), 1.3, true)
+	if featured:
+		draw_arc(p, radius + 4.0, 0.0, TAU, 72, Color(GOLD, 0.68), 1.6, true)
+		if not game.reduced_motion:
+			draw_arc(p, radius + 8.0, _atmos_t * 0.16, _atmos_t * 0.16 + PI * 0.66,
+					48, Color(TEAL, 0.52), 1.0, true)
+	var icon_size := 62.0 if featured else 54.0
+	var icon_tint := Color("a8e4e2") if featured else Color("e0dfd3")
+	draw_texture_rect(ICONS[place["id"]],
+			Rect2(p - Vector2.ONE * icon_size * 0.5, Vector2.ONE * icon_size), false, icon_tint)
+
+	var label_rect := Rect2(p.x - 114.0, p.y + radius - 1.0, 228.0, 36.0)
+	var label_border := Color(TEAL, 0.72) if featured else Color("83949b", 0.38)
+	if hovered:
+		label_border = Color(GOLD, 0.78)
+	_draw_modern_surface(label_rect, Color("0b151e", 0.94), label_border, 10, 1)
+	var label_color := Color("e8dbb8") if featured else Color("e2e5e0")
+	if hovered:
+		label_color = Color("fff2ce")
+	_text(SERIF_BOLD, str(place["label"]),
+			Rect2(label_rect.position.x + 5.0, label_rect.position.y + 8.0,
+					label_rect.size.x - 10.0, 20.0), 12 if not featured else 13,
+			label_color, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _section_header(kicker: String, title: String, subtitle: String) -> void:
-	# Shared page plaque: illustrated gold edge, calm navy center, live text.
-	var plaque := Rect2(280, 116, 1590, 144)
-	_nine_slice(TEX_GILT, plaque, 18.0, Color(1, 1, 1, 0.76))
-	draw_rect(Rect2(295, 132, 3, 102), Color(GOLD, 0.64))
-	_text(SANS, kicker, Rect2(315, 135, 1200, 22), 12, GOLD)
-	_text(SERIF, title, Rect2(315, 168, 1300, 48), 32, INK)
-	_text(SANS, subtitle, Rect2(315, 220, 1400, 23), 14, MUTED)
-	if TEX_RULE != null:
-		draw_texture_rect(TEX_RULE, Rect2(315, 243, 460, 20), false, Color(1, 1, 1, 0.9))
+	# Shared page heading: one quiet surface and a restrained teal rule replace
+	# the old gilt plaque while leaving every page's content geometry untouched.
+	var heading := Rect2(280, 116, 1590, 144)
+	_draw_modern_surface(heading, Color("0b1720", 0.84), Color("7b9099", 0.38), 16, 1)
+	draw_rect(Rect2(295, 132, 3, 102), Color(TEAL, 0.64))
+	_text_fit(SANS, kicker, Rect2(315, 135, 1200, 22), 12, 9, Color("8bd7d9"))
+	_text_fit(SERIF_BOLD, title, Rect2(315, 168, 1300, 48), 32, 19, Color("eee4d1"))
+	_text_fit(SANS, subtitle, Rect2(315, 220, 1400, 23), 14, 10, Color("aab8bd"))
+	draw_line(Vector2(315, 252), Vector2(775, 252), Color(TEAL, 0.28), 1.0)
 
 func _dungeon_wing_rect(index: int) -> Rect2:
 	return Rect2(305, 302 + index * 143, 505, 126)
@@ -2829,6 +2891,11 @@ func _campaign_enemy_preview_texture(portrait_id: String) -> Texture2D:
 	return _lazy_texture(UNIT_PORTRAIT_DIR + portrait_id + ".png", HOLLOW_PORTRAIT)
 
 
+func _campaign_enemy_preview_role_icon(enemy: Dictionary) -> Texture2D:
+	var role := "ranged" if str(enemy.get("type", "melee")) == "ranged" else "melee"
+	return ICONS[role]
+
+
 func _campaign_enemy_preview_tile_rect(enemy_index: int, top_y: float) -> Rect2:
 	var column := enemy_index % CAMPAIGN_ENEMY_PREVIEW_COLUMNS
 	var row := int(enemy_index / CAMPAIGN_ENEMY_PREVIEW_COLUMNS)
@@ -2856,23 +2923,28 @@ func _draw_campaign_enemy_roster(
 		draw_rect(tile, Color("08131a", 0.94))
 		draw_rect(Rect2(tile.position.x, tile.position.y, 3.0, tile.size.y), Color(rarity_tint, 0.88))
 		draw_rect(tile, Color(rarity_tint, 0.55), false, 1.0)
-		var portrait_rect := Rect2(tile.position + Vector2(4.0, 3.0), Vector2(28.0, 28.0))
+		var portrait_rect := Rect2(tile.position + Vector2(4.0, 4.0), Vector2(34.0, 44.0))
 		var portrait_id := str(portrait_ids[enemy_index]) if enemy_index < portrait_ids.size() else "hollow"
 		_draw_art_cover(_campaign_enemy_preview_texture(portrait_id), portrait_rect)
 		draw_rect(portrait_rect, Color(rarity_tint, 0.76), false, 1.0)
-		var preview_text_rect := Rect2(
-				tile.position.x + 38.0, tile.position.y + 3.0, tile.size.x - 44.0, 14.0)
-		var display_name := str(enemy.get("name", "Enemy"))
 		if enemy_index == 0:
-			display_name = "L  ·  " + display_name
-		_text_fit(SANS, display_name, preview_text_rect, 12, 9, INK)
-		draw_line(Vector2(preview_text_rect.position.x, tile.position.y + 17.0),
-				Vector2(preview_text_rect.end.x, tile.position.y + 17.0), Color(rarity_tint, 0.28), 1.0, true)
-		var attack_type := "RANGED" if str(enemy.get("type", "melee")) == "ranged" else "MELEE"
-		var stat_line := "%d STR  ·  %s" % [int(enemy.get("strength", 0)), attack_type]
-		_text_fit(SANS, stat_line,
-				Rect2(preview_text_rect.position.x, tile.position.y + 19.0,
-						preview_text_rect.size.x, 12.0), 10, 9, MUTED)
+			var leader_badge := Rect2(portrait_rect.position + Vector2(2.0, 2.0), Vector2(14.0, 14.0))
+			draw_rect(leader_badge, Color("071115", 0.92))
+			draw_rect(leader_badge, Color(GOLD, 0.72), false, 1.0)
+			_text(SANS, "L", Rect2(leader_badge.position.x, leader_badge.position.y + 1.0,
+					leader_badge.size.x, 11.0), 8, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var preview_text_rect := Rect2(
+				tile.position.x + 41.0, tile.position.y + 3.0, tile.size.x - 45.0, 30.0)
+		var display_name := str(enemy.get("name", "Enemy"))
+		_text_wrap(SANS, display_name, preview_text_rect, 9, INK, 2)
+		draw_line(Vector2(preview_text_rect.position.x, tile.position.y + 33.0),
+				Vector2(preview_text_rect.end.x, tile.position.y + 33.0), Color(rarity_tint, 0.28), 1.0, true)
+		var stat_y := tile.position.y + 36.0
+		draw_texture_rect(_campaign_enemy_preview_role_icon(enemy),
+				Rect2(preview_text_rect.position.x, stat_y, 13.0, 13.0), false, Color(0.92, 0.90, 0.78))
+		_text_fit(SANS, "%d STR" % int(enemy.get("strength", 0)),
+				Rect2(preview_text_rect.position.x + 17.0, stat_y,
+						preview_text_rect.size.x - 17.0, 13.0), 9, 8, MUTED)
 
 func _draw_campaign_details(index: int) -> void:
 	var panel := CAMPAIGN_DETAIL_PANEL
@@ -3093,9 +3165,9 @@ func _deck_lineup() -> Array:
 
 
 func _deck_grid_rect(slot: int) -> Rect2:
-	# 4 columns x 2 rows of lineup cards (page coordinates).
-	var col := slot % 4
-	var row := int(slot / 4)
+	# One compact eight-card formation rail at the foot of the Deck page.
+	var col := slot % 8
+	var row := int(slot / 8)
 	return Rect2(DECK_GRID_ORIGIN + Vector2(
 			float(col) * (DECK_GRID_CARD.x + DECK_GRID_GAP.x),
 			float(row) * (DECK_GRID_CARD.y + DECK_GRID_GAP.y)), DECK_GRID_CARD)
@@ -3114,8 +3186,14 @@ func _deck_page_count(units: Array) -> int:
 	return maxi(1, ceili(float(units.size()) / float(COLL_PAGE)))
 
 
+func _deck_kind_filter_rect(index: int) -> Rect2:
+	return Rect2(DECK_KIND_ROW.position + Vector2(float(index) * DECK_FILTER_CHIP_STEP, 0.0),
+			DECK_FILTER_CHIP_SIZE)
 
 
+func _deck_attack_filter_rect(index: int) -> Rect2:
+	return Rect2(DECK_ATTACK_ROW.position + Vector2(float(index) * DECK_FILTER_CHIP_STEP, 0.0),
+			DECK_FILTER_CHIP_SIZE)
 
 
 # --- Card info window (pass-11 A): details, skill, equipment, upgrade ------
@@ -3137,27 +3215,28 @@ func _hg_close() -> Rect2:
 
 
 func _draw_window_chrome(box: Rect2, title: String, close_rect: Rect2, ornate: bool = true, bar_tint: Color = Color.WHITE) -> void:
-	# BDe window kit: plate body, gold Window_top title bar, filigree frame,
-	# CloseButton texture (instead of a plain typed cross).
-	_draw_ornate_panel(box)
-	var inset := 132.0 if ornate else 16.0
-	if ornate:
-		_nine_slice(TEX_FRAME_ORNATE, box, 132.0)
-	var bar := Rect2(box.position + Vector2(inset, 8.0), Vector2(box.size.x - inset * 2.0, 56.0))
-	draw_texture_rect_region(TEX_WINDOW_TOP, bar,
-			Rect2(0, 0, TEX_WINDOW_TOP.get_width(), TEX_WINDOW_TOP.get_height()), bar_tint)
+	# Reusable modern modal sheet: compact title row, quiet border and a clear
+	# text close button. The supplied close hit rectangle remains authoritative.
+	var panel_radius := 18 if ornate else 14
+	_draw_modern_surface(box, Color("0d1922", 0.985), Color("718791", 0.50), panel_radius, 1)
+	var header := Rect2(box.position + Vector2(1.0, 1.0), Vector2(box.size.x - 2.0, 62.0))
+	var accent := TEAL if bar_tint == Color.WHITE else bar_tint
+	_draw_modern_surface(header, Color("14232c", 0.98), Color(accent, 0.34), 14, 1)
+	draw_line(Vector2(header.position.x + 18.0, header.end.y - 1.0),
+			Vector2(header.end.x - 18.0, header.end.y - 1.0), Color(accent, 0.34), 1.0)
 	if title != "":
-		# Dark nameplate keeps the gold title legible on the gold bar.
-		var plate_w := clampf(float(title.length()) * 9.5 + 44.0, 170.0, 380.0)
-		var plate := Rect2(bar.position + Vector2(10, 8), Vector2(plate_w, 40))
-		_nine_slice(TEX_INSET, plate, 12.0)
-		var title_rect := Rect2(plate.position.x + 16, plate.position.y + 6, plate.size.x - 32, 28)
-		_text_fit(SERIF_BOLD, title, title_rect, 18, 12, GOLD)
+		var title_rect := Rect2(box.position.x + 26.0, box.position.y + 17.0,
+				box.size.x - 150.0, 30.0)
+		_text_fit(SERIF_BOLD, title, title_rect, 21, 13, INK)
 	if close_rect.size.x >= 8.0:
-		if _hovered(close_rect):
-			draw_texture_rect(TEX_GLOW_GOLD, close_rect.grow(9), false, Color(1, 0.9, 0.6, 0.4))
-		draw_texture_rect(TEX_CLOSE_BUTTON, close_rect, false)
-
+		var hovered := _hovered(close_rect)
+		_draw_modern_surface(close_rect,
+				Color("263740") if hovered else Color("19262f"),
+				Color(TEAL, 0.70) if hovered else Color("72858e", 0.52), 10, 1)
+		var center := close_rect.get_center()
+		var mark_color := Color("f0e8d9") if not hovered else Color("a5e4e5")
+		draw_line(center + Vector2(-6.0, -6.0), center + Vector2(6.0, 6.0), mark_color, 2.0, true)
+		draw_line(center + Vector2(6.0, -6.0), center + Vector2(-6.0, 6.0), mark_color, 2.0, true)
 
 func _escape_hint_rect(panel: Rect2, close_rect: Rect2) -> Rect2:
 	# Reserve a stable keycap slot left of the close affordance in modal bars.
@@ -3166,41 +3245,46 @@ func _escape_hint_rect(panel: Rect2, close_rect: Rect2) -> Rect2:
 
 func _draw_escape_hint(panel: Rect2, close_rect: Rect2) -> void:
 	var hint := _escape_hint_rect(panel, close_rect)
-	draw_rect(hint, Color("09131a", 0.96))
-	draw_rect(hint, Color(GOLD, 0.42), false, 1.0)
+	_draw_modern_surface(hint, Color("0c1720", 0.94), Color("60737e", 0.42), 9, 1)
 	var keycap := Rect2(hint.position + Vector2(5.0, 4.0), Vector2(34.0, 20.0))
-	draw_rect(keycap, Color("26363a"))
-	draw_rect(keycap, Color(GOLD, 0.48), false, 1.0)
+	_draw_modern_surface(keycap, Color("20303a"), Color(TEAL, 0.36), 5, 1)
 	_text(SANS, "ESC", Rect2(keycap.position.x, keycap.position.y + 3.0,
-			keycap.size.x, 13.0), 8, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			keycap.size.x, 13.0), 8, Color("b9e5e6"), HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "TO CLOSE", Rect2(hint.position.x + 43.0, hint.position.y + 6.0,
-			hint.size.x - 47.0, 15.0), 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			hint.size.x - 47.0, 15.0), 8, Color("aab8bd"), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _ci_equipment_panel() -> Rect2:
+	return Rect2(760, 322, 370, 374)
+
+
+func _ci_progression_panel() -> Rect2:
+	return Rect2(1145, 322, 405, 374)
 
 
 func _ci_skill_box() -> Rect2:
-	return Rect2(760, 322, 790, 140)
+	return Rect2(1161, 362, 373, 116)
 
 
 func _ci_rank_upgrade() -> Rect2:
-	return Rect2(776, 424, 380, 32)
+	return Rect2(1161, 490, 373, 42)
 
 
 func _ci_skill_upgrade() -> Rect2:
-	return Rect2(1170, 424, 380, 32)
+	return Rect2(1161, 540, 373, 42)
 
 
 func _ci_slot(i: int) -> Rect2:
-	var column := i % 3
-	var row := int(i / 3)
-	return Rect2(776.0 + float(column) * 252.0, 526.0 + float(row) * 64.0, 238.0, 58.0)
+	var column := i % 2
+	var row := int(i / 2)
+	return Rect2(776.0 + float(column) * 174.0, 388.0 + float(row) * 64.0, 166.0, 58.0)
 
 
 func _ci_relic_page_back() -> Rect2:
-	return Rect2(1420, 495, 32, 25)
+	return Rect2(1050, 338, 24, 24)
 
 
 func _ci_relic_page_next() -> Rect2:
-	return Rect2(1458, 495, 32, 25)
+	return Rect2(1080, 338, 24, 24)
 
 
 func _ci_skill_popup() -> Rect2:
@@ -3424,7 +3508,7 @@ func _draw_card_info_window() -> void:
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(0.02, 0.04, 0.05, 0.74))
 	var win := _ci_window()
-	_draw_window_chrome(win, "CARD DETAIL", _ci_close())
+	_draw_window_chrome(win, "CARD DETAILS - " + str(unit["name"]).to_upper(), _ci_close())
 	_draw_escape_hint(win, _ci_close())
 	# Left: the card itself. Artwork is fitted to the real transparent well,
 	# not the outer card bounds, so the metal frame always remains on top.
@@ -3436,6 +3520,10 @@ func _draw_card_info_window() -> void:
 	_draw_art_cover(_unit_portrait(id), portrait)
 	draw_texture_rect(frame, frame_rect, false)
 	_draw_frame_beam(frame_rect, glow, _rarity_tier(rarity))
+	var card_stats_panel := Rect2(370, 682, 380, 178)
+	_draw_modern_surface(card_stats_panel, Color("0c1820", 0.97), Color(glow, 0.42), 14, 1)
+	draw_line(Vector2(card_stats_panel.position.x + 18.0, card_stats_panel.position.y + 1.0),
+			Vector2(card_stats_panel.end.x - 18.0, card_stats_panel.position.y + 1.0), Color(glow, 0.44), 1.0)
 	_text(SANS, "STRENGTH", Rect2(400, 694, 320, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, "%d trained  \u2192  %d effective" % [int(unit["strength"]), int(game.modified_card(unit)["strength"])], Rect2(370, 714, 380, 24), 15, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "CARD RANK %d / %d  \u00b7  DRILL LEVEL %d" % [game.card_rank(id), game.CARD_RANK_MAX, game.unit_level(id) + 1], Rect2(400, 750, 320, 20), 11, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -3445,64 +3533,51 @@ func _draw_card_info_window() -> void:
 	_text(SANS, meta, Rect2(400, 780, 320, 18), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	if unit.has("family"):
 		_text(SANS, str(unit["family"]).to_upper() + " FAMILY", Rect2(400, 804, 320, 18), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "RARITY BASELINE  ·  " + game.rarity_stars(rarity),
-			Rect2(400, 826, 320, 18), 9, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "RARITY", Rect2(410, 826, 78, 18), 10, MUTED)
+	_draw_rarity_stars(Vector2(604, 835), rarity, 14.0, 3.0)
 	# Right: name, skill, equipment collection and lineup controls.
-	_text(SERIF_BOLD, str(unit["name"]), Rect2(760, 234, 790, 38), 30, INK if owned else MUTED)
+	var detail_header := Rect2(760, 222, 790, 88)
+	_draw_modern_surface(detail_header, Color("101f28", 0.96), Color("728791", 0.40), 12, 1)
+	draw_rect(Rect2(detail_header.position.x + 1.0, detail_header.position.y + 16.0,
+			3.0, detail_header.size.y - 32.0), Color(glow, 0.82))
+	_text_fit(SERIF_BOLD, str(unit["name"]), Rect2(790, 234, 604, 38), 30, 18, INK if owned else MUTED)
+	var ownership_label := "SEALED"
+	if owned:
+		ownership_label = "IN LINEUP #%d" % (game.selected.find(id) + 1) if selected else "OWNED"
+	var ownership_fill := Color("30291c", 0.94) if not owned else (Color("15373d", 0.96) if selected else Color("17262e", 0.96))
+	var ownership_border := Color(GOLD, 0.58) if not owned else (Color(TEAL, 0.72) if selected else Color("82949b", 0.52))
+	_draw_modern_surface(Rect2(1410, 236, 126, 28), ownership_fill, ownership_border, 9, 1)
+	_text_fit(SANS, ownership_label, Rect2(1414, 243, 118, 15), 10, 8,
+			Color("ecd6a6") if not owned else (Color("9fe3dc") if selected else Color("c1cccd")),
+			HORIZONTAL_ALIGNMENT_CENTER)
 	var line2 := rarity.to_upper() + "  \u00b7  " + str(unit["type"]).to_upper()
 	if unit.has("element"):
 		line2 += "  \u00b7  " + str(unit["element"]).to_upper()
 	if unit.has("family"):
 		line2 += "  \u00b7  %s FAMILY" % str(unit["family"]).to_upper()
 	_text(SANS, line2, Rect2(760, 282, 790, 18), 12, glow)
-	var sbox := _ci_skill_box()
-	_draw_box(sbox, Color("0b161b"), Color(GOLD, 0.75 if _hovered(sbox) else 0.4))
-	var skill: Dictionary = game.skill_for(unit)
-	var sname := str(skill["name"])
-	if SKILL_ICON_PATHS.has(sname):
-		var skill_icon_path: String = str(SKILL_ICON_PATHS[sname])
-		draw_texture_rect(_lazy_texture(skill_icon_path, ICONS["forge"]), Rect2(778, 344, 46, 46), false)
-	elif str(skill.get("element", "")) != "" and ICONS.has(str(skill["element"])):
-		draw_texture_rect(ICONS[str(skill["element"])], Rect2(778, 344, 46, 46), false)
-	_text(SANS, "SKILL  \u00b7  %s  ·  LEVEL %d / %d" % [sname, game.card_skill_level(id), game.CARD_SKILL_MAX_LEVEL], Rect2(842, 342, 690, 20), 13, GOLD)
-	_text(SANS, game.card_skill_effect_summary(id), Rect2(842, 370, 690, 18), 12, TEAL)
-	var pips := ""
-	for p in range(game.passive_slots(rarity)):
-		pips += "\u25cf"
-	for p in range(3 - game.passive_slots(rarity)):
-		pips += "\u25cb"
-	_text(SANS, "PASSIVE SLOTS  " + pips, Rect2(842, 404, 300, 16), 10, MUTED)
-	_text(SANS, "CLICK FOR DETAILS \u203a", Rect2(1230, 404, 306, 16), 10, GOLD if _hovered(sbox) else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	var rank_cost := game.card_rank_upgrade_cost(id)
-	var rank_label := "RANK MAX" if rank_cost < 0 else "RANK %d  \u2192  %d  ·  %d COINS" % [game.card_rank(id), game.card_rank(id) + 1, rank_cost]
-	if not owned:
-		rank_label = "OWN TO UPGRADE RANK"
-	_draw_button(_ci_rank_upgrade(), rank_label, owned and rank_cost >= 0 and game.coins >= rank_cost)
-	var skill_cost := game.card_skill_upgrade_cost(id)
-	var skill_label := "NO INNATE SKILL"
-	if game.card_has_innate_skill(id):
-		skill_label = "SKILL MAX" if skill_cost < 0 else "SKILL %d  \u2192  %d  ·  %d COINS" % [game.card_skill_level(id), game.card_skill_level(id) + 1, skill_cost]
-	if not owned:
-		skill_label = "OWN TO TRAIN SKILL"
-	_draw_button(_ci_skill_upgrade(), skill_label, owned and skill_cost >= 0 and game.coins >= skill_cost)
-	_draw_box(Rect2(760, 482, 790, 214), Color("0b161b"), Color(GOLD, 0.4))
-	_text(SANS, "EQUIPMENT COLLECTION", Rect2(776, 500, 300, 18), 12, GOLD)
+	var equipment_panel := _ci_equipment_panel()
+	_draw_box(equipment_panel, Color("0b161b"), Color(GOLD, 0.4))
+	_text(SERIF_BOLD, "EQUIPMENT COLLECTION", Rect2(776, 338, 210, 20), 13, Color("e4d5b2"))
 	var relics := _ci_owned_relics()
 	var relic_page_count := maxi(1, ceili(float(relics.size()) / float(game.MAX_ARTIFACTS_PER_CARD)))
 	card_info_artifact_page = clampi(card_info_artifact_page, 0, relic_page_count - 1)
 	var relic_page_start: int = card_info_artifact_page * int(game.MAX_ARTIFACTS_PER_CARD)
-	_text(SANS, "EQUIPPED %d / %d  ·  OWNED %d" % [game.equipped_count(id), game.MAX_ARTIFACTS_PER_CARD, relics.size()],
-			Rect2(1170, 500, 238, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text_fit(SANS, "EQUIPPED %d / %d  ·  OWNED %d" % [
+			game.equipped_count(id), game.MAX_ARTIFACTS_PER_CARD, relics.size()],
+			Rect2(776, 361, 250, 16), 10, 8, MUTED)
 	var can_relic_page_back := card_info_artifact_page > 0
 	var can_relic_page_next := card_info_artifact_page < relic_page_count - 1
 	_draw_box(_ci_relic_page_back(), Color("294044") if can_relic_page_back else Color("111b20"),
 			Color(GOLD, 0.7 if can_relic_page_back else 0.2))
 	_draw_box(_ci_relic_page_next(), Color("294044") if can_relic_page_next else Color("111b20"),
 			Color(GOLD, 0.7 if can_relic_page_next else 0.2))
-	_text(SANS, "‹", _ci_relic_page_back(), 17, GOLD if can_relic_page_back else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "›", _ci_relic_page_next(), 17, GOLD if can_relic_page_next else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "%d / %d" % [card_info_artifact_page + 1, relic_page_count],
-			Rect2(1500, 500, 36, 18), 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+			Rect2(991, 342, 52, 16), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "‹", _ci_relic_page_back(), 15, GOLD if can_relic_page_back else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "›", _ci_relic_page_next(), 15, GOLD if can_relic_page_next else MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(equipment_panel.position.x + 16.0, 382.0),
+			Vector2(equipment_panel.end.x - 16.0, 382.0), Color("91a5ab", 0.22), 1.0)
 	for i in range(game.MAX_ARTIFACTS_PER_CARD):
 		var slot := _ci_slot(i)
 		var relic_index: int = relic_page_start + i
@@ -3517,25 +3592,71 @@ func _draw_card_info_window() -> void:
 			if card_info_artifact == aid:
 				border = Color(GOLD, 0.95)
 			_draw_box(slot, Color("101a20"), border)
-			draw_texture_rect(_relic_icon(aid, ICONS["forge"]), Rect2(slot.position + Vector2(7, 7), Vector2(44, 44)), false)
-			_text_wrap(SANS, str(art.get("name", "Unknown Relic")),
-					Rect2(slot.position.x + 58, slot.position.y + 7, 170, 24), 9, INK, 2)
-			_text(SANS, ownership_line, Rect2(slot.position.x + 58, slot.position.y + 37, 170, 14),
-					8, TEAL if on_card else (GOLD if owner_id == "" else MUTED))
+			draw_texture_rect(_relic_icon(aid, ICONS["forge"]),
+					Rect2(slot.position + Vector2(5, 8), Vector2(42, 42)), false)
 			var level := int(game.upgrades.get(aid, 0))
+			var name_width := 106.0 if level == 0 else 78.0
+			_text_fit(SANS, str(art.get("name", "Unknown Relic")),
+					Rect2(slot.position.x + 52, slot.position.y + 8, name_width, 18), 11, 8, INK)
+			_text_fit(SANS, ownership_line, Rect2(slot.position.x + 52, slot.position.y + 34, 106, 14),
+					9, 7, TEAL if on_card else (GOLD if owner_id == "" else MUTED))
 			if level > 0:
-				draw_rect(Rect2(slot.end.x - 36, slot.position.y + 3, 31, 16), Color("071115", 0.92))
-				_text(SANS, "+%d" % level, Rect2(slot.end.x - 36, slot.position.y + 4, 31, 14), 8, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+				draw_rect(Rect2(slot.end.x - 27, slot.position.y + 5, 22, 16), Color("071115", 0.92))
+				_text(SANS, "+%d" % level, Rect2(slot.end.x - 27, slot.position.y + 6, 22, 14), 8, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_draw_box(slot, Color("0a1216"), Color(GOLD, 0.42 if _hovered(slot) else 0.2))
-			_text(SANS, "+", Rect2(slot.position.x + 8, slot.position.y + 9, 38, 38), 24, Color(GOLD, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
-			_text(SANS, "EMPTY", Rect2(slot.position.x + 52, slot.position.y + 10, 174, 16), 9, MUTED)
-			_text(SANS, "BUY OR FIND A RELIC", Rect2(slot.position.x + 52, slot.position.y + 30, 174, 14), 8, Color(MUTED, 0.8))
-	_text(SANS, "SELECT A RELIC TO INSPECT ITS EFFECT, SET BONUS, EQUIP AND UPGRADE OPTIONS",
-			Rect2(776, 664, 740, 16), 9, MUTED)
+			_text(SANS, "+", Rect2(slot.position.x + 5, slot.position.y + 8, 36, 38), 22, Color(GOLD, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, "EMPTY", Rect2(slot.position.x + 48, slot.position.y + 8, 108, 16), 10, MUTED)
+			_text_fit(SANS, "BUY OR FIND A RELIC", Rect2(slot.position.x + 48, slot.position.y + 30, 108, 14),
+					9, 7, Color(MUTED, 0.8))
+	_text_fit(SANS, "Inspect a relic for its effect, set bonus, and actions.",
+			Rect2(776, 590, 338, 24), 10, 8, MUTED)
+
+	var progression_panel := _ci_progression_panel()
+	_draw_box(progression_panel, Color("0b161b"), Color(GOLD, 0.4))
+	_text(SERIF_BOLD, "SKILL & PROGRESSION", Rect2(1161, 338, 373, 20), 13, Color("e4d5b2"))
+	var sbox := _ci_skill_box()
+	_draw_box(sbox, Color("101a20"), Color(GOLD, 0.75 if _hovered(sbox) else 0.4))
+	var skill: Dictionary = game.skill_for(unit)
+	var sname := str(skill["name"])
+	if SKILL_ICON_PATHS.has(sname):
+		var skill_icon_path: String = str(SKILL_ICON_PATHS[sname])
+		draw_texture_rect(_lazy_texture(skill_icon_path, ICONS["forge"]),
+				Rect2(sbox.position + Vector2(12, 14), Vector2(46, 46)), false)
+	elif str(skill.get("element", "")) != "" and ICONS.has(str(skill["element"])):
+		draw_texture_rect(ICONS[str(skill["element"])],
+				Rect2(sbox.position + Vector2(12, 14), Vector2(46, 46)), false)
+	_text_fit(SANS, "SKILL  ·  %s  ·  LEVEL %d / %d" % [
+			sname, game.card_skill_level(id), game.CARD_SKILL_MAX_LEVEL],
+			Rect2(sbox.position.x + 68, sbox.position.y + 12, 292, 20), 12, 9, GOLD)
+	_text_fit(SANS, game.card_skill_effect_summary(id),
+			Rect2(sbox.position.x + 68, sbox.position.y + 38, 292, 32), 12, 9, TEAL)
+	var pips := ""
+	for p in range(game.passive_slots(rarity)):
+		pips += "●"
+	for p in range(3 - game.passive_slots(rarity)):
+		pips += "○"
+	_text_fit(SANS, "PASSIVE SLOTS  " + pips, Rect2(sbox.position.x + 12, sbox.position.y + 86, 185, 16),
+			10, 8, MUTED)
+	_text(SANS, "DETAILS ›", Rect2(sbox.position.x + 222, sbox.position.y + 86, 138, 16),
+			10, GOLD if _hovered(sbox) else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var rank_cost := game.card_rank_upgrade_cost(id)
+	var rank_label := "RANK MAX" if rank_cost < 0 else "RANK %d  →  %d  ·  %d COINS" % [game.card_rank(id), game.card_rank(id) + 1, rank_cost]
+	if not owned:
+		rank_label = "OWN TO UPGRADE RANK"
+	_draw_button(_ci_rank_upgrade(), rank_label, owned and rank_cost >= 0 and game.coins >= rank_cost)
+	var skill_cost := game.card_skill_upgrade_cost(id)
+	var skill_label := "NO INNATE SKILL"
+	if game.card_has_innate_skill(id):
+		skill_label = "SKILL MAX" if skill_cost < 0 else "SKILL %d  →  %d  ·  %d COINS" % [game.card_skill_level(id), game.card_skill_level(id) + 1, skill_cost]
+	if not owned:
+		skill_label = "OWN TO TRAIN SKILL"
+	_draw_button(_ci_skill_upgrade(), skill_label, owned and skill_cost >= 0 and game.coins >= skill_cost)
+	_text_fit(SANS, "Rank raises strength; skill training improves its innate effect.",
+			Rect2(1161, 596, 373, 24), 11, 9, MUTED)
 	_draw_box(Rect2(760, 716, 790, 164), Color("0b161b"), Color(GOLD, 0.4))
 	if not owned:
-		_text(SANS, "SEALED \u2014 ANSWERED ONLY AT THE SUMMON RITE", Rect2(776, 738, 758, 18), 12, MUTED)
+		_text(SANS, "SEALED \u2014 AVAILABLE THROUGH THE SUMMON RITE", Rect2(776, 738, 758, 18), 12, MUTED)
 		_draw_button(_ci_lineup_summon(), "OPEN SUMMON RITE", true)
 	elif selected:
 		_text(SANS, "IN LINEUP AS #%d OF 8" % (game.selected.find(id) + 1), Rect2(776, 738, 758, 18), 13, GOLD)
@@ -3633,8 +3754,11 @@ func _draw_card_info_artifact() -> void:
 	_text(SERIF_BOLD, "+%d" % level, Rect2(box.position.x + 40, box.position.y + 258, 90, 40), 32, GOLD)
 	for p in range(game.MAX_UPGRADE):
 		var pip := Rect2(box.position.x + 140.0 + float(p) * 34.0, box.position.y + 268, 26, 26)
-		draw_rect(pip, GOLD if p < level else Color(0.16, 0.2, 0.22))
-		draw_rect(pip, Color(GOLD, 0.6), false, 1)
+		var pip_active := p < level
+		_draw_modern_surface(pip, Color("594624") if pip_active else Color("101d25"),
+				Color(GOLD, 0.78 if pip_active else 0.34), 8, 1)
+		if pip_active:
+			draw_circle(pip.get_center(), 3.0, Color("fff0c6", 0.88))
 	_text(SANS, "MAX +%d" % game.MAX_UPGRADE, Rect2(box.position.x + 260, box.position.y + 268, 300, 20), 12, MUTED)
 	draw_rect(Rect2(box.position.x + 40, box.position.y + 320, 760, 1), Color(GOLD, 0.3))
 	var set_name := str(art.get("set", ""))
@@ -3820,11 +3944,12 @@ func _deck_k(delay: float) -> float:
 	return ease(clampf((elapsed - deck_entrance - delay) / 0.3, 0.0, 1.0), -1.6)
 
 
-func _deck_push(rect: Rect2, k: float, key: String) -> bool:
-	# Pass-10 A1: hover makes the card a LITTLE BIGGER and nothing else —
-	# no tilt, no lateral shift. Eased per card; reduced motion snaps.
+func _deck_push(rect: Rect2, k: float, key: String, allow_hover: bool = true) -> bool:
+	# Pass-10 A1: actionable cards grow slightly on hover. Static profile art
+	# can opt out so it never advertises a click target it does not have.
+	# Entrance easing remains separate from that interaction cue.
 	var target := 1.0
-	if k >= 0.999 and _hovered(rect):
+	if allow_hover and k >= 0.999 and _hovered(rect):
 		target = 1.045
 	var cur := float(deck_hover_scales.get(key, 1.0))
 	cur = lerpf(cur, target, 1.0 - exp(-deck_draw_dt * 16.0))
@@ -3880,8 +4005,10 @@ func _deck_gloss(rect: Rect2) -> void:
 			Color(GOLD, 0.45), 2.0)
 
 func _draw_desktop_deck() -> void:
-	# Deck reference: a tall leader card anchors the left; the ordered lineup
-	# spans the upper-right; filters and a two-row collection sit below it.
+	# Reference-led composition: the filtered collection occupies the main
+	# left field, the fixed leader profile anchors the right rail, and the eight
+	# battle positions form a compact footer row. Input rectangles are colocated
+	# with their visible controls below.
 	var deck_backdrop := _lazy_texture(DECK_ARCHIVE_BACKDROP_PATH, WORLD_WILDS)
 	_draw_page_backdrop(deck_backdrop, false)
 	deck_draw_dt = maxf(0.001, elapsed - deck_last_draw_t) if deck_last_draw_t >= 0.0 else 0.016
@@ -3889,17 +4016,52 @@ func _draw_desktop_deck() -> void:
 	if fx != null:
 		fx.set_shimmer(Rect2(), null, false)
 
-	_draw_ornate_panel(DECK_LINEUP_HEADER, 0.96)
-	_text(SANS, "BATTLE LINEUP", Rect2(720, 125, 260, 20), 13, GOLD)
-	_text(SERIF_BOLD, "%d / 8 UNITS" % game.selected.size(),
-			Rect2(720, 143, 260, 18), 12, INK)
-	_text_fit(SANS, "BATTLE ORDER  ·  CLICK A CARD FOR DETAILS AND ACTIONS",
-			Rect2(1140, 132, 680, 20), 11, 9, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var coll := _deck_filtered_units()
+	var page_count := _deck_page_count(coll)
+	deck_page = clampi(deck_page, 0, page_count - 1)
+	var start := deck_page * COLL_PAGE
+	var sealed := 0
+	if deck_kind != "hero":
+		for unit in game.all_units():
+			if deck_filter != "all" and str(unit["type"]) != deck_filter:
+				continue
+			if not game.owned.has(str(unit["id"])):
+				sealed += 1
 
-	var hero_pushed := _deck_push(HERO_PANEL, _deck_k(0.0), "hero")
+	_draw_modern_surface(DECK_COLLECTION_PANEL, Color("09151d", 0.88), Color("748992", 0.42), 18, 1)
+	_draw_modern_surface(DECK_COLLECTION_HEADER,
+			Color("14242d", 0.98), Color("718790", 0.48), 11, 1)
+	_text(SERIF_BOLD, "COLLECTION", Rect2(218, 160, 148, 24), 15, Color("e6d6b2"))
+	_text_fit(SANS, "%d CARDS  ·  %d SEALED" % [coll.size(), sealed],
+			Rect2(374, 163, 500, 18), 11, 9, Color("aab9bd"))
+	_text(SANS, "PAGE %d / %d" % [deck_page + 1, page_count],
+			Rect2(1242, 165, 144, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_button(DECK_COLL_PAGE_BACK_RECT, "\u2039", deck_page > 0)
+	_draw_button(DECK_COLL_PAGE_NEXT_RECT, "\u203a", deck_page < page_count - 1)
+	_draw_deck_filters()
+
+	var visible_count := mini(COLL_PAGE, maxi(0, coll.size() - start))
+	for slot in range(visible_count):
+		var card_rect := _deck_coll_rect(slot)
+		var s_k := _deck_k(0.55 + 0.025 * float(slot))
+		var s_pushed := _deck_push(card_rect, s_k, "coll:" + str(coll[start + slot]["id"]))
+		_draw_coll_card(coll[start + slot], card_rect)
+		_deck_gloss(card_rect)
+		_deck_pop(s_pushed)
+
+	var hero_pushed := _deck_push(HERO_PANEL, _deck_k(0.0), "hero", false)
 	_draw_deck_hero()
-	_deck_gloss(HERO_PANEL)
 	_deck_pop(hero_pushed)
+
+	_draw_modern_surface(DECK_LINEUP_PANEL, Color("09151d", 0.88), Color("748992", 0.42), 16, 1)
+	_draw_modern_surface(DECK_LINEUP_HEADER, Color("14242d", 0.98), Color("718790", 0.44), 10, 1)
+	_text(SANS, "FORMATION", Rect2(218, 811, 220, 18), 11, Color("8bd7d9"))
+	var ready := game.deck_ready()
+	var lineup_status := ("READY FOR BATTLE  ·  %d / 8 UNITS" % game.selected.size()) if ready \
+			else ("SELECT EXACTLY EIGHT  ·  %d / 8" % game.selected.size())
+	_text_fit(SANS, lineup_status, Rect2(460, 811, 620, 18), 11, 9,
+			Color("8fd9d3") if ready else Color("e59c84"))
+	_draw_button(DECK_VIEW_CAMPAIGN_RECT, "VIEW CAMPAIGN", true)
 
 	var lineup := _deck_lineup()
 	for slot in range(8):
@@ -3912,226 +4074,217 @@ func _draw_desktop_deck() -> void:
 			_deck_gloss(rect)
 		else:
 			pushed = _deck_push(rect, k, "empty:%d" % slot)
-			draw_rect(rect, Color(0.05, 0.09, 0.11, 0.55))
-			draw_rect(rect, Color(GOLD, 0.18), false, 1)
-			_text(SANS, "+", Rect2(rect.position.x, rect.position.y + 42, rect.size.x, 42),
-					30, Color(GOLD, 0.38), HORIZONTAL_ALIGNMENT_CENTER)
-			_text(SANS, "EMPTY LINEUP SLOT", Rect2(rect.position.x + 8, rect.position.y + 95,
-					rect.size.x - 16, 18), 10, Color("7e8b88"), HORIZONTAL_ALIGNMENT_CENTER)
+			_draw_modern_surface(rect, Color("0c171e", 0.88), Color("73858d", 0.35), 10, 1)
+			draw_line(Vector2(rect.position.x + 12.0, rect.position.y + 2.0),
+					Vector2(rect.end.x - 12.0, rect.position.y + 2.0), Color("8da0a5", 0.42), 1.0)
+			_text(SANS, "+", Rect2(rect.position.x, rect.position.y + 18.0, rect.size.x, 30.0),
+					22, Color("a8b7bb", 0.62), HORIZONTAL_ALIGNMENT_CENTER)
+			_text_fit(SANS, "OPEN SLOT", Rect2(rect.position.x + 6.0, rect.position.y + 51.0,
+					rect.size.x - 12.0, 16.0), 9, 8, Color("91a2a8"), HORIZONTAL_ALIGNMENT_CENTER)
 		_deck_pop(pushed)
 
-	_draw_deck_filters()
-	var coll := _deck_filtered_units()
-	var page_count := _deck_page_count(coll)
-	deck_page = clampi(deck_page, 0, page_count - 1)
-	var start := deck_page * COLL_PAGE
-	var sealed := 0
-	if deck_kind != "hero":
-		for unit in game.all_units():
-			if deck_filter != "all" and str(unit["type"]) != deck_filter:
-				continue
-			if not game.owned.has(str(unit["id"])):
-				sealed += 1
-	_text(SANS, "COLLECTION  ·  %d CARDS  ·  %d SEALED" % [coll.size(), sealed],
-			Rect2(700, 578, 780, 20), 12, GOLD)
-	_text(SANS, "PAGE %d / %d" % [deck_page + 1, page_count],
-			Rect2(1640, 580, 86, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_draw_button(DECK_COLL_PAGE_BACK_RECT, "\u2039", deck_page > 0)
-	_draw_button(DECK_COLL_PAGE_NEXT_RECT, "\u203a", deck_page < page_count - 1)
-	var visible_count := mini(COLL_PAGE, maxi(0, coll.size() - start))
-	for slot in range(visible_count):
-		var card_rect := _deck_coll_rect(slot)
-		var s_k := _deck_k(0.55 + 0.025 * float(slot))
-		var s_pushed := _deck_push(card_rect, s_k, "coll:" + str(coll[start + slot]["id"]))
-		_draw_coll_card(coll[start + slot], card_rect)
-		_deck_gloss(card_rect)
-		_deck_pop(s_pushed)
-
-	_text(SANS, ("READY FOR BATTLE  ·  %d / 8 UNITS" % game.selected.size()) if game.deck_ready()
-			else ("SELECT EXACTLY EIGHT  ·  %d / 8" % game.selected.size()),
-			Rect2(700, 900, 800, 20), 12, GOLD if game.deck_ready() else Color("e59c84"))
-	_draw_button(DECK_VIEW_CAMPAIGN_RECT, "VIEW CAMPAIGN", true)
 	if notice != "":
-		_text_fit(SANS, notice, Rect2(180, 918, 470, 24), 12, 9, Color("e6ad94"),
+		_text_fit(SANS, notice, Rect2(202, 938, 1320, 24), 12, 9, Color("e6ad94"),
 				HORIZONTAL_ALIGNMENT_CENTER)
 
-
 func _deck_grid_earlier_rect(rect: Rect2) -> Rect2:
-	return Rect2(rect.end.x - 72.0, rect.position.y + 6.0, 30.0, 24.0)
+	return Rect2(rect.position + Vector2(102.0, 4.0), Vector2(18.0, 18.0))
 
 
 func _deck_grid_later_rect(rect: Rect2) -> Rect2:
-	return Rect2(rect.end.x - 38.0, rect.position.y + 6.0, 30.0, 24.0)
+	return Rect2(rect.position + Vector2(126.0, 4.0), Vector2(18.0, 18.0))
 
 
 func _draw_deck_card(unit: Dictionary, rect: Rect2) -> void:
-	# Wide lineup face: portrait at left, live identity/strength at right,
-	# and compact order controls in the title edge.
+	# Small formation rail cards keep identity and strength visible while the
+	# reorder arrows remain explicit, separate controls inside the same card.
 	var id: String = str(unit["id"])
 	var rarity := str(unit.get("rarity", "common"))
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
 	var hover := _hovered(rect)
-	draw_rect(rect, Color("1b3036") if hover else Color("111e25"))
-	draw_rect(rect, Color(glow, 0.26 if hover else 0.12), false, 1)
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3)), Color(glow, 0.78))
-	if hover:
-		for i in range(3, 0, -1):
-			draw_rect(rect.grow(float(i) * 2.0), Color(glow, 0.045 * float(i)))
+	_draw_modern_surface(rect, Color("172b34") if hover else Color("101c24"),
+			Color(glow, 0.72 if hover else 0.42), 9, 1)
+	draw_rect(Rect2(rect.position.x + 10.0, rect.position.y + 1.0,
+			rect.size.x - 20.0, 2.0), Color(glow, 0.66 if hover else 0.40))
 
-	var art_rect := Rect2(rect.position + Vector2(8, 27), Vector2(96, 116))
-	draw_rect(art_rect, Color("17282d"))
+	var art_rect := Rect2(rect.position + Vector2(6.0, 23.0), Vector2(44.0, 50.0))
+	_draw_modern_surface(art_rect, Color("0a151b"), Color(glow, 0.40), 5, 1)
 	_draw_portrait(unit, art_rect)
 	var frame_key := "unit-" + rarity
 	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
 	draw_texture_rect(frame, art_rect, false)
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 
-	var badge := Rect2(rect.position + Vector2(7, 6), Vector2(42, 20))
-	draw_rect(badge, Color("0a151b", 0.94))
-	draw_rect(badge, Color(GOLD, 0.66), false, 1)
+	var badge := Rect2(rect.position + Vector2(5.0, 4.0), Vector2(31.0, 16.0))
+	_draw_modern_surface(badge, Color("08141a", 0.94), Color(glow, 0.55), 6, 1)
 	_text(SANS, "#%d" % (game.selected.find(id) + 1),
-			Rect2(badge.position.x, badge.position.y + 2, badge.size.x, 16), 10, GOLD,
+			Rect2(badge.position.x, badge.position.y + 1.0, badge.size.x, 14.0), 9, glow,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	var earlier := _deck_grid_earlier_rect(rect)
 	var later := _deck_grid_later_rect(rect)
-	_draw_box(earlier, Color("2a4046") if _hovered(earlier) else Color("15252b"), Color(GOLD, 0.54))
-	_draw_box(later, Color("2a4046") if _hovered(later) else Color("15252b"), Color(GOLD, 0.54))
-	_text(SANS, "\u2039", earlier, 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "\u203a", later, 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_modern_surface(earlier, Color("172832") if _hovered(earlier) else Color("0d1920"),
+			Color("81979d", 0.52), 6, 1)
+	_draw_modern_surface(later, Color("172832") if _hovered(later) else Color("0d1920"),
+			Color("81979d", 0.52), 6, 1)
+	_text(SANS, "\u2039", earlier, 12, Color("d2d9d5"), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "\u203a", later, 12, Color("d2d9d5"), HORIZONTAL_ALIGNMENT_CENTER)
 
-	var info_x := rect.position.x + 112.0
-	var info_width := rect.size.x - 120.0
-	_text_fit(SERIF_BOLD, str(unit.get("name", "Unknown")),
-			Rect2(info_x, rect.position.y + 34, info_width, 32), 15, 11, INK)
+	var info_x := rect.position.x + 56.0
+	var info_width := rect.size.x - 62.0
+	_text_wrap(SERIF_BOLD, str(unit.get("name", "Unknown")),
+			Rect2(info_x, rect.position.y + 22.0, info_width, 27.0), 10, INK, 2)
 	var type_line := str(unit.get("type", "unit")).to_upper()
 	if unit.has("element"):
 		type_line += "  \u00b7  " + str(unit["element"]).to_upper()
 	elif unit.get("passive", "") == "regenerate":
 		type_line += "  \u00b7  REGEN +1"
-	_text_fit(SANS, type_line, Rect2(info_x, rect.position.y + 70, info_width, 18),
-			10, 8, MUTED)
-	_text(SANS, "STRENGTH", Rect2(info_x, rect.position.y + 94, info_width, 15), 9, MUTED)
-	_text(SERIF_BOLD, str(game.modified_card(unit)["strength"]),
-			Rect2(info_x, rect.position.y + 108, info_width, 24), 19, GOLD)
-	_text(SANS, rarity.to_upper(), Rect2(info_x, rect.position.y + 130, info_width, 14), 8, glow)
-
+	_text_fit(SANS, type_line, Rect2(info_x, rect.position.y + 49.0, info_width, 12.0),
+			8, 7, MUTED)
+	_text_fit(SANS, "STR %d" % int(game.modified_card(unit)["strength"]),
+			Rect2(info_x, rect.position.y + 62.0, info_width, 14.0), 11, 9, glow)
 
 func _draw_coll_card(unit: Dictionary, rect: Rect2) -> void:
-	# Landscape collection tiles keep ownership, rank value and rarity readable
-	# across a six-column grid; sealed art is still recognizable beneath a lock.
+	# Tall collection tiles make the portrait the primary scan target, with
+	# compact live identity and ownership details grouped on the lower rail.
 	var id: String = str(unit["id"])
-	var owned: bool = game.owned.has(id)
-	var selected: bool = game.selected.has(id)
+	var is_leader: bool = id == str(GAME_STATE.HERO["id"])
+	var owned: bool = game.owned.has(id) or is_leader
+	var selected: bool = game.selected.has(id) or is_leader
 	var rarity := str(unit.get("rarity", "common"))
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
 	var hover := _hovered(rect)
-	draw_rect(rect, Color("1d3238") if hover else Color("132229"))
-	draw_rect(rect, Color(GOLD, 0.85 if (hover or selected) else 0.40), false,
-			2 if (hover or selected) else 1)
-	var art_rect := Rect2(rect.position + Vector2(6, 6), Vector2(74, 112))
-	draw_rect(art_rect, Color("17282d"))
+	var edge := Color(TEAL, 0.90) if selected else Color(glow, 0.62 if hover else 0.38)
+	var fill := Color("152a33") if hover else Color("0e1b23")
+	_draw_modern_surface(rect, fill, edge, 11, 1)
+	var art_rect := Rect2(rect.position + Vector2(6.0, 6.0), Vector2(rect.size.x - 12.0, 154.0))
+	_draw_modern_surface(art_rect, Color("071119"), Color(glow, 0.42), 8, 1)
 	if id == str(GAME_STATE.HERO["id"]):
 		_draw_art_cover(HERO_PORTRAIT, art_rect)
 	else:
 		_draw_art_cover(_unit_portrait(id), art_rect)
+	var frame_key := ("hero-" if id == str(GAME_STATE.HERO["id"]) else "unit-") + rarity
+	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
+	draw_texture_rect(frame, art_rect, false)
+	if not owned:
+		draw_rect(art_rect.grow(-2.0), Color(0.02, 0.04, 0.05, 0.40))
+		draw_texture_rect(LOCK_ICON,
+				Rect2(art_rect.get_center() - Vector2(17.0, 17.0), Vector2(34.0, 34.0)), false)
+	if selected:
+		var selected_badge := Rect2(art_rect.position + Vector2(7.0, 7.0), Vector2(76.0, 20.0))
+		_draw_modern_surface(selected_badge, Color("0b3033", 0.97), Color(TEAL, 0.86), 7, 1)
+		var selected_label := "LEADER" if is_leader else "SELECTED  #%d" % (game.selected.find(id) + 1)
+		_text_fit(SANS, selected_label,
+				Rect2(selected_badge.position.x + 2.0, selected_badge.position.y + 2.0,
+						selected_badge.size.x - 4.0, 16.0), 8, 7, Color("b9eeea"),
+					HORIZONTAL_ALIGNMENT_CENTER)
 
-	var info_x := rect.position.x + 88.0
-	var info_width := rect.size.x - 96.0
+	draw_line(Vector2(rect.position.x + 10.0, rect.position.y + 166.0),
+			Vector2(rect.end.x - 10.0, rect.position.y + 166.0), Color("8da2a8", 0.24), 1.0)
+	var name_color := INK if owned else Color("a5b0b3")
 	_text_wrap(SERIF_BOLD, str(unit.get("name", "Unknown")),
-			Rect2(info_x, rect.position.y + 8, info_width, 35), 11, INK if owned else MUTED, 2)
+			Rect2(rect.position.x + 10.0, rect.position.y + 171.0, rect.size.x - 20.0, 28.0),
+			13, name_color, 2)
 	var type_line := str(unit.get("type", "unit")).to_upper()
 	if unit.has("element"):
 		type_line += "  \u00b7  " + str(unit["element"]).to_upper()
-	_text_fit(SANS, type_line, Rect2(info_x, rect.position.y + 48, info_width, 16), 9, 8, MUTED)
-	_text(SERIF_BOLD, "STR  %d" % int(game.modified_card(unit)["strength"]),
-			Rect2(info_x, rect.position.y + 68, info_width, 21), 14, GOLD if owned else MUTED)
-	_text(SANS, rarity.to_upper(), Rect2(info_x, rect.position.y + 93, info_width, 14), 8, glow)
-	if selected:
-		var badge := Rect2(art_rect.position.x + 42, rect.position.y + 4, 28, 18)
-		draw_rect(badge, Color("0d1a20", 0.94))
-		_text(SANS, "#%d" % (game.selected.find(id) + 1),
-				Rect2(badge.position.x, badge.position.y + 2, badge.size.x, 14), 9, GOLD,
-				HORIZONTAL_ALIGNMENT_CENTER)
+	elif unit.get("passive", "") == "regenerate":
+		type_line += "  \u00b7  REGEN +1"
+	_text_fit(SANS, type_line, Rect2(rect.position.x + 10.0, rect.position.y + 199.0,
+			rect.size.x - 20.0, 14.0), 9, 7, MUTED)
+	_text_fit(SERIF_BOLD, "STR  %d" % int(game.modified_card(unit)["strength"]),
+			Rect2(rect.position.x + 10.0, rect.position.y + 214.0, 94.0, 18.0),
+			13, 10, glow if owned else MUTED)
+	_text_fit(SANS, rarity.to_upper(), Rect2(rect.position.x + 108.0, rect.position.y + 216.0,
+			rect.size.x - 118.0, 14.0), 8, 7, glow, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not owned:
-		draw_rect(rect, Color(0.02, 0.04, 0.05, 0.46))
-		draw_texture_rect(LOCK_ICON,
-				Rect2(art_rect.position.x + 21, art_rect.position.y + 38, 32, 32), false)
-		_text(SANS, "SEALED", Rect2(info_x, rect.position.y + 108, info_width, 12),
-				8, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+		var sealed_badge := Rect2(rect.position.x + rect.size.x - 74.0, rect.position.y + 230.0, 64.0, 13.0)
+		_draw_modern_surface(sealed_badge, Color("25241f", 0.94), Color("b19767", 0.52), 6, 1)
+		_text(SANS, "SEALED", sealed_badge, 7, Color("d0bd98"), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
 
-
-
-
 func _draw_deck_hero() -> void:
-	# Persistent leader card: a tall portrait, live strength, and the actual
-	# Rally ability establish the first position in the battle formation.
+	# The fixed leader profile occupies the right rail, matching the reference's
+	# portrait-first hierarchy while keeping every value live from game state.
 	var rect := HERO_PANEL
-	_draw_ornate_panel(rect)
+	_draw_modern_surface(rect, Color("0b171f", 0.96), Color("899da4", 0.52), 18, 1)
 	_draw_frame_beam(rect, GOLD, _rarity_tier(str(GAME_STATE.HERO["rarity"])))
-	var title := Rect2(rect.position.x + 18, rect.position.y + 14, rect.size.x - 36, 38)
-	_draw_box(title, Color("17252b"), Color(GOLD, 0.72))
-	_text(SERIF_BOLD, "HERO  \u00b7  THE WAYFARER", title, 17, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "FIXED LEADER", Rect2(rect.position.x + 20.0, rect.position.y + 12.0,
+			rect.size.x - 40.0, 18.0), 10, Color("8bd7d9"), HORIZONTAL_ALIGNMENT_CENTER)
 
-	var art := Rect2(rect.position.x + 18, rect.position.y + 62, 270, 340)
-	draw_rect(art, Color("101820"))
-	_draw_art_cover(HERO_PORTRAIT, art)
-	draw_rect(art, Color(GOLD, 0.72), false, 2)
-	var col_x := rect.position.x + 300.0
-	var col_width := rect.size.x - 318.0
-	_text_fit(SERIF_BOLD, str(GAME_STATE.HERO["name"]).to_upper(),
-			Rect2(col_x, rect.position.y + 75, col_width, 54), 20, 14, INK)
-	_text(SANS, "LEADER  \u00b7  MELEE", Rect2(col_x, rect.position.y + 133, col_width, 24),
-			10, GOLD)
-	_text(SANS, "STRENGTH", Rect2(col_x, rect.position.y + 178, col_width, 18), 10, MUTED)
-	_text(SERIF_BOLD, str(game.modified_card(GAME_STATE.HERO)["strength"]),
-			Rect2(col_x, rect.position.y + 203, col_width, 42), 33, GOLD)
+	var art := Rect2(rect.position.x + 18.0, rect.position.y + 36.0, rect.size.x - 36.0, 318.0)
+	_draw_modern_surface(art, Color("0a141a"), Color(GOLD, 0.58), 11, 1)
+	_draw_art_cover(HERO_PORTRAIT, art.grow(-2.0))
+	var name_rect := Rect2(rect.position.x + 18.0, rect.position.y + 361.0, rect.size.x - 36.0, 32.0)
+	_text_fit(SERIF_BOLD, str(GAME_STATE.HERO["name"]).to_upper(), name_rect,
+			22, 15, Color("eee2cb"), HORIZONTAL_ALIGNMENT_CENTER)
 	var rarity := str(GAME_STATE.HERO.get("rarity", "rare"))
-	_text(SANS, rarity.to_upper(), Rect2(col_x, rect.position.y + 254, col_width, 18),
-			10, RARITY_COLORS.get(rarity, Color("c6a25d")))
-	_text_wrap(SANS, "Always leads the battle lineup.",
-			Rect2(col_x, rect.position.y + 290, col_width, 52), 11, MUTED, 3)
+	_text_fit(SANS, "LEADER  ·  MELEE  ·  " + rarity.to_upper(),
+			Rect2(rect.position.x + 20.0, rect.position.y + 394.0, rect.size.x - 40.0, 18.0),
+			10, 8, Color("a9c2c6"), HORIZONTAL_ALIGNMENT_CENTER)
 
-	var ability := Rect2(rect.position.x + 18, rect.position.y + 418, rect.size.x - 36, 138)
-	_draw_box(ability, Color("112026"), Color(GOLD, 0.44))
-	draw_texture_rect(RALLY_ICON, Rect2(ability.position.x + 12, ability.position.y + 34, 54, 54), false)
-	_text(SANS, "HERO ABILITY", Rect2(ability.position.x + 78, ability.position.y + 10,
-			ability.size.x - 92, 16), 10, MUTED)
-	_text(SERIF_BOLD, "RALLY", Rect2(ability.position.x + 78, ability.position.y + 30,
-			ability.size.x - 92, 24), 17, GOLD)
-	_text(SANS, "+3 STRENGTH FOR FOUR TURNS", Rect2(ability.position.x + 78,
-			ability.position.y + 58, ability.size.x - 92, 18), 11, INK)
-	_text_fit(SANS, "COOLDOWN 4  \u00b7  CAST AT THE START OF YOUR TURN",
-			Rect2(ability.position.x + 78, ability.position.y + 83, ability.size.x - 92, 18),
-			10, 8, MUTED)
-	_text(SANS, "FORMATION", Rect2(rect.position.x + 22, rect.position.y + 574, 190, 18), 10, MUTED)
-	_text_fit(SERIF_BOLD, "%d / 8 UNITS SELECTED" % game.selected.size(),
-			Rect2(rect.position.x + 22, rect.position.y + 598, rect.size.x - 44, 24),
-			15, 11, GOLD)
-	_text_fit(SANS, "The Wayfarer is fixed in the lead; tune the eight unit slots.",
-			Rect2(rect.position.x + 22, rect.position.y + 632, rect.size.x - 44, 42),
-			11, 9, MUTED)
+	var strength_well := Rect2(rect.position.x + 20.0, rect.position.y + 418.0, rect.size.x - 40.0, 42.0)
+	_draw_modern_surface(strength_well, Color("13242d", 0.96), Color(GOLD, 0.48), 10, 1)
+	_text(SANS, "STRENGTH", Rect2(strength_well.position.x + 14.0, strength_well.position.y + 12.0,
+			112.0, 18.0), 10, MUTED)
+	_text_fit(SERIF_BOLD, str(game.modified_card(GAME_STATE.HERO)["strength"]),
+			Rect2(strength_well.position.x + 126.0, strength_well.position.y + 4.0,
+					strength_well.size.x - 140.0, 34.0), 27, 18, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
+	var ability := Rect2(rect.position.x + 18.0, rect.position.y + 472.0, rect.size.x - 36.0, 138.0)
+	_draw_modern_surface(ability, Color("0d1a22", 0.97), Color("71868e", 0.42), 12, 1)
+	draw_texture_rect(RALLY_ICON, Rect2(ability.position.x + 12.0, ability.position.y + 38.0, 48.0, 48.0), false)
+	_text(SANS, "HERO ABILITY", Rect2(ability.position.x + 70.0, ability.position.y + 12.0,
+			ability.size.x - 84.0, 16.0), 9, MUTED)
+	_text(SERIF_BOLD, "RALLY", Rect2(ability.position.x + 70.0, ability.position.y + 32.0,
+			ability.size.x - 84.0, 24.0), 17, Color("e6d6b2"))
+	_text_fit(SANS, "+3 STRENGTH FOR FOUR TURNS", Rect2(ability.position.x + 70.0,
+			ability.position.y + 59.0, ability.size.x - 84.0, 18.0), 11, 8, INK)
+	_text_fit(SANS, "COOLDOWN 4  ·  START OF YOUR TURN",
+			Rect2(ability.position.x + 70.0, ability.position.y + 84.0,
+					ability.size.x - 84.0, 18.0), 9, 7, MUTED)
+
+	_text_wrap(SANS, "Always leads the battle lineup and inspires nearby units down the Ashen Road.",
+			Rect2(rect.position.x + 22.0, rect.position.y + 624.0, rect.size.x - 44.0, 54.0),
+			11, MUTED, 3)
+	draw_line(Vector2(rect.position.x + 22.0, rect.position.y + 730.0),
+			Vector2(rect.end.x - 22.0, rect.position.y + 730.0), Color("92a7ae", 0.24), 1.0)
+	var assigned := Rect2(rect.position.x + 20.0, rect.position.y + 750.0, rect.size.x - 40.0, 38.0)
+	_draw_modern_surface(assigned, Color("15262e", 0.96), Color("80949b", 0.46), 10, 1)
+	_text_fit(SANS, "ASSIGNED LEADER  ·  ALWAYS IN FORMATION", assigned,
+			10, 8, Color("d8dfd5"), HORIZONTAL_ALIGNMENT_CENTER)
+
+func _draw_deck_filter_chip(rect: Rect2, label: String, active: bool) -> void:
+	var hovered := _hovered(rect)
+	var fill := Color("183b40", 0.97) if active else Color("101c24", 0.88)
+	var border := Color(TEAL, 0.76) if active else Color("6e838c", 0.42)
+	var text_color := Color("dff4ef") if active else Color("aab9bd")
+	if hovered and not active:
+		fill = Color("1a3038", 0.96)
+		border = Color("8ca2a9", 0.68)
+		text_color = Color("e4ece8")
+	_draw_modern_surface(rect, fill, border, 10, 1)
+	if active:
+		draw_line(Vector2(rect.position.x + 13.0, rect.end.y - 3.0),
+				Vector2(rect.end.x - 13.0, rect.end.y - 3.0), Color(TEAL, 0.90), 2.0)
+	_text(SANS, label, rect, 11, text_color, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_deck_filters() -> void:
-	# Two filter rows under the grid (Black Deck RE): kind then attack mode.
+	# Kind and attack filters use the same compact segmented language as the
+	# shared World page switch; the authored click rectangles stay unchanged.
 	var kind_ids := ["all", "hero", "units"]
 	var kind_labels := ["ALL", "HEROES", "UNITS"]
 	var mode_ids := ["all", "melee", "ranged"]
 	var mode_labels := ["ALL", "MELEE", "RANGED"]
-	for i in range(3):
-		var chip := Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38)
-		var active: bool = deck_kind == kind_ids[i]
-		_draw_button(chip, kind_labels[i], active)
-	for i in range(3):
-		var mode_chip := Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38)
-		var mode_active: bool = deck_filter == mode_ids[i]
-		_draw_button(mode_chip, mode_labels[i], mode_active)
-	draw_line(Vector2(1095, DECK_KIND_ROW.position.y + 6), Vector2(1095, DECK_KIND_ROW.end.y - 6),
-			Color(GOLD, 0.3), 1)
-
-
+	for index in range(3):
+		var chip := _deck_kind_filter_rect(index)
+		_draw_deck_filter_chip(chip, kind_labels[index], deck_kind == kind_ids[index])
+	for index in range(3):
+		var mode_chip := _deck_attack_filter_rect(index)
+		_draw_deck_filter_chip(mode_chip, mode_labels[index], deck_filter == mode_ids[index])
+	var divider_x := (DECK_KIND_ROW.end.x + DECK_ATTACK_ROW.position.x) * 0.5
+	draw_line(Vector2(divider_x, DECK_KIND_ROW.position.y + 7.0),
+			Vector2(divider_x, DECK_KIND_ROW.end.y - 7.0), Color("9bb0b6", 0.30), 1.0)
 
 func _inventory_relics() -> Array:
 	var relics: Array = []
@@ -4208,6 +4361,39 @@ func _inventory_rarity_counts(relics: Array) -> Dictionary:
 	return counts
 
 
+func _inventory_rarity_star_count(rarity: String) -> int:
+	return clampi(GAME_STATE.RARITY_ORDER.find(rarity) + 1, 1, GAME_STATE.RARITY_ORDER.size())
+
+
+func _rarity_star_points(center: Vector2, radius: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for point_index in range(10):
+		var angle := -PI * 0.5 + PI * float(point_index) / 5.0
+		var point_radius := radius if point_index % 2 == 0 else radius * 0.46
+		points.append(center + Vector2(cos(angle), sin(angle)) * point_radius)
+	return points
+
+
+func _draw_rarity_stars(center: Vector2, rarity: String, star_size: float, star_gap: float) -> void:
+	var star_slots := GAME_STATE.RARITY_ORDER.size()
+	var star_row_width := star_size * float(star_slots) + star_gap * float(star_slots - 1)
+	var star_row_x := center.x - star_row_width * 0.5
+	var filled_star_count := _inventory_rarity_star_count(rarity)
+	for star_index in range(star_slots):
+		var star_tint: Color = Color(0.38, 0.45, 0.50, 0.68)
+		if star_index < filled_star_count:
+			star_tint = RARITY_COLORS.get(rarity, GOLD)
+		var star_center := Vector2(
+				star_row_x + float(star_index) * (star_size + star_gap) + star_size * 0.5,
+				center.y
+		)
+		var star_points := _rarity_star_points(star_center, star_size * 0.44)
+		var star_outline := star_points.duplicate()
+		star_outline.append(star_points[0])
+		draw_colored_polygon(star_points, star_tint)
+		draw_polyline(star_outline, Color("08131a", 0.94), 1.1, true)
+
+
 func _inventory_set_size(set_name: String) -> int:
 	var count := 0
 	for artifact in GAME_STATE.ARTIFACTS:
@@ -4216,15 +4402,30 @@ func _inventory_set_size(set_name: String) -> int:
 	return count
 
 
-func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
+func _inventory_ledger_row_layout(row_index: int) -> Dictionary:
 	var ledger := INVENTORY_LEDGER_RECT
-	_nine_slice_flexible(TEX_ORNATE_PANEL, ledger, 110.0, 82.0)
-	draw_rect(ledger, Color(GOLD, 0.58), false, 1.0)
 	var left := ledger.position.x + 30.0
 	var width := ledger.size.x - 60.0
-	_text(SANS, "RELIC LEDGER", Rect2(left, ledger.position.y + 18.0, width, 22.0), 14, GOLD)
-	draw_line(Vector2(left, ledger.position.y + 45.0),
-			Vector2(ledger.end.x - 24.0, ledger.position.y + 45.0), Color(GOLD, 0.42), 1.0)
+	var row_y := ledger.position.y + 57.0 + float(row_index) * 30.0
+	var value_x := left + width * 0.66
+	return {
+		"icon": Rect2(left, row_y - 1.0, 22.0, 22.0),
+		"label": Rect2(left + 30.0, row_y, width * 0.60 - 30.0, 22.0),
+		"value": Rect2(value_x, row_y - 2.0, ledger.end.x - 24.0 - value_x, 24.0),
+		"divider_y": row_y + 25.0,
+	}
+
+
+func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
+	var ledger := INVENTORY_LEDGER_RECT
+	_draw_modern_surface(ledger, Color("0b1720", 0.96), Color("82969e", 0.54), 18, 1)
+	var left := ledger.position.x + 30.0
+	var width := ledger.size.x - 60.0
+	var ledger_title_well := Rect2(left - 8.0, ledger.position.y + 10.0, 238.0, 34.0)
+	_draw_modern_surface(ledger_title_well, Color("14242d", 0.98), Color("7c929a", 0.42), 10, 1)
+	_text(SERIF_BOLD, "RELIC LEDGER", Rect2(left, ledger.position.y + 16.0, width, 26.0), 16, Color("e6d6b2"))
+	draw_line(Vector2(left, ledger.position.y + 50.0),
+			Vector2(ledger.end.x - 24.0, ledger.position.y + 50.0), Color("8fa4aa", 0.34), 1.0)
 
 	var upgrades_bought := 0
 	for upgrade_value in game.upgrades.values():
@@ -4237,24 +4438,26 @@ func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
 	]
 	for row_index in range(stat_rows.size()):
 		var row: Dictionary = stat_rows[row_index]
-		var row_y := ledger.position.y + 53.0 + float(row_index) * 27.0
-		_text(SANS, str(row["label"]), Rect2(left, row_y, width * 0.65, 20.0), 10, MUTED)
-		_text_fit(SERIF_BOLD, str(row["value"]),
-				Rect2(left + width * 0.65, row_y - 2.0, width * 0.35, 23.0), 17, 11,
+		var row_layout: Dictionary = _inventory_ledger_row_layout(row_index)
+		var icon_key := str(INVENTORY_LEDGER_ICONS[row_index])
+		draw_texture_rect(ICONS[icon_key], row_layout["icon"], false, Color(1, 1, 1, 0.92))
+		_text(SANS, str(row["label"]), row_layout["label"], 12, MUTED)
+		_text_fit(SERIF_BOLD, str(row["value"]), row_layout["value"], 20, 14,
 				GOLD if row_index == 3 else INK, HORIZONTAL_ALIGNMENT_RIGHT)
 		if row_index < stat_rows.size() - 1:
-			draw_line(Vector2(left, row_y + 22.0), Vector2(ledger.end.x - 24.0, row_y + 22.0),
+			draw_line(Vector2(left, float(row_layout["divider_y"])),
+					Vector2(ledger.end.x - 24.0, float(row_layout["divider_y"])),
 					Color(INK, 0.22), 1.0)
 
 	var completion := float(relics.size()) / float(maxi(1, GAME_STATE.ARTIFACTS.size()))
-	var completion_track := Rect2(left, ledger.position.y + 162.0, width, 6.0)
+	var completion_track := Rect2(left, ledger.position.y + 178.0, width, 6.0)
 	draw_rect(completion_track, Color("081318"))
 	if completion > 0.0:
 		draw_rect(Rect2(completion_track.position,
 				Vector2(completion_track.size.x * completion, completion_track.size.y)), GOLD)
 	draw_rect(completion_track, Color(GOLD, 0.42), false, 1.0)
 
-	_text(SANS, "RARITY DISTRIBUTION", Rect2(left, ledger.position.y + 180.0, width, 18.0), 10, MUTED)
+	_text(SANS, "RARITY DISTRIBUTION", Rect2(left, ledger.position.y + 197.0, width, 20.0), 13, MUTED)
 	var rarity_counts := _inventory_rarity_counts(relics)
 	var largest_bucket := 1
 	for rarity in GAME_STATE.RARITY_ORDER:
@@ -4266,22 +4469,25 @@ func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
 		var rarity := str(GAME_STATE.RARITY_ORDER[rarity_index])
 		var tint: Color = RARITY_COLORS.get(rarity, GOLD)
 		var cell_x := left + float(rarity_index) * (rarity_cell_width + rarity_gap)
-		_text_fit(SANS, rarity.to_upper(), Rect2(cell_x, ledger.position.y + 203.0,
-				rarity_cell_width, 15.0), 9, 7, tint, HORIZONTAL_ALIGNMENT_CENTER)
-		var count_track := Rect2(cell_x + 3.0, ledger.position.y + 225.0, rarity_cell_width - 6.0, 5.0)
+		draw_texture_rect(STAR_ICON, Rect2(cell_x + 5.0, ledger.position.y + 220.0, 18.0, 18.0),
+				false, Color(tint, 0.92))
+		_text_fit(SANS, rarity.to_upper(), Rect2(cell_x + 26.0, ledger.position.y + 220.0,
+				rarity_cell_width - 28.0, 18.0), 12, 9, tint)
+		var count_track := Rect2(cell_x + 3.0, ledger.position.y + 242.0, rarity_cell_width - 6.0, 6.0)
 		draw_rect(count_track, Color(tint, 0.18))
 		var count_ratio := float(rarity_counts.get(rarity, 0)) / float(largest_bucket)
 		if count_ratio > 0.0:
 			draw_rect(Rect2(count_track.position,
 					Vector2(count_track.size.x * count_ratio, count_track.size.y)), tint)
 		_text(SERIF_BOLD, str(rarity_counts.get(rarity, 0)),
-				Rect2(cell_x, ledger.position.y + 234.0, rarity_cell_width, 19.0),
-				12, INK, HORIZONTAL_ALIGNMENT_CENTER)
+				Rect2(cell_x, ledger.position.y + 251.0, rarity_cell_width, 22.0),
+				14, INK, HORIZONTAL_ALIGNMENT_CENTER)
 
-	draw_line(Vector2(left, ledger.position.y + 254.0),
-			Vector2(ledger.end.x - 24.0, ledger.position.y + 254.0), Color(GOLD, 0.34), 1.0)
+	draw_line(Vector2(left, ledger.position.y + 277.0),
+			Vector2(ledger.end.x - 24.0, ledger.position.y + 277.0), Color(GOLD, 0.34), 1.0)
+	draw_texture_rect(ICONS["forge"], Rect2(left, ledger.position.y + 285.0, 22.0, 22.0), false)
 	_text(SANS, "SET BONUS PROGRESS  ·  SELECTED CARD",
-			Rect2(left, ledger.position.y + 267.0, width, 18.0), 10, MUTED)
+			Rect2(left + 30.0, ledger.position.y + 286.0, width - 30.0, 20.0), 12, MUTED)
 	var set_progress: Dictionary = game.set_progress(card_id)
 	var set_name := _inventory_card_set(card_id, relics)
 	var progress: Dictionary = set_progress.get(set_name, {})
@@ -4305,8 +4511,8 @@ func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
 		set_value_label = "%s  ·  MAX BONUS +%d%%  ·  %d PIECES" % [
 			set_display_name, bonus_pct, pieces]
 	_text_fit(SERIF_BOLD, set_value_label,
-			Rect2(left, ledger.position.y + 294.0, width, 24.0), 15, 10, INK)
-	var set_track := Rect2(left, ledger.position.y + 327.0, width, 12.0)
+			Rect2(left, ledger.position.y + 312.0, width, 24.0), 17, 12, INK)
+	var set_track := Rect2(left, ledger.position.y + 344.0, width, 12.0)
 	draw_rect(set_track, Color("081318"))
 	var set_ratio := clampf(float(pieces) / float(progress_target), 0.0, 1.0)
 	if set_ratio > 0.0:
@@ -4317,22 +4523,22 @@ func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
 	if set_effect == "":
 		set_effect = "Equip matching relics to unlock the set effect."
 	_text_fit(SANS, set_effect,
-			Rect2(left, ledger.position.y + 349.0, width, 20.0), 11, 9, TEAL)
+			Rect2(left, ledger.position.y + 366.0, width, 24.0), 12, 10, TEAL)
 	_text_fit(SANS, "%d EQUIPPED RELICS  ·  %d UPGRADES BOUGHT" % [
 			game.equipped_count(card_id), upgrades_bought],
-			Rect2(left, ledger.position.y + 421.0, width, 18.0),
-			9, 8, GOLD)
+			Rect2(left, ledger.position.y + 424.0, width, 20.0),
+			11, 9, GOLD)
 
 
 func _draw_desktop_inventory() -> void:
 	_draw_page_backdrop(_lazy_texture(ARTIFACT_ARCHIVE_BG_PATH, WORLD_WILDS), false)
 	var header_left := INVENTORY_HEADER_LEFT
-	_text(SANS, "ARTIFACT COLLECTION", Rect2(header_left, 99.0, 650.0, 20.0), 12, GOLD)
-	_text(SERIF, "Equip your cards", Rect2(header_left, 130.0, 1050.0, 48.0), 32, INK)
-	_text_fit(SANS, "Each relic has a named ability and rarity. Equip matching pieces to unlock set bonuses.",
-			Rect2(header_left + 3.0, 189.0, 1690.0, 24.0), 14, 11, MUTED)
+	_text(SANS, "ARTIFACT COLLECTION", Rect2(header_left, 99.0, 650.0, 20.0), 12, Color("8bd7d9"))
+	_text(SERIF_BOLD, "EQUIP YOUR CARDS", Rect2(header_left, 130.0, 1050.0, 48.0), 32, Color("eee4d1"))
+	_text_fit(SANS, "Stars mark each relic’s rarity. Equip matching pieces to unlock set bonuses.",
+			Rect2(header_left + 3.0, 189.0, 1690.0, 24.0), 14, 11, Color("aab8bd"))
 	draw_line(Vector2(header_left, 221.0), Vector2(INVENTORY_FOOTER.end.x, 221.0),
-			Color(GOLD, 0.46), 1.0)
+			Color("8fa3aa", 0.34), 1.0)
 
 	var cards := _inventory_cards()
 	if cards.is_empty():
@@ -4341,10 +4547,11 @@ func _draw_desktop_inventory() -> void:
 	var card: Dictionary = cards[inventory_card_index]
 	var card_id := str(card["id"])
 	var selector := Rect2(205.0, 245.0, 1775.0, 100.0)
-	_draw_ornate_panel(selector, 0.97)
-	draw_rect(selector, Color(GOLD, 0.54), false, 1.0)
+	_draw_modern_surface(selector, Color("101f28", 0.96), Color("7c9299", 0.52), 16, 1)
+	draw_rect(Rect2(selector.position.x + 16.0, selector.position.y + 1.0,
+			selector.size.x - 32.0, 2.0), Color(TEAL, 0.34))
 	_draw_button(INVENTORY_CARD_SELECT_PREVIOUS, "‹", false)
-	_draw_portrait(card, Rect2(338.0, 254.0, 70.0, 82.0))
+	_draw_portrait(card, INVENTORY_SELECTED_PORTRAIT_RECT)
 	_text_fit(SERIF_BOLD, str(card.get("name", "Unknown")),
 			Rect2(430.0, 257.0, 930.0, 32.0), 23, 16, INK)
 	var modified_card: Dictionary = game.modified_card(card)
@@ -4363,7 +4570,7 @@ func _draw_desktop_inventory() -> void:
 	var page_relics: Array = relics.slice(page_start, page_end)
 	if page_relics.is_empty():
 		var empty_collection := Rect2(INVENTORY_CARD_ORIGIN, Vector2(1020.0, INVENTORY_CARD_SIZE.y))
-		_draw_ornate_panel(empty_collection, 0.84)
+		_draw_modern_surface(empty_collection, Color("0b171f", 0.86), Color("758992", 0.38), 16, 1)
 		_text(SERIF_BOLD, "NO RELICS RECOVERED",
 				Rect2(empty_collection.position.x + 40.0, empty_collection.position.y + 190.0,
 						empty_collection.size.x - 80.0, 36.0), 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -4379,18 +4586,16 @@ func _draw_desktop_inventory() -> void:
 		var equipped := owner == card_id
 		var rarity := str(item.get("rarity", "common"))
 		var rarity_tint: Color = RARITY_COLORS.get(rarity, GOLD)
-		_nine_slice_flexible(TEX_ORNATE_PANEL, rect, 76.0, 70.0)
-		draw_rect(rect, Color(rarity_tint, 0.9 if equipped else 0.56), false, 1.4)
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 6.0)), Color(rarity_tint, 0.84))
-		_text(SANS, game.rarity_stars(rarity),
-				Rect2(rect.position.x + 12.0, rect.position.y + 11.0, rect.size.x - 24.0, 20.0),
-				14, rarity_tint, HORIZONTAL_ALIGNMENT_CENTER)
+		var card_border := Color(TEAL, 0.82) if equipped else (Color(GOLD, 0.58) if owner != "" else Color(rarity_tint, 0.48))
+		_draw_modern_surface(rect, Color("0d1a22", 0.98), card_border, 14, 1)
+		draw_rect(Rect2(rect.position.x + 16.0, rect.position.y + 1.0,
+				rect.size.x - 32.0, 3.0), Color(rarity_tint, 0.80))
+		_draw_rarity_stars(Vector2(rect.get_center().x, rect.position.y + 18.0), rarity, 18.0, 3.0)
 		var icon_rect := Rect2(rect.position + Vector2(88.0, 39.0), Vector2(140.0, 145.0))
-		draw_rect(icon_rect.grow(10.0), Color("08131a", 0.86))
-		draw_rect(icon_rect.grow(10.0), Color(rarity_tint, 0.48), false, 1.0)
+		_draw_modern_surface(icon_rect.grow(10.0), Color("09151c", 0.88), Color(rarity_tint, 0.46), 12, 1)
 		draw_texture_rect(_relic_icon(id, ICONS["forge"]), icon_rect, false)
 		var nameplate := Rect2(rect.position.x + 12.0, rect.position.y + 187.0, rect.size.x - 24.0, 50.0)
-		_nine_slice_flexible(TEX_GILT, nameplate, 34.0, 18.0)
+		_draw_modern_surface(nameplate, Color("14242d", 0.98), Color(rarity_tint, 0.48), 10, 1)
 		_text_fit(SERIF_BOLD, "%s  +%d" % [str(item.get("name", "Relic")), level],
 				Rect2(nameplate.position.x + 8.0, nameplate.position.y + 7.0,
 						nameplate.size.x - 16.0, 34.0), 20, 12, INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -4403,14 +4608,19 @@ func _draw_desktop_inventory() -> void:
 			bonus = game.artifact_effect_label(item, level)
 		_text_fit(SANS, "%s  ·  %s" % [str(item.get("ability", "")), bonus],
 				Rect2(rect.position.x + 14.0, rect.position.y + 244.0, rect.size.x - 28.0, 20.0),
-				11, 9, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+				13, 10, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		var owner_label := "UNEQUIPPED"
 		if owner != "":
 			var owner_name := str(game.card_by_id(owner).get("name", "Unknown")).to_upper()
 			owner_label = "EQUIPPED: " + owner_name
+		var owner_badge := Rect2(rect.position.x + 14.0, rect.position.y + 268.0, rect.size.x - 28.0, 22.0)
+		var owner_badge_fill := Color("14343a", 0.92) if equipped else Color("101d25", 0.92)
+		var owner_badge_border := Color(TEAL, 0.60) if equipped else (Color(GOLD, 0.44) if owner != "" else Color("70838c", 0.30))
+		_draw_modern_surface(owner_badge, owner_badge_fill, owner_badge_border, 8, 1)
+		var owner_badge_color := Color("a0ded8") if equipped else (Color("dfc68e") if owner != "" else MUTED)
 		_text_fit(SANS, owner_label,
-				Rect2(rect.position.x + 14.0, rect.position.y + 270.0, rect.size.x - 28.0, 18.0),
-				10, 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+				Rect2(owner_badge.position.x + 4.0, owner_badge.position.y + 3.0, owner_badge.size.x - 8.0, 16.0),
+				11, 9, owner_badge_color, HORIZONTAL_ALIGNMENT_CENTER)
 		var set_name := str(item.get("set", ""))
 		var set_progress: Dictionary = game.set_progress(card_id).get(set_name, {})
 		var pieces := int(set_progress.get("pieces", 0))
@@ -4422,12 +4632,12 @@ func _draw_desktop_inventory() -> void:
 			set_label += "  ·  +%d%%" % bonus_pct
 		_text_fit(SANS, set_label,
 				Rect2(rect.position.x + 14.0, rect.position.y + 296.0, rect.size.x - 28.0, 18.0),
-				9, 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+				11, 9, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		var set_ability := str(game.set_ability_label(set_name, pieces))
 		if set_ability != "":
 			_text_fit(SANS, set_ability,
 					Rect2(rect.position.x + 14.0, rect.position.y + 316.0, rect.size.x - 28.0, 16.0),
-					8, 7, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+					10, 8, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 		var set_track := Rect2(rect.position.x + 34.0, rect.position.y + 340.0, rect.size.x - 68.0, 4.0)
 		draw_rect(set_track, Color("081318"))
 		var set_fill := Rect2(set_track.position,
@@ -4444,8 +4654,7 @@ func _draw_desktop_inventory() -> void:
 		_draw_button(_inventory_upgrade_rect(i), upgrade_label, upgrade_available)
 
 	_draw_inventory_ledger(relics, card_id)
-	_draw_ornate_panel(INVENTORY_FOOTER, 0.96)
-	draw_rect(INVENTORY_FOOTER, Color(GOLD, 0.50), false, 1.0)
+	_draw_modern_surface(INVENTORY_FOOTER, Color("101e27", 0.97), Color("7e939b", 0.48), 14, 1)
 	draw_texture_rect(ICONS["gold"], Rect2(230.0, 902.0, 36.0, 36.0), false)
 	_text_fit(SERIF_BOLD, "%d COINS" % game.coins,
 			Rect2(276.0, 906.0, 280.0, 26.0), 17, 12, GOLD)
@@ -5171,11 +5380,42 @@ func _draw_desktop_battle() -> void:
 
 func _battle_slot_rect(side: String, slot: int) -> Rect2:
 	# Fixed 3x2 grid per side; our side always LEFT (pass-10 B1).
+	# The shorter rows leave a clean, fully visible reserve lane above the footer.
 	var cols: Array = [170.0, 430.0, 690.0] if side == "player" else [1250.0, 1510.0, 1770.0]
-	var rows: Array = [175.0, 545.0]
+	var rows: Array = [175.0, BATTLE_SECOND_ROW_Y]
 	var col := slot % 3
 	var row := 0 if slot < 3 else 1
-	return Rect2(float(cols[col]), float(rows[row]), 240.0, 330.0)
+	return Rect2(float(cols[col]), float(rows[row]), 240.0, BATTLE_CARD_HEIGHT)
+
+
+func _battle_reserve_count_rect(side: String) -> Rect2:
+	var strip_x := 170.0 if side == "player" else 1806.0
+	return Rect2(strip_x, BATTLE_RESERVE_COUNT_Y, 204.0, 30.0)
+
+
+func _battle_reserve_icon_rect(side: String, index: int) -> Rect2:
+	var strip_x := 170.0 if side == "player" else 1806.0
+	return Rect2(strip_x + float(index) * BATTLE_RESERVE_ICON_STEP, BATTLE_RESERVE_ICON_Y,
+			BATTLE_RESERVE_ICON_SIZE.x, BATTLE_RESERVE_ICON_SIZE.y)
+
+
+func _battle_enemy_portrait_id(card: Dictionary) -> String:
+	# Keep campaign identity and combat data authoritative; project biome-specific
+	# roster portraits only into the battle draw layer so enemy art is not cloned.
+	var authored_portrait := str(card.get("portrait", ""))
+	if authored_portrait != "" and authored_portrait != "hollow":
+		return authored_portrait
+	if battle_arena_tier >= 0 or battle_dungeon_id != "":
+		return authored_portrait
+	var enemy_index := -1
+	var enemy_name := str(card.get("name", ""))
+	for i in range(battle.enemy_roster.size()):
+		if str(battle.enemy_roster[i].get("name", "")) == enemy_name:
+			enemy_index = i
+			break
+	if enemy_index < 0:
+		return authored_portrait
+	return _campaign_enemy_preview_portrait_id(stage_index, enemy_index, battle.enemy_roster)
 
 
 func _draw_battle_empty_slot(rect: Rect2) -> void:
@@ -5188,15 +5428,15 @@ func _draw_battle_empty_slot(rect: Rect2) -> void:
 
 func _draw_battle_reserves() -> void:
 	# Three reserve cards per side as small icons with the count above them.
+	# The lane is kept below the compact 3x2 field and fully above navigation.
 	for side in ["player", "enemy"]:
 		var reserve: Array = battle.player_reserve if side == "player" else battle.enemy_reserve
-		var strip_x := 170.0 if side == "player" else 1806.0
 		var tint := GOLD if side == "player" else Color("df9d8b")
 		# The count sits ABOVE the card icons (pass-10 Q1).
-		_text(SERIF_BOLD, str(reserve.size()), Rect2(strip_x, 856, 204, 30), 22, tint,
+		_text(SERIF_BOLD, str(reserve.size()), _battle_reserve_count_rect(side), 22, tint,
 				HORIZONTAL_ALIGNMENT_CENTER)
 		for i in range(3):
-			var rect := Rect2(strip_x + i * 72.0, 892.0, 60.0, 84.0)
+			var rect := _battle_reserve_icon_rect(side, i)
 			if i >= reserve.size():
 				draw_rect(rect, Color(0.05, 0.09, 0.10, 0.4))
 				draw_rect(rect, Color(GOLD, 0.14), false, 1)
@@ -5206,7 +5446,8 @@ func _draw_battle_reserves() -> void:
 			draw_rect(rect, Color("14242a"))
 			draw_rect(rect.grow(-2), Color(glow, 0.75), false, 1)
 			var mini_art := Rect2(rect.position.x + 5, rect.position.y + 6, 50, 44)
-			_draw_portrait(unit, mini_art)
+			var portrait_override := _battle_enemy_portrait_id(unit) if side == "enemy" else ""
+			_draw_portrait(unit, mini_art, portrait_override)
 			_text(SANS, str(unit["name"]), Rect2(rect.position.x + 2, rect.position.y + 53,
 					rect.size.x - 4, 14), 8, INK, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, str(unit["strength"]), Rect2(rect.position.x + 2, rect.position.y + 66,
@@ -5304,12 +5545,8 @@ func _play_battle_damage_sound(event: Dictionary) -> void:
 	AudioManager.play_sfx(sound_id, randf_range(0.96, 1.04))
 
 func _update_nav_slab(delta: float) -> void:
-	# One moving slab (oil-ui tab rule): the indicator chases the active item.
-	var target_x := _nav_rect(0).position.x
-	for i in range(NAV_ITEMS.size()):
-		if str(NAV_ITEMS[i]["id"]) == modal:
-			target_x = _nav_rect(i).position.x
-			break
+	# The indicator follows the parent destination for secondary pages too.
+	var target_x := _nav_rect(_shell_current_navigation_index()).position.x
 	if nav_slab_x < 0.0:
 		nav_slab_x = target_x
 	if game.reduced_motion:
@@ -5324,7 +5561,6 @@ func _update_nav_slab(delta: float) -> void:
 		nav_slab_x = float(native_slab_spring.value())
 	else:
 		nav_slab_x = lerpf(nav_slab_x, target_x, 1.0 - exp(-delta * 14.0))
-
 
 func _update_bg_pan(delta: float) -> void:
 	# Backdrop parallax: the background travels with the wipe so screens feel
@@ -5763,16 +5999,24 @@ func _build_battle_arena() -> void:
 	battle_arena.add_child(scene_root)
 	battle_arena_spin = Node3D.new()
 	scene_root.add_child(battle_arena_spin)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color("35474d")
+	stone.metallic = 0.10
+	stone.roughness = 0.88
 	var pedestal = load("res://assets/production/models/octagonal-pedestal-blockout.glb")
 	if pedestal is PackedScene:
 		var instance: Node = (pedestal as PackedScene).instantiate()
 		if instance is Node3D:
 			var pedestal_3d := instance as Node3D
 			scene_root.add_child(pedestal_3d)
+			for part in pedestal_3d.find_children("*", "MeshInstance3D", true, false):
+				var mesh_part := part as MeshInstance3D
+				if mesh_part != null:
+					mesh_part.material_override = stone
 			var bounds := _node_bounds(pedestal_3d)
 			var longest: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
 			if longest > 0.001:
-				var factor := 5.0 / longest
+				var factor := 3.8 / longest
 				pedestal_3d.scale = Vector3.ONE * factor
 				bounds = _node_bounds(pedestal_3d)
 				pedestal_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
@@ -5785,11 +6029,8 @@ func _build_battle_arena() -> void:
 		fallback_mesh.bottom_radius = 3.6
 		fallback_mesh.height = 1.2
 		fallback.mesh = fallback_mesh
+		fallback.material_override = stone
 		scene_root.add_child(fallback)
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("1b2b33")
-	stone.metallic = 0.25
-	stone.roughness = 0.8
 	# Faction rings, floating above the duel and counter-rotating.
 	var ring_material_a := StandardMaterial3D.new()
 	ring_material_a.albedo_color = Color("2ee6d6", 0.85)
@@ -5844,7 +6085,7 @@ func _build_battle_arena() -> void:
 	_begin_light_group(0)
 	var key_light := _make_directional_light(Color("9fd7ea"), 1.15, Vector3(-55, -25, 0))
 	scene_root.add_child(key_light)
-	var warm_fill := _make_omni_light(Color("ff9f5a"), 26.0, 26.0, Vector3(0, 4.5, 6))
+	var warm_fill := _make_omni_light(Color("ff9f5a"), 8.0, 22.0, Vector3(0, 4.5, 6))
 	scene_root.add_child(warm_fill)
 
 func _ring_mesh(radius: float, thickness: float) -> TorusMesh:
@@ -5853,218 +6094,44 @@ func _ring_mesh(radius: float, thickness: float) -> TorusMesh:
 	torus.outer_radius = radius + thickness
 	return torus
 
-func _summon_ring_layout(banner_id: String) -> Array:
-	# Four authored orbital arrangements keep the shared 3D gate recognizable
-	# while giving each tier a distinct silhouette and motion rhythm.
-	match banner_id:
-		"azure":
-			return [
-				{"radius": 1.24, "width": 0.055, "position": Vector3(0, 0.94, 0.15), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": -0.16},
-				{"radius": 0.98, "width": 0.040, "position": Vector3(0, 0.94, 0.06), "rotation": Vector3(PI * 0.5, 0.74, 0.12), "axis": Vector3(0, 0, 1), "speed": 0.24},
-				{"radius": 1.72, "width": 0.045, "position": Vector3(0, -0.72, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.10},
-				{"radius": 0.86, "width": 0.035, "position": Vector3(0, 1.52, 0.05), "rotation": Vector3(PI * 0.5, -0.62, 0), "axis": Vector3(0, 0, 1), "speed": -0.30},
-			]
-		"violet":
-			return [
-				{"radius": 1.26, "width": 0.065, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.24},
-				{"radius": 1.05, "width": 0.040, "position": Vector3(0, 0.94, 0.05), "rotation": Vector3(PI * 0.5, 0.96, 0), "axis": Vector3(0, 0, 1), "speed": -0.38},
-				{"radius": 0.82, "width": 0.032, "position": Vector3(0, 0.94, -0.02), "rotation": Vector3(PI * 0.5, -0.52, 0), "axis": Vector3(0, 0, 1), "speed": 0.46},
-				{"radius": 1.68, "width": 0.042, "position": Vector3(0, -0.74, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": -0.18},
-			]
-		"rainbow":
-			return [
-				{"radius": 1.30, "width": 0.060, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.22},
-				{"radius": 1.16, "width": 0.045, "position": Vector3(0, 0.94, 0.08), "rotation": Vector3(PI * 0.5, 1.02, 0), "axis": Vector3(0, 0, 1), "speed": -0.34},
-				{"radius": 0.98, "width": 0.038, "position": Vector3(0, 0.94, 0.02), "rotation": Vector3(PI * 0.5, -1.02, 0), "axis": Vector3(0, 0, 1), "speed": 0.48},
-				{"radius": 1.78, "width": 0.050, "position": Vector3(0, -0.73, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.26},
-			]
-		_:
-			return [
-				{"radius": 1.18, "width": 0.055, "position": Vector3(0, 0.94, 0.14), "rotation": Vector3(PI * 0.5, 0, 0), "axis": Vector3(0, 0, 1), "speed": 0.18},
-				{"radius": 0.94, "width": 0.036, "position": Vector3(0, 0.94, 0.04), "rotation": Vector3(PI * 0.5, 0.44, 0), "axis": Vector3(0, 0, 1), "speed": -0.26},
-				{"radius": 1.72, "width": 0.040, "position": Vector3(0, -0.72, 0), "rotation": Vector3(0, 0, 0), "axis": Vector3(0, 1, 0), "speed": 0.14},
-				{"radius": 1.08, "width": 0.032, "position": Vector3(0, -0.62, 0.04), "rotation": Vector3(0.25, 0.0, 0.38), "axis": Vector3(0, 1, 0), "speed": -0.11},
-			]
-
-
-func _summon_anchor_mesh(shape: String) -> Mesh:
-	match shape:
-		"crystal":
-			var crystal := CylinderMesh.new()
-			crystal.top_radius = 0.015
-			crystal.bottom_radius = 0.12
-			crystal.height = 0.38
-			crystal.radial_segments = 6
-			return crystal
-		"rune":
-			var rune := TorusMesh.new()
-			rune.inner_radius = 0.038
-			rune.outer_radius = 0.085
-			return rune
-		"prism":
-			var prism := BoxMesh.new()
-			prism.size = Vector3(0.18, 0.26, 0.10)
-			return prism
-		_:
-			var orb := SphereMesh.new()
-			orb.radius = 0.13
-			orb.height = 0.26
-			return orb
-
-
 func _apply_summon_portal_profile() -> void:
 	var profile := _summon_portal_profile()
 	var accent := Color(str(profile.get("accent", "78ce9b")))
 	var secondary := Color(str(profile.get("secondary", "66c9e8")))
 	var rarity := _summon_portal_rarity_for_banner(summon_banner)
-	if summon_portal_arch_rarity != rarity:
-		summon_portal_front_z = _install_summon_portal_arch(rarity)
-		if summon_portal_core != null:
-			summon_portal_core.position.z = summon_portal_front_z + SUMMON_CORE_FORWARD_OFFSET
-		if summon_gate != null:
-			var vortex_disc := summon_gate.get_node_or_null("VortexDisc") as MeshInstance3D
-			if vortex_disc != null:
-				vortex_disc.position.z = summon_portal_front_z
-			for cap_node in summon_portal_cap_nodes:
-				cap_node.position.z = summon_portal_front_z + 0.10
-			if summon_motes != null:
-				summon_motes.position.z = summon_portal_front_z + 0.24
-			if summon_sparks != null:
-				summon_sparks.position.z = summon_portal_front_z + 0.32
-	if summon_gate != null:
-		summon_gate.rotation.y = 0.0
-	if summon_portal_core != null:
-		_style_summon_core(summon_portal_core, profile)
-	var layouts := _summon_ring_layout(summon_banner)
-	for i in range(summon_portal_ring_nodes.size()):
-		var ring_node := summon_portal_ring_nodes[i]
-		if i >= layouts.size():
-			ring_node.visible = false
-			continue
-		var spec: Dictionary = layouts[i]
-		var torus := ring_node.mesh as TorusMesh
-		torus.inner_radius = float(spec.get("radius", 1.4)) - float(spec.get("width", 0.04))
-		torus.outer_radius = float(spec.get("radius", 1.4)) + float(spec.get("width", 0.04))
-		var ring_position: Vector3 = spec.get("position", Vector3.ZERO)
-		var ring_rotation: Vector3 = spec.get("rotation", Vector3.ZERO)
-		if absf(ring_rotation.x) > 1.0:
-			ring_position.z = summon_portal_front_z + 0.12
-		ring_node.position = ring_position
-		ring_node.rotation = ring_rotation
-		ring_node.visible = true
-		var ring_mat := summon_portal_ring_materials[i]
+	var world_profile := _summon_world_profile(summon_banner)
+	if summon_portal_surface_material != null:
+		var source_center: Vector2 = world_profile.get("aperture_center", Vector2(689.0, 410.0))
+		var source_size: Vector2 = world_profile.get("aperture_size", Vector2(180.0, 312.0))
+		var source_top_left := source_center - source_size * 0.5
+		var source_uv_rect := Vector4(
+			source_top_left.x / SUMMON_WORLD_SOURCE_SIZE.x,
+			source_top_left.y / SUMMON_WORLD_SOURCE_SIZE.y,
+			source_size.x / SUMMON_WORLD_SOURCE_SIZE.x,
+			source_size.y / SUMMON_WORLD_SOURCE_SIZE.y
+		)
+		summon_portal_surface_material.set_shader_parameter("world_uv_rect", source_uv_rect)
+		summon_portal_surface_material.set_shader_parameter("primary_color", accent)
+		summon_portal_surface_material.set_shader_parameter("secondary_color", secondary)
+		summon_portal_surface_material.set_shader_parameter("aperture_shape", float(world_profile.get("aperture_shape", 0.0)))
+		summon_portal_surface_material.set_shader_parameter("flow_rate", float(profile.get("surface_speed", 0.56)))
+	if summon_portal_glow != null:
+		summon_portal_glow.texture = SUMMON_PORTAL_GLOWS.get(summon_banner, FX_SPARK) as Texture2D
+		summon_portal_glow.modulate = Color(accent, 0.17)
+	var particle_texture: Texture2D = FX_RUNE_MOTE if str(profile.get("motif", "")) in ["leaf", "sigil"] else FX_SPARK
+	for particle in summon_portal_particles:
+		particle.texture = particle_texture
+		particle.modulate = Color(secondary, 0.44)
+	for i in range(summon_portal_rings.size()):
 		var tint := accent if i % 2 == 0 else secondary
 		if summon_banner == "rainbow":
-			var colors: Array = [Color("ff8178"), Color("ffcc68"), Color("8be6b1"), Color("80cfff")]
-			tint = colors[i % colors.size()]
-		ring_mat.albedo_color = tint
-		ring_mat.emission = tint
-		ring_mat.emission_energy_multiplier = float(profile.get("rim_energy", 1.0))
-		var profile_spin := float(profile.get("ring_spin", 0.0))
-		var orbit_axis: Vector3 = spec.get("axis", Vector3(0, 0, 1))
-		var orbit_data := {"node": ring_node, "axis": orbit_axis, "speed": float(spec.get("speed", 0.1)) + profile_spin * 0.16}
-		if i < summon_portal_orbits.size():
-			summon_portal_orbits[i] = orbit_data
-		else:
-			summon_portal_orbits.append(orbit_data)
-	for i in range(summon_portal_cap_nodes.size()):
-		var cap_material := summon_portal_cap_nodes[i].material_override as StandardMaterial3D
-		if cap_material == null:
-			continue
-		var cap_tint := accent if i % 2 == 0 else secondary
-		if summon_banner == "rainbow":
-			var cap_spectrum: Array = [Color("ff8178"), Color("ffcc68"), Color("8be6b1"), Color("80cfff")]
-			cap_tint = cap_spectrum[i % cap_spectrum.size()]
-		cap_material.albedo_color = cap_tint
-		cap_material.emission = cap_tint
-		cap_material.emission_energy_multiplier = float(profile.get("rim_energy", 1.0)) * 0.84
-	var anchor_count := clampi(int(profile.get("anchor_count", 8)), 1, summon_portal_anchor_nodes.size())
-	var anchor_radius := float(profile.get("anchor_radius", 1.62))
-	var anchor_mesh := _summon_anchor_mesh(str(profile.get("anchor_shape", "orb")))
-	for i in range(summon_portal_anchor_nodes.size()):
-		var anchor := summon_portal_anchor_nodes[i]
-		anchor.visible = i < anchor_count
-		anchor.mesh = anchor_mesh
-		if not anchor.visible:
-			continue
-		var angle := TAU * float(i) / float(anchor_count) - PI * 0.5
-		var height_wave := sin(angle) * (0.48 if summon_banner == "azure" else 0.38)
-		anchor.position = Vector3(
-			cos(angle) * anchor_radius,
-			SUMMON_PORTAL_CENTER_Y + height_wave,
-			summon_portal_front_z + 0.18 + 0.05 * cos(angle * 2.0)
-		)
-		anchor.rotation = Vector3(0.0, 0.0, angle + PI * 0.5)
-		var scale_factor := 1.0 if summon_banner != "rainbow" else 0.86 + 0.24 * float(i % 3)
-		anchor.scale = Vector3.ONE * scale_factor
-	if summon_portal_anchor_material != null:
-		summon_portal_anchor_material.albedo_color = accent
-		summon_portal_anchor_material.emission = accent
-		summon_portal_anchor_material.emission_energy_multiplier = float(profile.get("rim_energy", 1.0))
-	if summon_portal_light != null:
-		summon_portal_light.light_color = accent
-		summon_portal_light.omni_range = float(profile.get("light_range", 9.0))
-		summon_portal_light.light_energy = float(profile.get("light_idle", 1.8))
-	for i in range(summon_portal_fill_lights.size()):
-		var fill := summon_portal_fill_lights[i]
-		fill.light_color = secondary if i == 0 else accent
-		fill.light_energy = float(profile.get("fill_energy", 0.4))
-		fill.omni_range = float(profile.get("light_range", 9.0)) * 0.72
-	if summon_motes != null:
-		summon_motes.amount = int(profile.get("mote_amount", 34))
-		summon_motes.spread = float(profile.get("mote_spread", 22.0))
-		summon_motes.direction = Vector3(0, float(profile.get("mote_bias", 1.0)), 0)
-		summon_motes.gravity = Vector3(0, float(profile.get("mote_gravity", 0.82)), 0)
-		summon_motes.initial_velocity_min = float(profile.get("mote_velocity", 0.72)) * 0.55
-		summon_motes.initial_velocity_max = float(profile.get("mote_velocity", 0.72)) * 1.45
-	if summon_sparks != null:
-		summon_sparks.amount = int(profile.get("spark_amount", 16))
-		summon_sparks.spread = float(profile.get("spark_spread", 48.0))
-		summon_sparks.gravity = Vector3(0, float(profile.get("spark_gravity", 0.0)), 0)
-		summon_sparks.initial_velocity_min = float(profile.get("mote_velocity", 0.72)) * 1.4
-		summon_sparks.initial_velocity_max = float(profile.get("mote_velocity", 0.72)) * 2.5
-	if summon_mote_material != null:
-		summon_mote_material.albedo_color = Color(accent, 0.92)
-	if summon_spark_material != null:
-		summon_spark_material.albedo_color = Color(secondary, 0.9)
+			var spectrum: Array[Color] = [Color("d89181"), Color("d8bd79"), Color("8fbea0"), Color("8daec8")]
+			tint = spectrum[i % spectrum.size()]
+		summon_portal_rings[i].modulate = Color(tint, 0.22)
+	if native_summon_portal_effect != null:
+		native_summon_portal_effect.configure(int(SUMMON_PORTAL_TIER_BY_RARITY.get(rarity, 0)))
 	summon_portal_profile_id = summon_banner
 
-
-func _style_summon_core(root: Node3D, profile: Dictionary) -> void:
-	var accent := Color(str(profile.get("accent", "78ce9b")))
-	var secondary := Color(str(profile.get("secondary", "66c9e8")))
-	var inner := Color(str(profile.get("inner", "95e7ff")))
-	var warm := Color(str(profile.get("warm", "ffd9a0")))
-	var rim_energy := float(profile.get("rim_energy", 1.0))
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh_node := node as MeshInstance3D
-		if mesh_node == null:
-			continue
-		var mesh_name := String(mesh_node.name).to_lower()
-		var mat := StandardMaterial3D.new()
-		mat.metallic = 0.12
-		mat.roughness = 0.34
-		mat.emission_enabled = true
-		if "halo" in mesh_name:
-			mat.albedo_color = accent
-			mat.emission = accent
-			mat.emission_energy_multiplier = clampf(rim_energy * 0.72, 0.45, 1.25)
-		elif "spark" in mesh_name:
-			mat.albedo_color = warm.lerp(inner, 0.34)
-			mat.emission = warm.lerp(inner, 0.52)
-			mat.emission_energy_multiplier = clampf(rim_energy * 0.78, 0.5, 1.3)
-		else:
-			# The core is a tinted glass lens, not a white emissive bulb; the
-			# shader-driven vortex should remain visible through its silhouette.
-			var core_tint := secondary.darkened(0.12)
-			mat.albedo_color = core_tint
-			mat.emission = secondary
-			mat.emission_energy_multiplier = clampf(rim_energy * 0.42, 0.25, 0.78)
-			if mesh_name == "core":
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				mat.albedo_color = Color(core_tint, 0.26)
-				mat.metallic = 0.0
-		mesh_node.material_override = mat
 
 func _node_bounds(node: Node3D) -> AABB:
 	var bounds := AABB()
@@ -6142,13 +6209,15 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 	var frame: Texture2D = CARD_FRAMES.get(frame_key, HERO_FRAME if hero else UNIT_FRAME)
 	# Keep the battle portrait in the upper part of the transparent well;
 	# the lower portion is reserved for the name, type and Strength readout.
-	var art := _card_frame_aperture(rect, frame_key, 86.0)
+	var card_content_scale_y := BATTLE_CARD_HEIGHT / 330.0
+	var art := _card_frame_aperture(rect, frame_key, 86.0 * card_content_scale_y)
 	var pulse := 0.08 if game.reduced_motion else 0.075 + 0.025 * (sin(elapsed * 1.8) + 1.0)
 	# Layered translucent silhouettes create a soft outer halo without shaders.
 	for i in range(8, 0, -1):
 		draw_rect(rect.grow(float(i) * 3.0), Color(glow, pulse * 0.12))
 	draw_rect(rect, Color("1a2d32"))
-	_draw_portrait(card, art)
+	var portrait_override := _battle_enemy_portrait_id(card) if side == "enemy" else ""
+	_draw_portrait(card, art, portrait_override)
 	# Impact tint flash (motion-gated): element colour or a white melee hit.
 	if not game.reduced_motion and float(hit_tint.get(key, -1.0)) >= 0.0:
 		var tt := (elapsed - float(hit_tint[key])) / 0.3
@@ -6241,40 +6310,54 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 		_text(SANS, str(count), Rect2(p.x, p.y - 2, 28, 16), 10, Color("fff6e2"),
 				HORIZONTAL_ALIGNMENT_CENTER)
 		effect_row += 1
-	_text(SERIF_BOLD, str(card["name"]), Rect2(inner_x + 2, rect.position.y + 170, inner_w - 4, 24),
+	_text(SERIF_BOLD, str(card["name"]), Rect2(inner_x + 2,
+			rect.position.y + 170.0 * card_content_scale_y,
+			inner_w - 4, 24.0 * card_content_scale_y),
 			15, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var type_line := str(card["type"]).to_upper()
 	if element != "":
 		type_line += "  ·  " + element.to_upper()
 	_text(SANS, type_line,
-			Rect2(inner_x, rect.position.y + 194, inner_w, 16), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			Rect2(inner_x, rect.position.y + 194.0 * card_content_scale_y,
+					inner_w, 16.0 * card_content_scale_y), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	# HP bar + big HP number (pass-10: the stat is just HP).
 	var hpr := clampf(float(card.get("strength", 0)) / maxf(1.0, float(card.get("max_strength", 1))), 0.0, 1.0)
 	var hp_color := Color("78ce9b") if hpr > 0.5 else (Color("e0b45c") if hpr > 0.25 else Color("df6b5f"))
-	draw_rect(Rect2(inner_x, rect.position.y + 216, inner_w, 12), Color(0.02, 0.03, 0.035, 0.9))
-	draw_rect(Rect2(inner_x, rect.position.y + 216, inner_w * hpr, 12), hp_color)
-	draw_rect(Rect2(inner_x, rect.position.y + 216, inner_w, 12), Color(GOLD, 0.35), false, 1)
-	_text(SERIF_BOLD, str(card["strength"]), Rect2(inner_x, rect.position.y + 232, inner_w, 40),
+	var hp_bar_rect := Rect2(inner_x, rect.position.y + 216.0 * card_content_scale_y,
+			inner_w, 12.0 * card_content_scale_y)
+	draw_rect(hp_bar_rect, Color(0.02, 0.03, 0.035, 0.9))
+	draw_rect(Rect2(hp_bar_rect.position, Vector2(inner_w * hpr, hp_bar_rect.size.y)), hp_color)
+	draw_rect(hp_bar_rect, Color(GOLD, 0.35), false, 1)
+	_text(SERIF_BOLD, str(card["strength"]), Rect2(inner_x,
+			rect.position.y + 232.0 * card_content_scale_y,
+			inner_w, 40.0 * card_content_scale_y),
 			30, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "HP", Rect2(inner_x, rect.position.y + 274, inner_w, 16), 10, MUTED,
+	_text(SANS, "HP", Rect2(inner_x, rect.position.y + 274.0 * card_content_scale_y,
+			inner_w, 16.0 * card_content_scale_y), 10, MUTED,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	if int(card.get("shield", 0)) > 0:
-		_text(SANS, "SHIELD %d" % int(card["shield"]), Rect2(inner_x, rect.position.y + 290, inner_w, 14),
+		_text(SANS, "SHIELD %d" % int(card["shield"]), Rect2(inner_x,
+				rect.position.y + 290.0 * card_content_scale_y,
+				inner_w, 14.0 * card_content_scale_y),
 				11, Color("66c9e8"), HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _draw_portrait(card: Dictionary, rect: Rect2) -> void:
+func _draw_portrait(card: Dictionary, rect: Rect2, portrait_override: String = "") -> void:
 	# Real character art (batch 1 wired per ART_DIRECTION.md): hero portrait,
 	# starter portraits, then card face for unported roster members.
 	var id := str(card.get("id", ""))
+	var portrait_id := portrait_override if not portrait_override.is_empty() else str(card.get("portrait", ""))
 	draw_rect(rect, Color("17282d"))
 	if id == str(GAME_STATE.HERO["id"]):
 		_draw_art_cover(_unit_portrait("wayfarer"), rect)
-	elif str(card.get("portrait", "")) == "hollow":
-		# Hollow enemies (portrait field set by battle.gd) get their face.
+	elif portrait_id == "hollow":
+		# Hollow remains the fallback for leaders and modes without a themed projection.
 		_draw_art_cover(HOLLOW_PORTRAIT, rect)
 	else:
-		draw_texture_rect(_unit_portrait(id), rect, true, Color(1, 1, 1, 0.9))
+		if portrait_id.is_empty():
+			_draw_art_cover(_unit_portrait(id), rect, Color(1, 1, 1, 0.9))
+		else:
+			_draw_art_cover(_unit_portrait(portrait_id), rect)
 
 func _draw_desktop_unavailable() -> void:
 	var copy: Array = DESCRIPTIONS.get(modal, ["This destination awaits.", "This feature is not implemented yet."])
@@ -7423,7 +7506,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 	# Kind filter row (CardType): all / hero / units.
 	var kind_ids := ["all", "hero", "units"]
 	for i in range(3):
-		var kind_rect := Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38)
+		var kind_rect := _deck_kind_filter_rect(i)
 		if kind_rect.has_point(pos):
 			deck_kind = kind_ids[i]
 			deck_page = 0
@@ -7433,7 +7516,7 @@ func _desktop_deck_click(pos: Vector2) -> void:
 	# Attack filter row (AttackType): all / melee / ranged.
 	var mode_ids := ["all", "melee", "ranged"]
 	for i in range(3):
-		var mode_rect := Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38)
+		var mode_rect := _deck_attack_filter_rect(i)
 		if mode_rect.has_point(pos):
 			deck_filter = mode_ids[i]
 			deck_page = 0
@@ -7707,17 +7790,36 @@ func _nine_slice_flexible(
 	draw_texture_rect_region(tex, Rect2(rect.position + Vector2(bx, by), Vector2(rect.size.x - 2.0 * bx, rect.size.y - 2.0 * by)), Rect2(sx, sy, sw - 2.0 * sx, sh - 2.0 * sy), modulate)
 
 
+func _draw_modern_surface(
+		rect: Rect2,
+		fill: Color,
+		border: Color,
+		corner_radius: int = 14,
+		border_width: int = 1
+) -> void:
+	if ui_design_system != null:
+		ui_design_system.draw_surface(self, rect, fill, border, corner_radius, border_width)
+
+
+func _draw_box(rect: Rect2, fill: Color, border: Color) -> void:
+	# Desktop pages use one rounded surface primitive for panels, slots and
+	# detail sub-cards. The inherited nine-slice remains available to the
+	# portrait/mobile hub; desktop screens share this cached modern treatment.
+	var radius := int(clampf(minf(rect.size.x, rect.size.y) * 0.12, 5.0, 16.0))
+	_draw_modern_surface(rect, fill, border, radius, 1)
+
+
 func _draw_ornate_panel(rect: Rect2, alpha: float = 1.0) -> void:
-	# Shared navy-and-brass surface for page panels and windows. Insets adapt to
-	# compact strips so small windows retain a usable center instead of a wall
-	# of oversized corners.
-	if TEX_ORNATE_PANEL == null:
-		_draw_box(rect, Color("0d1723", alpha), Color(GOLD, 0.58 * alpha))
-		return
-	draw_rect(rect, Color("0d1723", alpha))
-	var border_x := minf(96.0, rect.size.x * 0.22)
-	var border_y := minf(76.0, rect.size.y * 0.24)
-	_nine_slice_flexible(TEX_ORNATE_PANEL, rect, border_x, border_y, Color(1, 1, 1, alpha))
+	# Compatibility name retained for the existing page geometry. The rendered
+	# primitive is now a lightweight modern surface, not a carved nine-slice.
+	var min_edge := minf(rect.size.x, rect.size.y)
+	var radius := int(clampf(min_edge * 0.045, 5.0, 18.0))
+	var fill := Color(0.035, 0.057, 0.073, clampf(alpha, 0.0, 1.0))
+	var border := Color(0.43, 0.56, 0.63, 0.42 * clampf(alpha, 0.0, 1.0))
+	_draw_modern_surface(rect, fill, border, radius, 1)
+	if rect.size.x > 2.0 * float(radius) + 4.0:
+		draw_line(Vector2(rect.position.x + float(radius), rect.position.y + 1.0),
+				Vector2(rect.end.x - float(radius), rect.position.y + 1.0), Color(TEAL, 0.12 * alpha), 1.0)
 
 
 func _draw_button_label(
@@ -7727,53 +7829,40 @@ func _draw_button_label(
 	preferred_size: int,
 	minimum_size: int
 ) -> void:
-	var inset := 18.0 if rect.size.x < 150.0 else 26.0
+	var inset := 16.0 if rect.size.x < 150.0 else 26.0
 	var label_width := maxf(8.0, rect.size.x - inset)
-	var fitted_size := _fit_font_size(SERIF_BOLD, label, label_width, preferred_size, minimum_size)
+	var fitted_size := _fit_font_size(SANS, label, label_width, preferred_size, minimum_size)
 	var vertical_shift := float(preferred_size - fitted_size) * 0.5
 	var label_y := rect.position.y + (rect.size.y - 22.0) * 0.5 + vertical_shift
-	_text(SERIF_BOLD, label, Rect2(rect.position.x, label_y, rect.size.x, 26.0),
+	_text(SANS, label, Rect2(rect.position.x, label_y, rect.size.x, 26.0),
 			fitted_size, color, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_button(rect: Rect2, label: String, primary: bool) -> void:
-	var hover := _hovered(rect)
-	var pressed: bool = hover and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if rect.size.x >= 96.0 and rect.size.y >= 38.0:
-		# Every full-size action now shares the same brass/navy language; the
-		# primary flag still distinguishes the CTA from secondary/disabled faces.
-		var ornate_surface: Texture2D = BUTTON_PRIMARY_ORNATE if primary else BUTTON_SECONDARY_ORNATE
-		var surface_tint := Color.WHITE
-		if hover and not pressed:
-			surface_tint = Color(1.08, 1.05, 0.92, 1.0) if primary else Color(1.08, 1.08, 1.0, 1.0)
-		elif pressed:
-			surface_tint = Color(0.78, 0.76, 0.68, 1.0)
-		var button_border_x := 22.0 if rect.size.x < 150.0 else 34.0
-		var button_border_y := 9.0 if rect.size.y < 44.0 else 13.0
-		_nine_slice_flexible(ornate_surface, rect, button_border_x, button_border_y, surface_tint)
-		if fx != null and primary and hover and not pressed:
-			fx.set_sheen(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
-					BUTTON_PRIMARY_ORNATE, true)
-		var ornate_label_color := Color("f2d48c") if primary else Color("e4e8ed")
-		if hover:
-			ornate_label_color = Color("fff0c3") if primary else Color("ffffff")
-		var ornate_font_size := 12 if rect.size.x < 150.0 or rect.size.y < 44.0 else 15
-		var minimum_font_size := 9 if ornate_font_size < 15 else 10
-		_draw_button_label(rect, label, ornate_label_color, ornate_font_size, minimum_font_size)
-		return
-	# Very small arrows and icon controls retain the compact legacy face; labeled filters large enough for the ornate key use it above.
-	var legacy_surface: Texture2D = BUTTON_PRIMARY_HOVER if primary and hover else (BUTTON_PRIMARY if primary else (BUTTON_SECONDARY_HOVER if hover else BUTTON_SECONDARY))
-	var legacy_pressed: bool = primary and hover and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if legacy_pressed:
-		legacy_surface = BUTTON_PRIMARY_PRESSED
-	_nine_slice(legacy_surface, rect, 24.0)
-	if fx != null and primary and hover and not pressed:
-		fx.set_sheen(Rect2(rect.position + (PAGE_CENTER_OFFSET if page_draw_active else Vector2.ZERO), rect.size),
-				BUTTON_PRIMARY, true)
-	var label_color := Color("241703") if primary else Color("efe4cd")
-	if hover:
-		label_color = Color("160e02") if primary else Color("fff6e2")
-	_draw_button_label(rect, label, label_color, 15, 9)
+	var hovered := _hovered(rect)
+	var pressed: bool = hovered and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var fill := Color("17343b") if primary else Color("15232c")
+	var border := Color(GOLD, 0.84) if primary else Color("687d87", 0.60)
+	var label_color := Color("f1eadb") if primary else Color("c4d0d2")
+	if hovered:
+		fill = Color("21454b") if primary else Color("1c3039")
+		border = Color(TEAL, 0.86) if primary else Color("91a5ad", 0.76)
+		label_color = Color("ffffff")
+	if pressed:
+		fill = Color("10272d") if primary else Color("101b23")
+		label_color = Color("e6eff0")
+	var radius := int(clampf(minf(rect.size.y * 0.32, rect.size.x * 0.12), 4.0, 16.0))
+	var button_rect := rect
+	if pressed:
+		button_rect.position += Vector2(0.0, 1.0)
+	_draw_modern_surface(button_rect, fill, border, radius, 1)
+	if primary and rect.size.x > 80.0 and rect.size.y > 30.0:
+		draw_line(Vector2(button_rect.position.x + float(radius), button_rect.position.y + 1.0),
+				Vector2(button_rect.end.x - float(radius), button_rect.position.y + 1.0),
+				Color(TEAL, 0.20 if not hovered else 0.42), 1.0)
+	var font_size := 14 if rect.size.y >= 44.0 else 12
+	var min_font_size := 9 if rect.size.y < 44.0 else 10
+	_draw_button_label(rect, label, label_color, font_size, min_font_size)
 
 func _contains_any_rect(rects: Array[Rect2], point: Vector2) -> bool:
 	for rect in rects:
@@ -8027,9 +8116,9 @@ func _is_interactive(pos: Vector2) -> bool:
 			if DECK_VIEW_CAMPAIGN_RECT.has_point(pos):
 				return true
 			for i in range(3):
-				if Rect2(DECK_KIND_ROW.position.x + i * 114.0, DECK_KIND_ROW.position.y, 106, 38).has_point(pos):
+				if _deck_kind_filter_rect(i).has_point(pos):
 					return true
-				if Rect2(DECK_ATTACK_ROW.position.x + i * 114.0, DECK_ATTACK_ROW.position.y, 106, 38).has_point(pos):
+				if _deck_attack_filter_rect(i).has_point(pos):
 					return true
 			var deck_units := _deck_filtered_units()
 			var page_count := _deck_page_count(deck_units)
@@ -8098,8 +8187,10 @@ func _is_interactive(pos: Vector2) -> bool:
 						return true
 				return _market_store_rect().has_point(pos)
 			var sale := _shop_page_items()
+			if _market_detail_buy_rect().has_point(pos):
+				return true
 			for i in range(sale.size()):
-				if _market_buy_rect(i).has_point(pos):
+				if _market_slot_rect(i).has_point(pos):
 					return true
 			var market_page_count := ceili(float(_shop_sale_items().size()) / float(MARKET_PAGE_SIZE))
 			if market_page_count > 1 and (
@@ -8261,9 +8352,6 @@ func _draw_battle_guide() -> void:
 # functions can only present the saved receipt.
 
 func _update_summon(delta: float) -> void:
-	if summon_gate != null and modal == "summon" and not game.reduced_motion:
-		var profile := _summon_portal_profile()
-		summon_gate.rotation.y += delta * float(profile.get("gate_spin", 0.12))
 	_update_summon_portal(delta)
 	if summon_flash > 0.0:
 		summon_flash = maxf(0.0, summon_flash - delta)
@@ -8300,95 +8388,107 @@ func _summon_portal_profile(banner_id: String = "") -> Dictionary:
 
 
 func _summon_portal_rarity_for_banner(banner_id: String) -> String:
-	# Keep the model mapping tied to the game's authored banner data rather than
-	# duplicating or changing its rates, featured tiers, or guarantee labels.
+	# Read the authored featured rarity so visuals never duplicate or alter
+	# rates, labels, guarantees, prices, or pull pools.
 	for banner_value in GAME_STATE.SUMMON_BANNERS:
 		var banner: Dictionary = banner_value
 		if str(banner.get("id", "")) == banner_id:
 			var rarity := str(banner.get("featured", ""))
-			if SUMMON_PORTAL_BASES_BY_RARITY.has(rarity):
+			if SUMMON_PORTAL_TIER_BY_RARITY.has(rarity):
 				return rarity
 	return "uncommon"
 
 
+func _summon_world_profile(banner_id: String = "") -> Dictionary:
+	var key := summon_banner if banner_id.is_empty() else banner_id
+	var rarity := _summon_portal_rarity_for_banner(key)
+	return SUMMON_WORLD_PROFILES_BY_RARITY.get(rarity, SUMMON_WORLD_PROFILES_BY_RARITY["uncommon"])
+
+
 func _update_summon_portal(delta: float) -> void:
-	# Each live banner selects its featured-rarity base and separate vortex,
-	# orbit, particle, and light language. Game/save state stays untouched.
+	# C++ samples portal-only 2D sprite motion; the receipt and game state remain
+	# in game_state. Reduced motion freezes the same sprite layers in place.
 	if summon_portal_profile_id != summon_banner:
 		_apply_summon_portal_profile()
 	var profile := _summon_portal_profile()
 	var accent := Color(str(profile.get("accent", "78ce9b")))
-	var inner := Color(str(profile.get("inner", "95e7ff")))
 	var secondary := Color(str(profile.get("secondary", "66c9e8")))
-	var warm := Color(str(profile.get("warm", "ffd9a0")))
 	if summon_phase == "channel":
 		summon_portal_progress = clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
 	elif summon_phase == "reveal":
 		summon_portal_progress = 1.6
 	else:
 		summon_portal_progress = 0.0
-	if summon_viewport != null and modal == "summon" and not game.reduced_motion:
-		summon_vortex_time += delta
-	if summon_vortex_mat != null:
-		summon_vortex_mat.set_shader_parameter("u_time", summon_vortex_time)
-		summon_vortex_mat.set_shader_parameter("u_progress", summon_portal_progress)
-		summon_vortex_mat.set_shader_parameter("u_flow", float(profile.get("flow", 0.8)))
-		summon_vortex_mat.set_shader_parameter("u_twist", float(profile.get("twist", 1.5)))
-		summon_vortex_mat.set_shader_parameter("u_pattern", float(profile.get("pattern", 5.0)))
-		summon_vortex_mat.set_shader_parameter("color_cold", inner)
-		summon_vortex_mat.set_shader_parameter("color_warm", warm)
-	var heat := clampf(summon_portal_progress / 1.6, 0.0, 1.0)
-	if summon_camera != null:
-		# Each gate has its own camera angle and a restrained phase dolly.
-		var camera_profile_offset := float(profile.get("camera_offset", 0.0))
-		var camera_distance := SUMMON_CAMERA_IDLE_DISTANCE \
-				- SUMMON_CAMERA_CHANNEL_DOLLY * minf(summon_portal_progress, 1.0)
-		var camera_pitch_down := deg_to_rad(-SUMMON_CAMERA_PITCH_DEGREES)
-		summon_camera.position.z = camera_distance
-		summon_camera.position.x = camera_profile_offset
-		summon_camera.position.y = SUMMON_PORTAL_CENTER_Y + tan(camera_pitch_down) * camera_distance
-		summon_camera.rotation_degrees.y = -camera_profile_offset * 2.8
-	if summon_portal_light != null:
-		summon_portal_light.light_color = accent.lerp(warm, heat)
-		summon_portal_light.omni_range = float(profile.get("light_range", 9.0))
-		summon_portal_light.light_energy = lerpf(
-			float(profile.get("light_idle", 1.8)), float(profile.get("light_channel", 4.8)),
-			minf(summon_portal_progress, 1.0)) + maxf(0.0, summon_portal_progress - 1.0) * 1.6
-	for i in range(summon_portal_fill_lights.size()):
-		var fill := summon_portal_fill_lights[i]
-		var fill_tint := secondary if i == 0 else warm
-		if summon_banner == "rainbow":
-			var spectrum: Array = [Color("ff766f"), Color("ffc95e"), Color("7ee9d0"), Color("ae86ff")]
-			fill_tint = spectrum[(i + int(floor(summon_vortex_time * 0.35))) % spectrum.size()]
-		fill.light_color = accent.lerp(fill_tint, 0.72)
-		fill.light_energy = float(profile.get("fill_energy", 0.4)) * (1.0 + heat * 0.85)
-	for i in range(summon_portal_ring_materials.size()):
-		var ring_material := summon_portal_ring_materials[i]
+	var effect_active := summon_viewport != null and modal == "summon"
+	var step := delta if effect_active and not game.reduced_motion else 0.0
+	if effect_active and step > 0.0:
+		summon_vortex_time += step
+	if summon_portal_surface_material != null:
+		summon_portal_surface_material.set_shader_parameter("motion_time", summon_vortex_time)
+	if native_summon_portal_effect != null:
+		native_summon_portal_effect.advance(step, summon_portal_progress, game.reduced_motion)
+	var glow_state := Vector3(0.48, 0.16, 0.5)
+	if native_summon_portal_effect != null:
+		glow_state = native_summon_portal_effect.sample_glow()
+	if summon_portal_glow != null:
+		summon_portal_glow.position = SUMMON_PORTAL_VIEW_CENTER
+		summon_portal_glow.scale = Vector2.ONE * glow_state.x
+		summon_portal_glow.modulate = Color(accent, glow_state.y)
+	if summon_portal_bloom != null:
+		# CanvasItemMaterial additive blending gives the aperture a portable 2D
+		# emissive bloom without relying on a global HDR/glow environment.
+		summon_portal_bloom.position = SUMMON_PORTAL_VIEW_CENTER
+		summon_portal_bloom.scale = Vector2.ONE * clampf(glow_state.x * 5.25, 2.0, 2.9)
+		summon_portal_bloom.modulate = Color(accent, clampf(glow_state.y * 0.58, 0.06, 0.16))
+	for i in range(summon_portal_rings.size()):
+		var ring := summon_portal_rings[i]
+		var ring_state := Vector3(0.0, 0.32, 0.18)
+		if native_summon_portal_effect != null:
+			ring_state = native_summon_portal_effect.sample_ring(i)
+		else:
+			var sign := -1.0 if i == 1 else 1.0
+			ring_state.x = 0.0 if game.reduced_motion else summon_vortex_time * float(profile.get("orbit_speed", 0.1)) * sign
+			ring_state.y = 0.30 + float(i) * 0.035
+			ring_state.z = 0.17
+		var orbit_angle := ring_state.x + TAU * float(i) / float(maxi(1, summon_portal_rings.size()))
+		var orbit_radius := 58.0 + float(i) * 12.0
+		ring.position = SUMMON_PORTAL_VIEW_CENTER + Vector2(cos(orbit_angle), sin(orbit_angle)) * orbit_radius
+		ring.rotation = ring_state.x
+		ring.scale = Vector2.ONE * ring_state.y * 0.22
 		var ring_tint := accent if i % 2 == 0 else secondary
 		if summon_banner == "rainbow":
-			var prism: Array = [Color("ff8178"), Color("ffcc68"), Color("8be6b1"), Color("80cfff")]
-			ring_tint = prism[i % prism.size()]
-		ring_material.emission = ring_tint
-		ring_material.emission_energy_multiplier = float(profile.get("rim_energy", 1.0)) * (0.88 + 0.12 * sin(summon_vortex_time * 1.4 + float(i)))
-	if summon_portal_anchor_material != null:
-		summon_portal_anchor_material.emission = accent
-		summon_portal_anchor_material.emission_energy_multiplier = float(profile.get("rim_energy", 1.0)) * (1.0 + heat * 0.55)
-	if summon_mote_material != null:
-		summon_mote_material.albedo_color = Color(accent, 0.92)
-	if summon_spark_material != null:
-		summon_spark_material.albedo_color = Color(secondary.lerp(warm, heat * 0.45), 0.9)
-	if summon_motes != null:
-		var mote_speed := float(profile.get("mote_speed", 0.45))
-		summon_motes.speed_scale = 0.0 if game.reduced_motion else mote_speed + summon_portal_progress * 1.5
-	if summon_sparks != null:
-		var spark_speed := float(profile.get("spark_speed", 0.5))
-		summon_sparks.speed_scale = 0.0 if game.reduced_motion else spark_speed + summon_portal_progress * 1.1
-	if modal == "summon" and not game.reduced_motion:
-		for orbit in summon_portal_orbits:
-			var orbit_node := orbit.get("node") as Node3D
-			if orbit_node != null:
-				var orbit_axis: Vector3 = orbit.get("axis", Vector3(0, 0, 1))
-				orbit_node.rotate_object_local(orbit_axis, delta * float(orbit.get("speed", 0.1)))
+			var spectrum: Array[Color] = [Color("d89181"), Color("d8bd79"), Color("8fbea0"), Color("8daec8")]
+			ring_tint = spectrum[i % spectrum.size()]
+		ring.modulate = Color(ring_tint, ring_state.z * 0.70)
+	var particle_count := 6 if game.reduced_motion else int(profile.get("ambient_count", 14))
+	if native_summon_portal_effect != null:
+		particle_count = int(native_summon_portal_effect.get_particle_count())
+	for i in range(summon_portal_particles.size()):
+		var sprite := summon_portal_particles[i]
+		var sample := Vector3(SUMMON_PORTAL_VIEW_CENTER.x, SUMMON_PORTAL_VIEW_CENTER.y, 0.0)
+		var particle_scale := 0.055
+		var particle_rotation := 0.0
+		if i < particle_count:
+			if native_summon_portal_effect != null:
+				sample = native_summon_portal_effect.sample_particle(i)
+				particle_scale = float(native_summon_portal_effect.sample_particle_scale(i))
+				particle_rotation = float(native_summon_portal_effect.sample_particle_rotation(i))
+			else:
+				var angle := TAU * float(i) / float(maxi(1, particle_count)) + summon_vortex_time * float(profile.get("orbit_speed", 0.1))
+				sample = Vector3(
+					SUMMON_PORTAL_VIEW_CENTER.x + cos(angle) * 106.0,
+					SUMMON_PORTAL_VIEW_CENTER.y + sin(angle) * 78.0,
+					0.20 if game.reduced_motion else 0.28
+				)
+				particle_rotation = angle
+			sprite.position = Vector2(sample.x, sample.y)
+			sprite.scale = Vector2.ONE * particle_scale
+			sprite.rotation = particle_rotation
+			sprite.modulate = Color(secondary if i % 3 == 0 else accent, sample.z)
+			sprite.visible = effect_active
+		else:
+			sprite.visible = false
+
 
 func _start_summon(count: int) -> void:
 	# Pass-10 C: pulls pay in tokens on the selected sigil banner.
@@ -8437,12 +8537,13 @@ func _begin_summon_reveal() -> void:
 	else:
 		summon_flash = SUMMON_FLASH_TIME
 		summon_shock_t = 0.0
+		var portal_center := _summon_portal_page_center()
 		if native_impact != null:
-			native_impact.start(1050.0, 545.0, false)
+			native_impact.start(portal_center.x, portal_center.y, false)
 		fx.spark_start(native_impact, TEAL, PAGE_CENTER_OFFSET)
 		if fx != null:
-			fx.burst("star", Vector2(1050, 545) + PAGE_CENTER_OFFSET, 1.7)
-			fx.glow("teal", Vector2(1050, 545) + PAGE_CENTER_OFFSET, 480.0, 1.1)
+			fx.burst("star", portal_center + PAGE_CENTER_OFFSET, 1.7)
+			fx.glow("teal", portal_center + PAGE_CENTER_OFFSET, 480.0, 1.1)
 			fx.shake(5.0, 0.3)
 
 func _ambience_time() -> float:
@@ -8482,12 +8583,16 @@ func _draw_page_backdrop(texture: Texture2D, repeat_texture: bool = false) -> vo
 
 func _draw_desktop_summon() -> void:
 	var selected: Dictionary = game.banner_by_id(summon_banner)
-	var chamber_path := str(SUMMON_CHAMBER_PATHS.get(summon_banner, ""))
-	var chamber_bg: Texture2D = SUMMON_CHAMBER
-	if chamber_path != "":
-		chamber_bg = _lazy_texture(chamber_path, SUMMON_CHAMBER)
-	_draw_page_backdrop(chamber_bg, false)
+	var world_profile := _summon_world_profile(summon_banner)
+	var background_path := str(world_profile.get("path", ""))
+	var background: Texture2D = WORLD_WILDS
+	if not background_path.is_empty():
+		# The fallback deliberately contains no gateway: the approved rarity
+		# plate arrives lazily and its integrated gate is the only portal art.
+		background = _lazy_texture(background_path, WORLD_WILDS)
+	_draw_summon_backdrop(background)
 	_draw_chamber_motes()
+	_draw_summon_light_spill()
 
 	# Compact, live title and tier strip leave the altar visible instead of
 	# burying it beneath four full-height banner cards.
@@ -8839,210 +8944,163 @@ func _summon_banner_rect(i: int) -> Rect2:
 	return Rect2(250.0 + float(i) * 430.0, 166.0, 410.0, 94.0)
 
 
-func _summon_contact_shadow_rect(center: Vector2) -> Rect2:
-	var shadow_center := center + SUMMON_CONTACT_SHADOW_OFFSET
-	return Rect2(shadow_center - SUMMON_CONTACT_SHADOW_SIZE * 0.5, SUMMON_CONTACT_SHADOW_SIZE)
-
-
 func _draw_summon_ritual() -> void:
-	var center := Vector2(1050, 545)
-	var profile := _summon_portal_profile()
-	var accent := _summon_tint()
-	var portal_accent := Color(str(profile.get("accent", "78ce9b")))
-	var shaft_alpha := 0.5
-	if summon_phase == "channel":
-		shaft_alpha = 0.5 + 0.45 * clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
-	elif summon_phase == "reveal":
-		shaft_alpha = 0.9
+	# Do not composite a stale tier's surface while the selected world plate is
+	# still loading. Once ready, the shader re-samples only that plate's own crop.
+	if summon_viewport == null or summon_world_background == null:
+		return
+	draw_texture_rect(summon_viewport.get_texture(), _summon_aperture_rect(), false)
+
+
+func _draw_summon_backdrop(texture: Texture2D) -> void:
+	# Keep the art's 16:9 composition centered on the existing Summon content
+	# origin (the page itself uses PAGE_CENTER_OFFSET). Slow parallax is parked
+	# when reduced motion is enabled; the original layout and hit geometry stay put.
+	var t := _ambience_time()
+	var drift := Vector2(sin(t * 0.11) * 8.0, cos(t * 0.07) * 5.0)
+	var pan := bg_pan * 0.7
 	if game.reduced_motion:
-		shaft_alpha = 0.55
-	draw_texture_rect(LIGHT_SHAFT, Rect2(center.x - 170, 250, 340, 360), true, Color(portal_accent, 0.5 * shaft_alpha))
-	var angle := 0.0
-	if not game.reduced_motion:
-		angle = elapsed * (0.5 if summon_phase == "channel" else 0.12)
-	var circle_alpha := 0.85
-	if summon_phase == "channel":
-		circle_alpha = 0.85 + 0.15 * clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
-	draw_set_transform(center + PAGE_CENTER_OFFSET, angle, Vector2.ONE)
-	draw_texture_rect(_lazy_texture(SUMMON_CIRCLE_PATH, FX_RING), Rect2(-265, -265, 530, 530), false, Color(accent.lightened(0.22), circle_alpha))
-	draw_set_transform(PAGE_CENTER_OFFSET)
-	var portal_glow: Texture2D = SUMMON_PORTAL_GLOWS.get(summon_banner, TEX_GLOW_TEAL) as Texture2D
-	var glow_pool := 0.27 + (0.25 if summon_phase == "channel" else 0.0)
-	if game.reduced_motion:
-		glow_pool = 0.34
-	if portal_glow != null:
-		draw_texture_rect(portal_glow, Rect2(center.x - 320, center.y - 320, 640, 640), false,
-				Color(portal_accent, glow_pool))
-	# The screen-space sigil is atmospheric backing, not a decal over the 3D
-	# portal. Put the underglow and its contact shadow behind the gate viewport.
-	_draw_summon_portal_signature(center, profile)
-	draw_texture_rect(WORLD_LIGHT, Rect2(center.x - 190, center.y + 110, 380, 150), true,
-			Color(portal_accent, 0.16 + (0.10 if summon_phase == "channel" else 0.0)))
-	draw_texture_rect(SUMMON_CONTACT_SHADOW, _summon_contact_shadow_rect(center), false,
-			Color(1.0, 1.0, 1.0, SUMMON_CONTACT_SHADOW_OPACITY))
-	if summon_viewport != null:
-		draw_texture_rect(summon_viewport.get_texture(), Rect2(center.x - 260, center.y - 260, 520, 520), false)
-	_draw_summon_portal_face(center, profile)
-	if summon_phase == "channel":
-		var p := clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0)
-		var size := 180.0 + p * 560.0
-		draw_texture_rect(FX_RING, Rect2(center.x - size * 0.5, center.y - size * 0.5, size, size), false,
-				Color(portal_accent, 0.7 * (1.0 - 0.6 * p)))
-	var orbit_count := int(profile.get("orbit_count", 8))
-	var orbit_radius := float(profile.get("orbit_radius", 230.0))
-	var time := _ambience_time()
-	for i in range(orbit_count):
-		var a := TAU * float(i) / float(maxi(1, orbit_count)) + time * float(profile.get("orbit_speed", 0.1))
-		var orbit_y_scale := 0.72 if str(profile.get("motif", "")) == "crystal" else 0.88
-		var p2 := center + Vector2(cos(a) * orbit_radius, sin(a) * orbit_radius * orbit_y_scale)
-		var twinkle := 0.28 + 0.34 * (0.5 + 0.5 * sin(time * 2.2 + float(i) * 1.7))
-		var mote_tint := portal_accent if i % 2 == 0 else Color(str(profile.get("secondary", "66c9e8")))
-		if summon_banner == "rainbow":
-			var spectrum: Array = [Color("ff8178"), Color("ffcc68"), Color("8be6b1"), Color("80cfff"), Color("c79aff")]
-			mote_tint = spectrum[i % spectrum.size()]
-		draw_texture_rect(FX_SPARK, Rect2(p2 - Vector2(13, 19), Vector2(26, 38)), false, Color(mote_tint, twinkle))
+		drift = Vector2.ZERO
+	summon_world_backdrop_rect = Rect2(
+			SUMMON_WORLD_BACKDROP_BASE.position + drift + Vector2(pan, 0.0),
+			SUMMON_WORLD_BACKDROP_BASE.size
+	)
+	_sync_summon_world_texture()
+	draw_texture_rect(texture, summon_world_backdrop_rect, false)
+	# A restrained veil keeps the existing header, pity dial, and actions legible
+	# without flattening the stronger color/value steps of the approved plates.
+	draw_rect(Rect2(pan, -16.0, 2050.0, 1112.0), Color(0.015, 0.025, 0.035, 0.31))
+	_draw_mist_bands(548.0, 0.055)
 
 
-func _draw_portal_diamond(center: Vector2, angle: float, radius: float, size: float, tint: Color) -> void:
-	var radial := Vector2(cos(angle), sin(angle))
-	var tangent := Vector2(-radial.y, radial.x)
-	var point := center + radial * radius
-	var points := PackedVector2Array()
-	points.append(point + radial * size)
-	points.append(point + tangent * size * 0.58)
-	points.append(point - radial * size)
-	points.append(point - tangent * size * 0.58)
-	draw_colored_polygon(points, Color(tint, 0.16))
-	for i in range(points.size()):
-		draw_line(points[i], points[(i + 1) % points.size()], Color(tint, 0.78), 1.0, true)
+func _sync_summon_world_texture() -> void:
+	# Only hand the shader a source texture after the selected rarity plate is
+	# ready. The drawing path then suppresses the aperture while this is null.
+	var background_path := str(_summon_world_profile(summon_banner).get("path", ""))
+	var loaded_background := _async_texture_cache.get(background_path) as Texture2D
+	if loaded_background == summon_world_background:
+		return
+	summon_world_background = loaded_background
+	if summon_portal_surface_material != null and loaded_background != null:
+		summon_portal_surface_material.set_shader_parameter("world_texture", loaded_background)
+	if summon_viewport != null and modal == "summon" and game.reduced_motion:
+		_set_viewport_update(summon_viewport, true, false, true)
 
 
-func _draw_summon_portal_signature(center: Vector2, profile: Dictionary) -> void:
-	# The 3D portal remains legible while each sigil gets its own rune language.
-	var motif := str(profile.get("motif", "leaf"))
-	var accent := Color(str(profile.get("accent", "78ce9b")))
-	var secondary := Color(str(profile.get("secondary", "66c9e8")))
-	var time := _ambience_time()
-	var pulse := 0.78 + 0.22 * sin(time * 1.3)
-	draw_arc(center, 274.0, 0.12, TAU - 0.12, 96, Color(accent, 0.26 * pulse), 1.4, true)
-	match motif:
-		"leaf":
-			draw_arc(center, 283.0, -0.2 + time * 0.025, PI * 0.85 + time * 0.025, 64, Color(secondary, 0.42), 2.0, true)
-			for i in range(8):
-				var angle := TAU * float(i) / 8.0 - time * 0.08
-				_draw_portal_diamond(center, angle, 287.0, 7.0, accent)
-				var point := center + Vector2(cos(angle), sin(angle)) * 278.0
-				draw_line(point, point + Vector2(-sin(angle), cos(angle)) * 9.0, Color(secondary, 0.44), 1.2, true)
-		"crystal":
-			draw_arc(center, 282.0, PI * 0.08, PI * 0.92, 56, Color(secondary, 0.55), 2.2, true)
-			draw_arc(center, 282.0, PI * 1.08, PI * 1.92, 56, Color(accent, 0.34), 1.3, true)
-			for i in range(6):
-				var angle := TAU * float(i) / 6.0 + PI * 0.5
-				_draw_portal_diamond(center, angle, 287.0, 11.0, accent if i % 2 == 0 else secondary)
-		"sigil":
-			draw_arc(center, 282.0, time * 0.035, TAU + time * 0.035, 96, Color(secondary, 0.40), 1.1, true)
-			for i in range(9):
-				var angle := TAU * float(i) / 9.0 + time * 0.035
-				_draw_portal_diamond(center, angle, 287.0, 8.0 if i % 3 == 0 else 5.0, accent)
-				var radial := Vector2(cos(angle), sin(angle))
-				var tick_length := 278.0 if i % 3 == 0 else 275.0
-				draw_line(center + radial * 271.0, center + radial * tick_length, Color(secondary, 0.45), 1.0, true)
-		"prism":
-			var spectrum: Array = [Color("ff8178"), Color("ffcc68"), Color("8be6b1"), Color("80cfff"), Color("c79aff")]
-			for i in range(15):
-				var start := TAU * float(i) / 15.0 + time * 0.045
-				var finish := start + TAU / 15.0 * 0.68
-				var tint: Color = spectrum[i % spectrum.size()]
-				draw_arc(center, 282.0, start, finish, 10, Color(tint, 0.66), 2.4, true)
-				if i % 2 == 0:
-					_draw_portal_diamond(center, (start + finish) * 0.5, 288.0, 6.0, tint)
+func _summon_world_source_to_page(source_point: Vector2) -> Vector2:
+	var normalized := Vector2(
+		source_point.x / SUMMON_WORLD_SOURCE_SIZE.x,
+		source_point.y / SUMMON_WORLD_SOURCE_SIZE.y
+	)
+	return summon_world_backdrop_rect.position + normalized * summon_world_backdrop_rect.size
 
 
-func _draw_summon_portal_face(center: Vector2, profile: Dictionary) -> void:
-	# The face ring sits in front of the 3D viewport: it makes the aperture read
-	# as a portal at normal desktop scale even when bloom/lighting differ by GPU.
-	var motif := str(profile.get("motif", "leaf"))
-	var accent := Color(str(profile.get("accent", "78ce9b")))
-	var secondary := Color(str(profile.get("secondary", "66c9e8")))
-	var time := _ambience_time()
-	var spin := time * float(profile.get("orbit_speed", 0.1))
-	var pulse := 0.82 + 0.18 * sin(time * 1.35)
-	if game.reduced_motion:
-		pulse = 0.86
-	if summon_phase == "channel":
-		pulse = minf(1.0, pulse + 0.12 * clampf(summon_phase_t / SUMMON_CHANNEL_TIME, 0.0, 1.0))
-	var face_center := center + Vector2(0.0, -2.0)
-	var radius := 112.0
+func _summon_world_size_to_page(source_size: Vector2) -> Vector2:
+	return Vector2(
+		source_size.x * summon_world_backdrop_rect.size.x / SUMMON_WORLD_SOURCE_SIZE.x,
+		source_size.y * summon_world_backdrop_rect.size.y / SUMMON_WORLD_SOURCE_SIZE.y
+	)
 
-	if motif == "prism":
-		var spectrum: Array[Color] = [
-			Color("ff8178"), Color("ffcc68"), Color("8be6b1"),
-			Color("80cfff"), Color("c79aff"),
-		]
-		for i in range(18):
-			var start := TAU * float(i) / 18.0 + spin
-			var finish := start + TAU / 18.0 * 0.72
-			draw_arc(face_center, radius + 8.0, start, finish, 8,
-					Color(spectrum[i % spectrum.size()], 0.84 * pulse), 2.8, true)
-	else:
-		draw_arc(face_center, radius + 8.0, 0.0, TAU, 96,
-				Color(secondary, 0.36 * pulse), 1.4, true)
-		draw_arc(face_center, radius, spin, TAU + spin, 96,
-				Color(accent, 0.92 * pulse), 3.0, true)
-		draw_arc(face_center, radius - 9.0, -spin * 0.72, TAU - spin * 0.72, 96,
-				Color(secondary, 0.72 * pulse), 1.6, true)
-		draw_arc(face_center, radius - 26.0, spin * 0.42, TAU + spin * 0.42, 80,
-				Color(accent, 0.30 * pulse), 1.0, true)
 
-	for i in range(24):
-		var angle := TAU * float(i) / 24.0 - PI * 0.5 - spin
-		var radial := Vector2(cos(angle), sin(angle))
-		var inner_radius := radius - 10.0
-		var outer_radius := radius + (7.0 if i % 3 != 0 else 18.0)
-		var tint := accent if i % 2 == 0 else secondary
-		var alpha := (0.48 if i % 3 != 0 else 0.88) * pulse
-		draw_line(face_center + radial * inner_radius, face_center + radial * outer_radius,
-				Color(tint, alpha), 1.4 if i % 3 != 0 else 2.2, true)
-		if i % 3 == 0:
-			_draw_portal_diamond(face_center, angle, radius + 17.0, 4.0, tint)
+func _summon_aperture_rect() -> Rect2:
+	var world_profile := _summon_world_profile(summon_banner)
+	var source_center: Vector2 = world_profile.get("aperture_center", Vector2(689.0, 410.0))
+	var source_size: Vector2 = world_profile.get("aperture_size", Vector2(180.0, 312.0))
+	var page_size := _summon_world_size_to_page(source_size)
+	var page_center := _summon_world_source_to_page(source_center)
+	return Rect2(page_center - page_size * 0.5, page_size)
 
-	for i in range(8):
-		var angle := TAU * float(i) / 8.0 + spin * 0.55
-		var bead := face_center + Vector2(cos(angle), sin(angle)) * (radius - 18.0)
-		var bead_tint := accent if i % 2 == 0 else secondary
-		draw_circle(bead, 2.6, Color(bead_tint, 0.84 * pulse))
-	draw_arc(face_center, 31.0, -spin, TAU - spin, 64, Color(secondary, 0.76 * pulse), 1.8, true)
-	draw_arc(face_center, 23.0, spin, TAU + spin, 64, Color(accent, 0.92 * pulse), 2.0, true)
-	var sigil := SUMMON_SIGILS.get(summon_banner, SUMMON_SIGILS["verdant"]) as Texture2D
-	if sigil != null:
-		draw_texture_rect(sigil, Rect2(face_center - Vector2(19.0, 19.0), Vector2(38.0, 38.0)),
-				false, Color(accent, 0.44 * pulse))
-	draw_circle(face_center, 3.2, Color("fff2c4", 0.9 * pulse))
+
+func _summon_portal_page_center() -> Vector2:
+	return _summon_aperture_rect().get_center()
+
+
+func _draw_summon_light_spill() -> void:
+	# Three low-cost layers make the portal's light travel into the chamber:
+	# a breathing spill, a soft shaft, then slow highlights on the painted floor.
+	var world_profile := _summon_world_profile(summon_banner)
+	var portal_profile := _summon_portal_profile()
+	var accent := Color(str(portal_profile.get("accent", "78ce9b")))
+	var secondary := Color(str(portal_profile.get("secondary", "66c9e8")))
+	var t := _ambience_time()
+	var pulse := 0.5 + 0.5 * sin(t * 1.14 + 0.7)
+	var aperture := _summon_aperture_rect()
+	var portal_center := aperture.get_center()
+	var reflection_center: Vector2 = _summon_world_source_to_page(
+		world_profile.get("reflection_center", Vector2(689.0, 613.0))
+	)
+	var reflection_size := _summon_world_size_to_page(
+		world_profile.get("reflection_size", Vector2(390.0, 82.0))
+	)
+	var halo_size := aperture.size * 1.55
+	draw_texture_rect(
+		WORLD_LIGHT,
+		Rect2(portal_center - halo_size * 0.5, halo_size),
+		false,
+		Color(accent, 0.035 + pulse * 0.022)
+	)
+	var beam_top := portal_center.y + aperture.size.y * 0.28
+	var beam_height := maxf(32.0, reflection_center.y - beam_top)
+	var beam_size := Vector2(maxf(62.0, aperture.size.x * 0.34), beam_height)
+	var beam_center := Vector2(portal_center.x + sin(t * 0.27) * 9.0, beam_top + beam_height * 0.5)
+	draw_texture_rect(
+		LIGHT_SHAFT,
+		Rect2(beam_center - beam_size * 0.5, beam_size),
+		false,
+		Color(accent, 0.045 + pulse * 0.035)
+	)
+	var floor_center := reflection_center + Vector2(sin(t * 0.32) * 12.0, 0.0)
+	draw_texture_rect(
+		WORLD_LIGHT,
+		Rect2(floor_center - reflection_size * 0.5, reflection_size),
+		false,
+		Color(accent, 0.14 + pulse * 0.07)
+	)
+	for i in range(4):
+		var phase := t * (0.42 + float(i) * 0.035) + float(i) * 1.71
+		var travel := reflection_size.x * 0.31
+		var streak_center := floor_center + Vector2(
+				sin(phase) * travel,
+				sin(phase * 0.73 + 0.6) * reflection_size.y * 0.19
+		)
+		var streak_width := 42.0 + 34.0 * (0.5 + 0.5 * sin(phase * 1.2))
+		var streak_size := Vector2(streak_width, maxf(7.0, reflection_size.y * 0.09))
+		draw_texture_rect(
+			WORLD_LIGHT,
+			Rect2(streak_center - streak_size * 0.5, streak_size),
+			false,
+			Color(secondary, 0.10 + pulse * 0.09)
+		)
 
 
 func _draw_chamber_motes() -> void:
-	# Tier-specific atmospheric motes sit above each matching chamber painting.
+	# Slow, sparse foreground motes give each painted world depth without
+	# becoming UI noise. Their paths stop entirely under reduced motion.
 	var profile := _summon_portal_profile()
 	var count := int(profile.get("ambient_count", 14))
 	var motif := str(profile.get("motif", "leaf"))
 	var tint := Color(str(profile.get("accent", "78ce9b")))
 	var secondary := Color(str(profile.get("secondary", "66c9e8")))
 	var texture: Texture2D = FX_SPARK if motif == "crystal" or motif == "prism" else FX_RUNE_MOTE
+	var t := _ambience_time()
+	var drift_speed := 16.0 + float(profile.get("mote_speed", 0.45)) * 12.0
 	for i in range(count):
+		var seed := float(i)
 		var spread := 1700.0 / float(maxi(1, count))
-		var x := 245.0 + float(i) * spread + sin(_ambience_time() * 0.6 + float(i)) * 26.0
-		var y := 940.0 - fmod(_ambience_time() * (16.0 + float(profile.get("mote_speed", 0.45)) * 12.0) + float(i) * 97.0, 880.0)
-		var alpha := 0.10 + 0.16 * (0.5 + 0.5 * sin(_ambience_time() * 1.7 + float(i) * 2.1))
+		var x := 245.0 + seed * spread + sin(t * 0.34 + seed * 1.7) * (22.0 + float(i % 3) * 5.0)
+		var y := 940.0 - fposmod(t * drift_speed + seed * 97.0, 880.0)
+		var alpha := 0.08 + 0.14 * (0.5 + 0.5 * sin(t * 1.25 + seed * 2.1))
 		if game.reduced_motion:
+			x = 245.0 + seed * spread
 			y = 360.0 + float(i % 8) * 74.0
-			alpha = 0.16
+			alpha = 0.12
 		var mote_tint := tint if i % 3 != 0 else secondary
 		if summon_banner == "rainbow":
 			var spectrum: Array = [Color("ff8178"), Color("ffcc68"), Color("8be6b1"), Color("80cfff"), Color("c79aff")]
 			mote_tint = spectrum[i % spectrum.size()]
-		var mote_size := 12.0 + float(i % 3) * 3.0
-		draw_texture_rect(texture, Rect2(x, y, mote_size, mote_size * (1.0 if texture == FX_RUNE_MOTE else 1.5)), false,
-				Color(mote_tint, alpha))
+		var mote_size := 10.0 + float(i % 3) * 3.0
+		var mote_height := mote_size * (1.25 if texture == FX_SPARK else 1.55)
+		draw_texture_rect(texture, Rect2(x, y, mote_size, mote_height), false, Color(mote_tint, alpha))
 
 func _summon_reveal_action_rect() -> Rect2:
 	var results: Array = summon_receipt.get("results", [])
@@ -9051,12 +9109,13 @@ func _summon_reveal_action_rect() -> Rect2:
 
 func _draw_summon_overlay() -> void:
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.92))
-	# Portal burst: shockwave ring and gold bloom from the ritual center.
+	# Portal burst: shockwave ring and gold bloom from the integrated aperture.
 	if summon_shock_t < SUMMON_SHOCK_TIME:
 		var sp := summon_shock_t / SUMMON_SHOCK_TIME
+		var portal_center := _summon_portal_page_center()
 		var ring := 260.0 + sp * 1500.0
-		draw_texture_rect(FX_SHOCKWAVE, Rect2(1050.0 - ring * 0.5, 545.0 - ring * 0.5, ring, ring), false, Color(1.0, 0.94, 0.78, 0.85 * (1.0 - sp)))
-		draw_texture_rect(WORLD_LIGHT, Rect2(630.0, 225.0, 840.0, 640.0), true, Color(1.0, 0.88, 0.6, 0.5 * (1.0 - sp)))
+		draw_texture_rect(FX_SHOCKWAVE, Rect2(portal_center - Vector2.ONE * ring * 0.5, Vector2.ONE * ring), false, Color(1.0, 0.94, 0.78, 0.85 * (1.0 - sp)))
+		draw_texture_rect(WORLD_LIGHT, Rect2(portal_center - Vector2(420.0, 320.0), Vector2(840.0, 640.0)), true, Color(1.0, 0.88, 0.6, 0.5 * (1.0 - sp)))
 	_text(SERIF_BOLD, "THE RITE IS COMMITTED", Rect2(590, 150, 1000, 40), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "These results are the saved receipt. Skipping only fast-forwards the reveal.", Rect2(590, 196, 1000, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var results: Array = summon_receipt.get("results", [])
@@ -9093,7 +9152,7 @@ func _draw_summon_overlay() -> void:
 				age = float(summon_arrivals[idx])
 			var fly := clampf(age / SUMMON_FLY_TIME, 0.0, 1.0)
 			var eased := 1.0 - pow(1.0 - fly, 3.0)
-			var center := Vector2(1050, 545).lerp(slot.get_center(), eased)
+			var center := _summon_portal_page_center().lerp(slot.get_center(), eased)
 			var card_scale := 0.35 + 0.65 * eased
 			var tilt := (1.0 - eased) * 0.7
 			_draw_summon_rarity_vfx(rarity, center, age, float(idx))
@@ -9190,36 +9249,129 @@ func _desktop_summon_click(pos: Vector2, keyboard_activation: bool = false) -> v
 # --- Market -------------------------------------------------------------------
 
 func _shop_tab_rect(i: int) -> Rect2:
-	return Rect2(305.0 + float(i) * 186.0, 296.0, 170.0, 44.0)
+	return Rect2(338.0, 354.0 + float(i) * 72.0, 154.0, 54.0)
+
+
+func _draw_market_tab(rect: Rect2, label: String, active: bool) -> void:
+	var hovered := _hovered(rect)
+	var fill := Color("14222b")
+	var border := Color("71838a", 0.52)
+	var text_color := Color("b9c6c9")
+	if active:
+		fill = Color("36bfc1")
+		border = Color("8ce4df", 0.92)
+		text_color = Color("071a20")
+	if hovered:
+		fill = fill.lightened(0.10)
+		border = Color(TEAL, 0.95)
+		if not active:
+			text_color = Color("ecf4ef")
+	_draw_modern_surface(rect, fill, border, 10, 1)
+	if active:
+		draw_line(Vector2(rect.position.x + 12, rect.position.y + 2),
+				Vector2(rect.end.x - 12, rect.position.y + 2), Color(1.0, 1.0, 1.0, 0.32), 1.0)
+	_text_fit(SANS, label, Rect2(rect.position.x + 8, rect.position.y + 6,
+			rect.size.x - 16, rect.size.y - 12), 15, 10, text_color, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _market_slot_rect(i: int) -> Rect2:
-	var col := i % 4
-	var row := int(i / 4)
-	return Rect2(305.0 + float(col) * 396.0, 356.0 + float(row) * 172.0, 372.0, 156.0)
+	return Rect2(536.0, 378.0 + float(i) * 156.0, 568.0, 144.0)
 
 
-func _market_buy_rect(i: int) -> Rect2:
-	var rect := _market_slot_rect(i)
-	return Rect2(rect.position + Vector2(250, 94), Vector2(106, 44))
+func _market_detail_buy_rect() -> Rect2:
+	return Rect2(
+		MARKET_DETAIL_PANEL.position + Vector2(28.0, 492.0),
+		Vector2(MARKET_DETAIL_PANEL.size.x - 56.0, 50.0)
+	)
+
+
+func _market_selected_slot(sale: Array) -> int:
+	if sale.is_empty():
+		return -1
+	for index in range(sale.size()):
+		if str(sale[index].get("id", "")) == shop_selected_relic_id:
+			return index
+	return 0
+
+
+func _market_select_page_first() -> void:
+	var sale := _shop_page_items()
+	shop_selected_relic_id = str(sale[0].get("id", "")) if not sale.is_empty() else ""
 
 
 func _market_pack_rect(i: int) -> Rect2:
-	return Rect2(305.0 + float(i) * 508.0, 356.0, 480.0, 300.0)
+	return Rect2(536.0 + float(i) * 425.0, 368.0, 400.0, 320.0)
 
 
 func _market_store_rect() -> Rect2:
-	return Rect2(1321, 356, 549, 300)
+	return Rect2(1386.0, 368.0, 484.0, 320.0)
 
 
 func _market_offer_state(item: Dictionary) -> String:
-	if game.save_blocked:
-		return "saving_disabled"
 	if game.artifacts_owned.has(str(item.get("id", ""))):
 		return "owned"
+	if game.save_blocked:
+		return "saving_disabled"
 	if game.coins < int(item.get("price", 0)):
 		return "need_coins"
 	return "buy"
+
+
+func _draw_market_balance() -> void:
+	var rect := MARKET_BALANCE_RECT
+	_draw_modern_surface(rect, Color("0c1923", 0.94), Color("81949d", 0.48), 18, 1)
+	draw_texture_rect(ICONS["summon"], Rect2(rect.position + Vector2(14, 10), Vector2(20, 20)), false, Color("8bdcdb"))
+	_text_fit(SANS, "%d TOKENS" % game.tokens,
+			Rect2(rect.position.x + 42, rect.position.y + 8, 170, 24), 14, 10,
+			Color("bcebea"))
+	draw_line(Vector2(rect.position.x + 236, rect.position.y + 9),
+			Vector2(rect.position.x + 236, rect.end.y - 9), Color("86959a", 0.46), 1.0)
+	draw_texture_rect(ICONS["gold"], Rect2(rect.position + Vector2(254, 10), Vector2(20, 20)), false)
+	_text_fit(SANS, "%d COINS" % game.coins,
+			Rect2(rect.position.x + 282, rect.position.y + 8, 180, 24), 14, 10,
+			Color("ead6aa"))
+
+
+func _draw_market_offer_action(rect: Rect2, label: String, state: String) -> void:
+	var fill := Color("16232b")
+	var border := Color("667881", 0.62)
+	var label_color := Color("c3ced0")
+	match state:
+		"buy":
+			fill = Color("123a3e")
+			border = Color(TEAL, 0.84)
+			label_color = Color("ddf5ed")
+		"need_coins":
+			fill = Color("30271e")
+			border = Color("bf935b", 0.76)
+			label_color = Color("e6c898")
+		"owned":
+			fill = Color("14291f")
+			border = Color("69b986", 0.62)
+			label_color = Color("b2dfbb")
+		"saving_disabled":
+			fill = Color("171d22")
+			border = Color("667078", 0.48)
+			label_color = Color("9aa5a8")
+	var hovered := _hovered(rect)
+	var pressed: bool = hovered and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if hovered:
+		fill = fill.lightened(0.12)
+		border = Color(TEAL, 0.92) if state == "buy" else border.lightened(0.18)
+		label_color = Color("f5f5ed")
+	if pressed:
+		fill = fill.darkened(0.12)
+		label_color = Color("d7e1df")
+	var button_rect := rect
+	if pressed:
+		button_rect.position.y += 1.0
+	var radius := int(clampf(minf(rect.size.y * 0.30, rect.size.x * 0.12), 4.0, 12.0))
+	_draw_modern_surface(button_rect, fill, border, radius, 1)
+	if state == "buy" and rect.size.x > 80.0 and rect.size.y > 30.0:
+		draw_line(Vector2(button_rect.position.x + float(radius), button_rect.position.y + 1.0),
+				Vector2(button_rect.end.x - float(radius), button_rect.position.y + 1.0),
+				Color(TEAL, 0.28 if not hovered else 0.5), 1.0)
+	_draw_button_label(rect, label, label_color, 14, 9)
 
 
 func _market_offer_label(state: String) -> String:
@@ -9232,6 +9384,18 @@ func _market_offer_label(state: String) -> String:
 			return "BUY"
 		_:
 			return "NEED COINS"
+
+
+func _market_detail_offer_label(item: Dictionary, state: String) -> String:
+	match state:
+		"saving_disabled":
+			return "SAVING DISABLED"
+		"owned":
+			return "IN COLLECTION"
+		"buy":
+			return "BUY FOR %d COINS" % int(item.get("price", 0))
+		_:
+			return "NEED %d MORE COINS" % maxi(0, int(item.get("price", 0)) - game.coins)
 
 
 func _market_pack_state(pack: Dictionary) -> String:
@@ -9288,73 +9452,132 @@ func _store_supply_buy_rect(i: int) -> Rect2:
 
 func _market_pack_buy(i: int) -> Rect2:
 	var rect := _market_pack_rect(i)
-	return Rect2(rect.position + Vector2(24, 236), Vector2(432, 52))
+	return Rect2(rect.position + Vector2(24.0, 256.0), Vector2(rect.size.x - 48.0, 48.0))
 
 
 func _draw_desktop_shop() -> void:
 	_draw_page_backdrop(_lazy_texture(MARKET_HALL_BG_PATH, WORLD_SETTLEMENT), false)
-	_section_header("THE MARKET", "Tokens and equipment", "Summon tokens by the crate, plus permanent equipment sorted by rarity. Each relic can be owned once.")
-	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	# BDe ShopWindow-style tab strip.
-	var tabs := ["RELICS", "TOKENS"]
-	for t in range(2):
-		_draw_tab(_shop_tab_rect(t), tabs[t], (t == 0 and shop_tab == "relics") or (t == 1 and shop_tab == "tokens"))
+	_section_header("THE MARKET", "Relics and supplies", "Permanent relics, summon tokens, and the road Shop.")
+	_draw_market_balance()
+	_draw_modern_surface(MARKET_CONTENT_PANEL, Color("07121a", 0.82), Color("82949b", 0.38), 18, 1)
+	_draw_modern_surface(MARKET_CATEGORY_PANEL, Color("0b1720", 0.96), Color("758991", 0.44), 14, 1)
+
+	var tabs := ["RELICS", "TOKEN PACKS"]
+	for tab_index in range(tabs.size()):
+		var tab_active := (tab_index == 0 and shop_tab == "relics") \
+				or (tab_index == 1 and shop_tab == "tokens")
+		_draw_market_tab(_shop_tab_rect(tab_index), str(tabs[tab_index]), tab_active)
+
 	if shop_tab == "tokens":
+		_text(SANS, "TOKEN EXCHANGE", Rect2(338, 520, 154, 18), 10, Color("8bd7d9"),
+				HORIZONTAL_ALIGNMENT_CENTER)
+		_text_wrap(SANS, "Choose a coin pack or visit the daily and weekly Shop.",
+				Rect2(338, 548, 154, 72), 10, MUTED, 4)
+		_text(SANS, "%d TOKENS" % game.tokens,
+				Rect2(338, 660, 154, 22), 12, Color("bcebea"), HORIZONTAL_ALIGNMENT_CENTER)
 		_draw_market_crates()
 		if notice != "":
 			_text(SANS, notice, MARKET_TOKEN_NOTICE_RECT, 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 		return
-	# Relic slot grid (BDe MarketSlotElement: rarity strip, icon, name,
-	# effect, price row, buy button).
+
 	var sale := _shop_page_items()
 	var all_sale := _shop_sale_items()
 	var owned_count := 0
 	for owned_check in all_sale:
-		if game.artifacts_owned.has(str(owned_check["id"])):
+		if game.artifacts_owned.has(str(owned_check.get("id", ""))):
 			owned_count += 1
-	var all_owned: bool = owned_count == all_sale.size()
-	for i in range(sale.size()):
-		var item: Dictionary = sale[i]
-		var id: String = item["id"]
+	var selected_slot := _market_selected_slot(sale)
+	if selected_slot >= 0:
+		shop_selected_relic_id = str(sale[selected_slot].get("id", ""))
+	var page_total := maxi(1, ceili(float(all_sale.size()) / float(MARKET_PAGE_SIZE)))
+	var rarity_counts := _shop_rarity_counts(all_sale)
+
+	_draw_modern_surface(MARKET_CATALOG_PANEL, Color("0a151e", 0.91), Color("6e828a", 0.34), 14, 1)
+	_draw_panel_heading(MARKET_CATALOG_PANEL, "RELIC COLLECTION", 17, HORIZONTAL_ALIGNMENT_LEFT, 16.0, 8.0, 36.0)
+	_text_fit(SANS, "%d RELICS  ·  %d OWNED" % [all_sale.size(), owned_count],
+			Rect2(MARKET_CATALOG_PANEL.position.x + 250.0, MARKET_CATALOG_PANEL.position.y + 13.0,
+					MARKET_CATALOG_PANEL.size.x - 270.0, 20.0), 11, 9, MUTED,
+				HORIZONTAL_ALIGNMENT_RIGHT)
+
+	_text(SANS, "RELIC LEDGER", Rect2(338, 520, 154, 18), 10, Color("8bd7d9"),
+			HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SERIF_BOLD, "%d / %d OWNED" % [owned_count, all_sale.size()],
+			Rect2(334, 546, 162, 24), 13, 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_line(Vector2(338, 578), Vector2(492, 578), Color("92a5ab", 0.28), 1.0)
+	for rarity_index in range(GAME_STATE.RARITY_ORDER.size()):
+		var rarity := str(GAME_STATE.RARITY_ORDER[rarity_index])
+		var rarity_color: Color = RARITY_COLORS.get(rarity, GOLD)
+		var rarity_row := Rect2(338, 592 + float(rarity_index) * 34.0, 154, 24)
+		_draw_modern_surface(rarity_row, Color("101d25", 0.74), Color(rarity_color, 0.18), 7, 1)
+		_text_fit(SANS, rarity.to_upper(),
+				Rect2(rarity_row.position.x + 8.0, rarity_row.position.y + 3.0, 104.0, 18.0), 9, 8, rarity_color)
+		_text(SERIF_BOLD, str(rarity_counts.get(rarity, 0)),
+				Rect2(rarity_row.end.x - 34.0, rarity_row.position.y + 3.0, 26.0, 18.0), 11, INK,
+				HORIZONTAL_ALIGNMENT_RIGHT)
+	_text_wrap(SANS, "Relics are permanent and saved account-wide.",
+			Rect2(338, 786, 154, 62), 10, MUTED, 3)
+
+	for slot in range(sale.size()):
+		var item: Dictionary = sale[slot]
+		var item_id := str(item.get("id", ""))
+		var rarity := str(item.get("rarity", "common"))
+		var rarity_color: Color = RARITY_COLORS.get(rarity, GOLD)
+		var owned: bool = game.artifacts_owned.has(item_id)
 		var offer_state := _market_offer_state(item)
-		var owned := offer_state == "owned"
-		var affordable := offer_state == "buy"
-		var rect := _market_slot_rect(i)
-		var relic_rarity := str(item.get("rarity", "common"))
-		var tier: Color = RARITY_COLORS.get(relic_rarity, GOLD)
-		draw_rect(rect.grow(5), Color(0, 0, 0, 0.45))
-		_nine_slice_flexible(TEX_ORNATE_PANEL, rect, 96.0, 62.0, Color(1.0, 1.0, 1.0, 0.97))
-		draw_rect(rect, Color(tier, 0.7 if not owned else 0.38), false, 1.0)
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 24)), Color(tier, 0.92))
-		_text(SANS, relic_rarity.to_upper(), Rect2(rect.position.x + 10, rect.position.y + 5, 160, 16), 11, Color("0d1a20"))
-		_text(SANS, str(item.get("set", "")).to_upper(), Rect2(rect.position.x + 172, rect.position.y + 5, 190, 16), 10, Color("0d1a20"), HORIZONTAL_ALIGNMENT_RIGHT)
-		var icon_rect := Rect2(rect.position + Vector2(14, 34), Vector2(104, 104))
+		var rect := _market_slot_rect(slot)
+		var selected := slot == selected_slot
+		var hovered := _hovered(rect)
+		var card_border := Color(TEAL, 0.88) if selected else Color(rarity_color, 0.56 if hovered else 0.34)
+		var card_fill := Color("11242c", 0.98) if selected else (Color("0b171d", 0.96) if not owned else Color("0c1918", 0.94))
+		_draw_modern_surface(rect, card_fill, card_border, 12, 1)
+		if selected:
+			draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 14.0, 3.0, rect.size.y - 28.0), Color(TEAL, 0.92))
+		var icon_rect := Rect2(rect.position + Vector2(12.0, 22.0), Vector2(100.0, 100.0))
+		_draw_modern_surface(icon_rect, Color("071119", 0.86), Color(rarity_color, 0.40), 9, 1)
 		if TEX_GLOW_GOLD != null:
-			draw_texture_rect(TEX_GLOW_GOLD, icon_rect.grow(8), false, Color(1, 0.9, 0.62, 0.2))
-		if i < shop_showcases.size() and shop_showcases[i] != null:
-			draw_texture_rect((shop_showcases[i]["view"] as SubViewport).get_texture(), icon_rect, false)
+			draw_texture_rect(TEX_GLOW_GOLD, icon_rect.grow(6.0), false, Color(rarity_color, 0.10))
+		if slot < shop_showcases.size() and shop_showcases[slot] != null:
+			draw_texture_rect((shop_showcases[slot]["view"] as SubViewport).get_texture(), icon_rect, false)
 		else:
-			draw_texture_rect(_relic_icon(id, ICONS["shop"]), icon_rect, false)
-		_text(SERIF_BOLD, str(item["name"]), Rect2(rect.position.x + 132, rect.position.y + 34, 228, 24), 17, MUTED if owned else INK)
+			draw_texture_rect(_relic_icon(item_id, ICONS["shop"]), icon_rect, false)
+		var info_x := rect.position.x + 126.0
+		var info_width := rect.size.x - 258.0
+		_text_fit(SANS, rarity.to_upper(),
+				Rect2(info_x, rect.position.y + 13.0, 150.0, 17.0), 10, 8, rarity_color)
+		_text_fit(SANS, str(item.get("set", "")).replace("_", " ").to_upper(),
+				Rect2(info_x + 152.0, rect.position.y + 13.0, info_width - 152.0, 17.0),
+				9, 8, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text_fit(SERIF_BOLD, str(item.get("name", "Unknown")),
+				Rect2(info_x, rect.position.y + 37.0, info_width, 27.0), 18, 13, INK)
 		var bonus := ""
-		if int(item["flat"]) > 0:
+		if int(item.get("flat", 0)) > 0:
 			bonus = "+%d STRENGTH" % int(item["flat"])
-		elif int(item["percent"]) > 0:
+		elif int(item.get("percent", 0)) > 0:
 			bonus = "+%d%% BASE STRENGTH" % int(item["percent"])
 		else:
 			bonus = game.artifact_effect_label(item)
-		_text(SANS, bonus, Rect2(rect.position.x + 132, rect.position.y + 62, 228, 18), 11, TEAL)
+		_text_fit(SANS, bonus, Rect2(info_x, rect.position.y + 68.0, info_width, 19.0), 12, 9, TEAL)
+		_text_fit(SANS, "ABILITY  ·  " + str(item.get("ability", "")),
+				Rect2(info_x, rect.position.y + 91.0, info_width, 18.0), 10, 8, MUTED)
 		if owned:
-			_text(SANS, "IN COLLECTION", Rect2(rect.position.x + 132, rect.position.y + 100, 228, 18), 12, GOLD)
+			_text_fit(SANS, "IN COLLECTION", Rect2(info_x, rect.position.y + 119.0, 178.0, 16.0),
+					10, 8, Color("9ed7aa"))
 		else:
-			draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 132, rect.position.y + 96, 24, 24), false)
-			_text(SERIF_BOLD, str(int(item["price"])), Rect2(rect.position.x + 162, rect.position.y + 96, 70, 24), 16, GOLD)
-			_text(SANS, "COINS", Rect2(rect.position.x + 164, rect.position.y + 120, 70, 14), 9, MUTED)
-		var offer_label := _market_offer_label(offer_state)
-		_draw_button(_market_buy_rect(i), offer_label, affordable)
-		if shop_fx_index == i:
+			var state_label := "READY TO BUY" if offer_state == "buy" else (
+					"NEED %d MORE COINS" % maxi(0, int(item.get("price", 0)) - game.coins) if offer_state == "need_coins" else "SAVING DISABLED")
+			_text_fit(SANS, state_label, Rect2(info_x, rect.position.y + 119.0, 206.0, 16.0),
+					9, 8, Color("9dd7b2") if offer_state == "buy" else Color("d3b37d"))
+		var price_x := rect.end.x - 119.0
+		draw_texture_rect(ICONS["gold"], Rect2(price_x, rect.position.y + 38.0, 22.0, 22.0), false)
+		_text_fit(SERIF_BOLD, str(int(item.get("price", 0))),
+				Rect2(price_x + 27.0, rect.position.y + 36.0, 84.0, 25.0), 16, 11, GOLD)
+		_text(SANS, "COINS", Rect2(price_x + 27.0, rect.position.y + 60.0, 84.0, 15.0), 8, MUTED)
+		_text(SANS, "VIEW DETAILS  ›", Rect2(price_x - 25.0, rect.position.y + 99.0, 136.0, 18.0),
+				9, Color("8bd7d9") if selected else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+
+		if shop_fx_index == slot:
 			var fx := clampf(shop_fx_t / 0.9, 0.0, 1.0)
-			var center := rect.position + Vector2(186, 78)
+			var center := rect.get_center()
 			var shock := 120.0 + fx * 420.0
 			draw_texture_rect(FX_SHOCKWAVE, Rect2(center - Vector2.ONE * shock * 0.5, Vector2.ONE * shock), false, Color(1, 0.92, 0.7, 0.85 * (1.0 - fx)))
 			for coin_i in range(3):
@@ -9362,29 +9585,68 @@ func _draw_desktop_shop() -> void:
 				if rise <= 0.0 or rise >= 1.0:
 					continue
 				var coin_x := rect.position.x + 96.0 + float(coin_i) * 80.0
-				var coin_y := rect.position.y + 130.0 - rise * 150.0
+				var coin_y := rect.position.y + 116.0 - rise * 150.0
 				draw_texture_rect(FX_COINS, Rect2(coin_x, coin_y, 56, 56), false, Color(1, 1, 1, 1.0 - rise * 0.85))
 			draw_rect(rect, Color(1, 0.95, 0.8, 0.3 * (1.0 - fx)))
-	var page_total := ceili(float(all_sale.size()) / float(MARKET_PAGE_SIZE))
-	_text(SANS, "%d RELICS  ·  %d OWNED" % [all_sale.size(), owned_count], Rect2(305, 874, 420, 24), 13, GOLD)
-	if page_total > 1:
-		_draw_button(MARKET_PAGE_BACK_RECT, "\u2039", shop_page > 0)
-		_text(SANS, "PAGE %d / %d" % [shop_page + 1, page_total], Rect2(930, 874, 300, 24), 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		_draw_button(MARKET_PAGE_NEXT_RECT, "\u203a", shop_page < page_total - 1)
-	var market_rarity_counts := _shop_rarity_counts(all_sale)
-	for rarity_index in range(GAME_STATE.RARITY_ORDER.size()):
-		var market_rarity := str(GAME_STATE.RARITY_ORDER[rarity_index])
-		var market_tint: Color = RARITY_COLORS.get(market_rarity, GOLD)
-		var rarity_x := 1312.0 + float(rarity_index) * 106.0
-		_text(SANS, market_rarity.substr(0, 3).to_upper(), Rect2(rarity_x, 874, 52, 16), 8, market_tint)
-		_text(SERIF_BOLD, str(market_rarity_counts.get(market_rarity, 0)),
-				Rect2(rarity_x + 52, 872, 34, 18), 11, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-		draw_rect(Rect2(rarity_x, 895, 86, 3), Color(market_tint, 0.72))
-	if all_owned:
-		_text(SANS, "Every relic has been claimed. Win battles to fund the next expedition.", Rect2(305, 910, 1565, 20), 13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		_text(SANS, "Relics are permanent, account-wide and saved with your progress.", Rect2(305, 910, 1565, 20), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	if notice != "":
+
+	if selected_slot >= 0:
+		var selected_item: Dictionary = sale[selected_slot]
+		var selected_id := str(selected_item.get("id", ""))
+		var selected_rarity := str(selected_item.get("rarity", "common"))
+		var selected_color: Color = RARITY_COLORS.get(selected_rarity, GOLD)
+		var offer_state := _market_offer_state(selected_item)
+		_draw_modern_surface(MARKET_DETAIL_PANEL, Color("0b1720", 0.98), Color(selected_color, 0.54), 16, 1)
+		_draw_frame_beam(MARKET_DETAIL_PANEL, selected_color, _rarity_tier(selected_rarity))
+		_draw_panel_heading(MARKET_DETAIL_PANEL, "SELECTED RELIC", 18, HORIZONTAL_ALIGNMENT_LEFT, 20.0, 10.0, 38.0)
+		var art_rect := Rect2(MARKET_DETAIL_PANEL.position + Vector2(26.0, 68.0), Vector2(214.0, 226.0))
+		_draw_modern_surface(art_rect, Color("071119", 0.94), Color(selected_color, 0.40), 11, 1)
+		if selected_slot < shop_showcases.size() and shop_showcases[selected_slot] != null:
+			draw_texture_rect((shop_showcases[selected_slot]["view"] as SubViewport).get_texture(), art_rect, false)
+		else:
+			draw_texture_rect(_relic_icon(selected_id, ICONS["shop"]), art_rect, false)
+		var details_x := MARKET_DETAIL_PANEL.position.x + 264.0
+		var details_width := MARKET_DETAIL_PANEL.size.x - 292.0
+		_text_fit(SANS, selected_rarity.to_upper() + "  ·  " + str(selected_item.get("set", "")).replace("_", " ").to_upper(),
+				Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 70.0, details_width, 18.0), 10, 8, selected_color)
+		_text_wrap(SERIF_BOLD, str(selected_item.get("name", "Unknown")),
+				Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 94.0, details_width, 58.0), 23, INK, 2)
+		_text(SANS, "ABILITY", Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 160.0, details_width, 16.0), 9, MUTED)
+		_text_fit(SERIF_BOLD, str(selected_item.get("ability", "")),
+				Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 180.0, details_width, 24.0), 15, 11, Color("e6d6b2"))
+		var detail_effect := ""
+		if int(selected_item.get("flat", 0)) > 0:
+			detail_effect = "+%d STRENGTH" % int(selected_item["flat"])
+		elif int(selected_item.get("percent", 0)) > 0:
+			detail_effect = "+%d%% BASE STRENGTH" % int(selected_item["percent"])
+		else:
+			detail_effect = game.artifact_effect_label(selected_item)
+		_text_fit(SANS, detail_effect, Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 214.0,
+				details_width, 20.0), 13, 10, TEAL)
+		_text_wrap(SANS, "Permanent account-wide equipment from the %s set." % str(selected_item.get("set", "road")).replace("_", " "),
+				Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 242.0, details_width, 48.0), 11, MUTED, 3)
+		var price_well := Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 306.0, details_width, 62.0)
+		_draw_modern_surface(price_well, Color("13232a", 0.94), Color(GOLD, 0.34), 10, 1)
+		draw_texture_rect(ICONS["gold"], Rect2(price_well.position + Vector2(14.0, 17.0), Vector2(28.0, 28.0)), false)
+		_text_fit(SERIF_BOLD, "%d COINS" % int(selected_item.get("price", 0)),
+				Rect2(price_well.position.x + 54.0, price_well.position.y + 13.0,
+						price_well.size.x - 68.0, 34.0), 21, 15, GOLD)
+		var detail_status := "IN COLLECTION · OWNED" if offer_state == "owned" else (
+				"READY TO PURCHASE" if offer_state == "buy" else (
+					"NEED %d MORE COINS" % maxi(0, int(selected_item.get("price", 0)) - game.coins) if offer_state == "need_coins" else "PURCHASES TEMPORARILY DISABLED"))
+		var status_color: Color = Color("9ed7aa") if offer_state == "owned" else (TEAL if offer_state == "buy" else Color("d3b37d"))
+		_text_fit(SANS, detail_status, Rect2(details_x, MARKET_DETAIL_PANEL.position.y + 384.0,
+				details_width, 22.0), 11, 9, status_color)
+		_draw_market_offer_action(_market_detail_buy_rect(),
+				_market_detail_offer_label(selected_item, offer_state), offer_state)
+
+	_text(SANS, "PAGE %d / %d" % [shop_page + 1, page_total], MARKET_PAGE_LABEL_RECT,
+			13, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(MARKET_PAGE_BACK_RECT, "‹", shop_page > 0)
+	_draw_button(MARKET_PAGE_NEXT_RECT, "›", shop_page < page_total - 1)
+	if all_sale.size() == owned_count:
+		_text(SANS, "Every relic is already in your collection.", MARKET_RELIC_NOTICE_RECT,
+				13, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	elif notice != "":
 		_text(SANS, notice, MARKET_RELIC_NOTICE_RECT, 13, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
 
 # --- Sparring Pit (pass-10 F) ----------------------------------------------
@@ -9919,32 +10181,49 @@ func _desktop_sparring_info_click(pos: Vector2) -> void:
 # --- Market: token crates (pass-10 D) ---------------------------------------
 
 func _draw_market_crates() -> void:
-	# Tokens tab: token packs (BDe ShopPackElement anatomy) + the Shop door.
+	# Two token packs and the Shop route share the content area beside the category rail.
 	for i in range(GAME_STATE.TOKEN_PACKS.size()):
 		var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
 		var rect := _market_pack_rect(i)
 		var pack_state := _market_pack_state(pack)
-		var afford := pack_state == "buy"
 		var buy_label := _market_pack_label(pack_state)
-		draw_rect(rect.grow(5), Color(0, 0, 0, 0.45))
-		_draw_ornate_panel(rect, 0.94)
-		draw_rect(rect, Color(TEAL, 0.7 if afford else 0.4), false, 1.0)
-		draw_rect(Rect2(rect.position.x + 14.0, rect.position.y + 12.0, rect.size.x - 28.0, 4.0), Color(TEAL, 0.85))
-		_text(SANS, "TOKEN PACK", Rect2(rect.position.x + 12, rect.position.y + 5, 300, 16), 11, Color("08131a"))
-		_text(SERIF_BOLD, str(pack["name"]), Rect2(rect.position.x + 24, rect.position.y + 48, 432, 34), 24, INK)
-		_text(SERIF_BOLD, "%d" % int(pack["tokens"]), Rect2(rect.position.x + 24, rect.position.y + 94, 240, 52), 40, TEAL)
-		_text(SANS, "SUMMON TOKENS", Rect2(rect.position.x + 24, rect.position.y + 150, 432, 20), 13, MUTED)
-		draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 24, rect.position.y + 176, 30, 30), false)
-		_text(SERIF_BOLD, str(int(pack["price"])), Rect2(rect.position.x + 64, rect.position.y + 174, 160, 34), 22, GOLD)
-		_text(SANS, "COINS", Rect2(rect.position.x + 66, rect.position.y + 206, 160, 16), 10, MUTED)
-		_draw_button(_market_pack_buy(i), buy_label, afford)
+		var accent := Color(TEAL)
+		if pack_state == "need_coins":
+			accent = Color("c39a62")
+		elif pack_state == "saving_disabled":
+			accent = Color("829098")
+		_draw_modern_surface(rect, Color("0a151e", 0.96), Color(accent, 0.54), 16, 1)
+		draw_rect(Rect2(rect.position.x + 22, rect.position.y + 14, 48, 3), Color(accent, 0.88))
+		_text_fit(SANS, "TOKEN PACK", Rect2(rect.position.x + 80, rect.position.y + 6, 260, 20),
+				10, 9, Color("9eafb4"))
+		var token_icon_well := Rect2(rect.position.x + 24, rect.position.y + 48, 48, 48)
+		_draw_modern_surface(token_icon_well, Color("071119", 0.82), Color(TEAL, 0.34), 10, 1)
+		draw_texture_rect(ICONS["summon"], Rect2(token_icon_well.position + Vector2(9, 9), Vector2(30, 30)), false,
+				Color("9ae1dc"))
+		_text_fit(SERIF_BOLD, str(pack["name"]),
+				Rect2(rect.position.x + 86, rect.position.y + 53, rect.size.x - 106, 34), 22, 16, INK)
+		_text_fit(SERIF_BOLD, "%d" % int(pack["tokens"]),
+				Rect2(rect.position.x + 24, rect.position.y + 104, 240, 52), 40, 28, TEAL)
+		_text(SANS, "SUMMON TOKENS", Rect2(rect.position.x + 24, rect.position.y + 151, rect.size.x - 48, 20), 13, MUTED)
+		draw_texture_rect(ICONS["gold"], Rect2(rect.position.x + 24, rect.position.y + 179, 28, 28), false)
+		_text_fit(SERIF_BOLD, str(int(pack["price"])),
+				Rect2(rect.position.x + 62, rect.position.y + 176, 150, 30), 21, 15, GOLD)
+		_text(SANS, "COINS", Rect2(rect.position.x + 64, rect.position.y + 204, 150, 16), 10, MUTED)
+		_draw_market_offer_action(_market_pack_buy(i), buy_label, pack_state)
 	var store := _market_store_rect()
-	draw_rect(store.grow(5), Color(0, 0, 0, 0.45))
-	_draw_ornate_panel(store, 0.96 if _hovered(store) else 0.86)
-	draw_rect(store, Color(TEAL, 0.75 if _hovered(store) else 0.5), false, 1.0)
-	_text(SERIF_BOLD, "VISIT THE SHOP", Rect2(store.position.x + 40, store.position.y + 96, store.size.x - 130, 44), 30, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "Daily gift · weekly bundle · road supplies", Rect2(store.position.x + 40, store.position.y + 152, store.size.x - 130, 22), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "\u203a", Rect2(store.end.x - 80, store.position.y + 118, 50, 60), 42, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	var store_hovered := _hovered(store)
+	_draw_modern_surface(store, Color("0b1721", 0.94),
+			Color(TEAL, 0.78 if store_hovered else 0.46), 16, 1)
+	draw_rect(Rect2(store.position.x + 24, store.position.y + 16, store.size.x - 48, 2),
+			Color(TEAL, 0.34 if not store_hovered else 0.62))
+	_text_fit(SERIF_BOLD, "VISIT THE SHOP",
+			Rect2(store.position.x + 24, store.position.y + 54, store.size.x - 48, 38), 23, 17,
+			Color("9fe0dc") if store_hovered else TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SANS, "Daily gift · weekly bundle · road supplies",
+			Rect2(store.position.x + 28, store.position.y + 100, store.size.x - 56, 38), 13, 10,
+			MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "\u203a", Rect2(store.end.x - 54, store.position.y + 136, 32, 38), 30,
+			TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _panel_heading_plate_rect(
@@ -10002,7 +10281,7 @@ func _draw_desktop_store() -> void:
 	# The Shop (pass-10 D): a free daily, a weekly bundle and supply crates.
 	_draw_page_backdrop(_lazy_texture(STORE_FRONT_PATH, WORLD_SETTLEMENT))
 	_section_header("THE SHOP", "Daily and weekly offers", "A free gift every day, a bundled deal every week, road supplies on demand. No cards are ever sold here.")
-	_text(SANS, "%d TOKENS  ·  %d COINS" % [game.tokens, game.coins], Rect2(1405, 274, 460, 26), 16, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_market_balance()
 	# Daily gift.
 	var daily := STORE_DAILY_RECT
 	_draw_ornate_panel(daily, 0.96)
@@ -10121,44 +10400,52 @@ func _desktop_store_click(pos: Vector2) -> void:
 
 
 func _desktop_shop_click(pos: Vector2) -> void:
-	# Tab strip first (BDe TabsPanel).
-	for t in range(2):
-		if _shop_tab_rect(t).has_point(pos):
-			shop_tab = "relics" if t == 0 else "tokens"
-			if shop_tab == "relics":
-				_ensure_page_viewport("shop")
-			_viewport_sync_key = ""
-			_sync_viewport_updates()
-			shop_fx_index = -1
-			notice = ""
-			_fx_page_ping(_shop_tab_rect(t).get_center(), GOLD, 88.0)
-			return
-	if shop_tab == "tokens":
-		for i in range(GAME_STATE.TOKEN_PACKS.size()):
-			if _market_pack_buy(i).has_point(pos):
-				var pack: Dictionary = GAME_STATE.TOKEN_PACKS[i]
-				var outcome: Dictionary = game.buy_token_pack(str(pack["id"]))
-				notice = ("%s: +%d tokens, -%d coins." % [
-					str(pack["name"]), int(pack["tokens"]), int(pack["price"])
-				]) if outcome["ok"] else str(outcome["error"])
-				if bool(outcome.get("ok", false)):
-					var pack_center := _market_pack_rect(i).get_center()
-					_fx_page_spend(pack_center, int(pack["price"]), 4)
-					_fx_page_reward(pack_center, TEAL, "teal")
-					if fx != null and not game.reduced_motion:
-						fx.float_text(_page_fx_pos(pack_center + Vector2(0, -30)),
-								"+%d TOKENS" % int(pack["tokens"]), TEAL, 18)
-				return
-		if _market_store_rect().has_point(pos):
-			notice = ""
-			modal = "store"
-			return
+	# Category tabs remain separate, visible controls in the left market rail.
+	for tab_index in range(2):
+		var tab_rect := _shop_tab_rect(tab_index)
+		if not tab_rect.has_point(pos):
+			continue
+		shop_tab = "relics" if tab_index == 0 else "tokens"
+		if shop_tab == "relics":
+			_ensure_page_viewport("shop")
+			var current_sale := _shop_page_items()
+			if shop_selected_relic_id == "" or _market_selected_slot(current_sale) < 0:
+				_market_select_page_first()
+		_viewport_sync_key = ""
+		_sync_viewport_updates()
+		shop_fx_index = -1
+		notice = ""
+		_fx_page_ping(tab_rect.get_center(), GOLD, 88.0)
 		return
+
+	if shop_tab == "tokens":
+		for pack_index in range(GAME_STATE.TOKEN_PACKS.size()):
+			if not _market_pack_buy(pack_index).has_point(pos):
+				continue
+			var pack: Dictionary = GAME_STATE.TOKEN_PACKS[pack_index]
+			var outcome: Dictionary = game.buy_token_pack(str(pack["id"]))
+			notice = ("%s: +%d tokens, -%d coins." % [
+				str(pack["name"]), int(pack["tokens"]), int(pack["price"])
+			]) if outcome["ok"] else str(outcome["error"])
+			if bool(outcome.get("ok", false)):
+				var pack_center := _market_pack_rect(pack_index).get_center()
+				_fx_page_spend(pack_center, int(pack["price"]), 4)
+				_fx_page_reward(pack_center, TEAL, "teal")
+				if fx != null and not game.reduced_motion:
+					fx.float_text(_page_fx_pos(pack_center + Vector2(0, -30)),
+							"+%d TOKENS" % int(pack["tokens"]), TEAL, 18)
+			return
+		if _market_store_rect().has_point(pos):
+			_navigate("store")
+		return
+
 	var all_sale := _shop_sale_items()
-	var page_total := ceili(float(all_sale.size()) / float(MARKET_PAGE_SIZE))
+	var page_total := maxi(1, ceili(float(all_sale.size()) / float(MARKET_PAGE_SIZE)))
+	shop_page = clampi(shop_page, 0, page_total - 1)
 	if MARKET_PAGE_BACK_RECT.has_point(pos) and shop_page > 0:
 		shop_page -= 1
 		shop_fx_index = -1
+		_market_select_page_first()
 		if not shop_showcases.is_empty():
 			_build_shop_showcases()
 		notice = ""
@@ -10167,34 +10454,53 @@ func _desktop_shop_click(pos: Vector2) -> void:
 	if MARKET_PAGE_NEXT_RECT.has_point(pos) and shop_page < page_total - 1:
 		shop_page += 1
 		shop_fx_index = -1
+		_market_select_page_first()
 		if not shop_showcases.is_empty():
 			_build_shop_showcases()
 		notice = ""
 		_fx_page_ping(MARKET_PAGE_NEXT_RECT.get_center(), GOLD, 72.0)
 		return
+
 	var sale := _shop_page_items()
-	for i in range(sale.size()):
-		if not _market_buy_rect(i).has_point(pos):
+	for slot in range(sale.size()):
+		var slot_rect := _market_slot_rect(slot)
+		if not slot_rect.has_point(pos):
 			continue
-		var id: String = sale[i]["id"]
-		if game.artifacts_owned.has(id):
-			notice = "You already own this relic."
-			return
-		var outcome: Dictionary = game.purchase_artifact(id)
-		if outcome["ok"]:
-			notice = "%s acquired and saved for %d coins." % [
-				str(outcome["item"]["name"]), int(outcome["item"].get("price", 0))
-			]
-			shop_fx_index = i if not game.reduced_motion else -1
-			shop_fx_t = 0.0
-			var rect := _market_slot_rect(i)
-			var purchase_center := rect.position + Vector2(186, 78)
-			var relic_tint: Color = RARITY_COLORS.get(str(outcome["item"].get("rarity", "common")), GOLD)
-			_fx_page_ping(purchase_center, relic_tint, 126.0)
-			_fx_page_spend(purchase_center, int(outcome["item"].get("price", 0)), 6)
-		else:
-			notice = str(outcome["error"])
+		var item: Dictionary = sale[slot]
+		shop_selected_relic_id = str(item.get("id", ""))
+		notice = ""
 		return
+
+	if not _market_detail_buy_rect().has_point(pos):
+		return
+	var selected_slot := _market_selected_slot(sale)
+	if selected_slot < 0:
+		return
+	var selected_item: Dictionary = sale[selected_slot]
+	var selected_id := str(selected_item.get("id", ""))
+	var offer_state := _market_offer_state(selected_item)
+	if offer_state == "owned":
+		notice = "You already own this relic."
+		return
+	if offer_state == "need_coins":
+		notice = "Not enough coins."
+		return
+	if offer_state == "saving_disabled":
+		notice = "Saving is blocked; purchases are temporarily unavailable."
+		return
+	var outcome: Dictionary = game.purchase_artifact(selected_id)
+	if outcome["ok"]:
+		notice = "%s acquired and saved for %d coins." % [
+			str(outcome["item"]["name"]), int(outcome["item"].get("price", 0))
+		]
+		shop_fx_index = selected_slot if not game.reduced_motion else -1
+		shop_fx_t = 0.0
+		var purchase_center := _market_slot_rect(selected_slot).get_center()
+		var relic_tint: Color = RARITY_COLORS.get(str(outcome["item"].get("rarity", "common")), GOLD)
+		_fx_page_ping(purchase_center, relic_tint, 126.0)
+		_fx_page_spend(purchase_center, int(outcome["item"].get("price", 0)), 6)
+	else:
+		notice = str(outcome["error"])
 
 
 # --- Market showcase --------------------------------------------------------
@@ -10232,7 +10538,7 @@ func _shop_rarity_counts(sale: Array) -> Dictionary:
 
 
 func _shop_page_items() -> Array:
-	# Twelve slots per page (4 x 3), ordered by the live rarity ladder.
+	# Three offers per page, ordered by the live rarity ladder for detail review.
 	var sale := _shop_sale_items()
 	var start := shop_page * MARKET_PAGE_SIZE
 	return sale.slice(start, mini(start + MARKET_PAGE_SIZE, sale.size()))
@@ -10360,263 +10666,82 @@ func _update_sparring_ready_fx() -> void:
 				fx.float_text(_page_fx_pos(center), "DRILL READY", GOLD, 15)
 		sparring_ready_seen[i] = ready
 
-# --- Summon 3D gate: authored matte bases plus separate runtime VFX -----------
+# --- Summon 2D portal sprites: rarity art plus native choreography -----------
 
-func _install_summon_portal_arch(rarity: String) -> float:
-	if summon_gate == null:
-		return summon_portal_front_z
-	if summon_portal_arch != null and is_instance_valid(summon_portal_arch):
-		var old_parent := summon_portal_arch.get_parent()
-		if old_parent != null:
-			old_parent.remove_child(summon_portal_arch)
-		summon_portal_arch.queue_free()
-	summon_portal_arch = null
-	summon_gate.rotation = Vector3.ZERO
-	var arch_resource: PackedScene = SUMMON_PORTAL_BASES_BY_RARITY.get(
-		rarity, SUMMON_PORTAL_BASES_BY_RARITY["uncommon"]
-	) as PackedScene
-	var arch_instance := arch_resource.instantiate()
-	if not arch_instance is Node3D:
-		arch_instance.queue_free()
-		push_error("Summon portal base for %s is not a Node3D scene." % rarity)
-		return summon_portal_front_z
-	var arch_3d := arch_instance as Node3D
-	arch_3d.name = "PortalArch"
-	summon_portal_arch = arch_3d
-	summon_portal_arch_rarity = rarity
-	summon_gate.add_child(arch_3d)
-	var bounds := _node_bounds(arch_3d)
-	if bounds.size.y <= 0.001:
-		push_error("Summon portal base for %s has no measurable mesh bounds." % rarity)
-		return summon_portal_front_z
-	arch_3d.scale = Vector3.ONE * (3.6 / bounds.size.y)
-	bounds = _node_bounds(arch_3d)
-	arch_3d.position.x -= bounds.position.x + bounds.size.x * 0.5
-	arch_3d.position.y += -0.79 - bounds.position.y
-	arch_3d.position.z -= bounds.position.z + bounds.size.z * 0.5
-	var fitted_bounds := _node_bounds(arch_3d)
-	return fitted_bounds.position.z + fitted_bounds.size.z + SUMMON_PORTAL_SURFACE_CLEARANCE
-
-
-func _build_summon_gate() -> void:
+func _build_summon_portal_viewport() -> void:
 	if summon_viewport != null:
 		return
-	# Portal scene is constructed only when the player opens the Summon page.
+	# One small transparent 2D viewport renders only the animated aperture and
+	# its bounded effects. The approved background supplies the actual gate frame.
 	summon_viewport = SubViewport.new()
 	_viewport_sync_key = ""
-	summon_viewport.size = Vector2i(520, 520)
+	summon_viewport.size = SUMMON_PORTAL_VIEWPORT_SIZE
 	summon_viewport.transparent_bg = true
 	summon_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(summon_viewport)
-	summon_gate = Node3D.new()
-	summon_gate.name = "SummonGate"
-	summon_viewport.add_child(summon_gate)
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("25343a")
-	stone.roughness = 0.92
-	stone.metallic = 0.02
-	var portal_front_z := 0.5
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color("65c9d8")
-	glow.emission_enabled = true
-	glow.emission = Color("3fa8b8")
-	glow.emission_energy_multiplier = 1.5
-	var floor_mesh := CylinderMesh.new()
-	floor_mesh.top_radius = 1.68
-	floor_mesh.bottom_radius = 1.82
-	floor_mesh.height = 0.16
-	var floor_node := MeshInstance3D.new()
-	floor_node.name = "PortalDais"
-	floor_node.mesh = floor_mesh
-	floor_node.material_override = stone
-	floor_node.position.y = -0.87
-	summon_gate.add_child(floor_node)
-	var dais_trim_mesh := TorusMesh.new()
-	dais_trim_mesh.inner_radius = 1.67
-	dais_trim_mesh.outer_radius = 1.73
-	var dais_trim := MeshInstance3D.new()
-	dais_trim.name = "PortalDaisTrim"
-	dais_trim.mesh = dais_trim_mesh
-	var dais_trim_material := StandardMaterial3D.new()
-	dais_trim_material.albedo_color = Color("987443")
-	dais_trim_material.metallic = 0.58
-	dais_trim_material.roughness = 0.42
-	dais_trim.material_override = dais_trim_material
-	dais_trim.position.y = -0.78
-	summon_gate.add_child(dais_trim)
-	# Select the matte arch from the banner's featured rarity. Vortex, core,
-	# orbit rings, motes, sparks, and lights are distinct runtime VFX objects.
-	portal_front_z = _install_summon_portal_arch(_summon_portal_rarity_for_banner(summon_banner))
-	summon_portal_front_z = portal_front_z
-	# Floating core orb (original GLB): emissive heart of the portal.
-	var core := SUMMON_CORE
-	if core is PackedScene:
-		var core_instance: Node = core.instantiate()
-		if core_instance is Node3D:
-			var core_3d := core_instance as Node3D
-			core_3d.name = "SummonCoreOrb"
-			summon_portal_core = core_3d
-			summon_gate.add_child(core_3d)
-			var core_bounds := _node_bounds(core_3d)
-			var core_longest := maxf(core_bounds.size.x, maxf(core_bounds.size.y, core_bounds.size.z))
-			if core_longest > 0.001:
-				core_3d.scale = Vector3.ONE * (SUMMON_CORE_MAX_EXTENT / core_longest)
-			# Keep the glow/orbit assembly just forward of the portal face so the
-			# arch's stonework cannot occlude the focal core.
-			core_3d.position = Vector3(0, SUMMON_PORTAL_CENTER_Y, portal_front_z + SUMMON_CORE_FORWARD_OFFSET)
-	# Vortex disc: the portal surface inside the arch.
-	var disc := MeshInstance3D.new()
-	disc.name = "VortexDisc"
-	var disc_mesh := CylinderMesh.new()
-	disc_mesh.top_radius = SUMMON_VORTEX_RADIUS
-	disc_mesh.bottom_radius = SUMMON_VORTEX_RADIUS
-	disc_mesh.height = 0.02
-	disc.mesh = disc_mesh
-	disc.rotation_degrees = Vector3(90, 0, 0)
-	disc.position = Vector3(0, SUMMON_PORTAL_CENTER_Y, portal_front_z)
-	summon_vortex_mat = ShaderMaterial.new()
-	summon_vortex_mat.shader = PORTAL_VORTEX_SHADER
-	disc.material_override = summon_vortex_mat
-	summon_gate.add_child(disc)
-	# Four independently materialed runic orbits; the selected sigil sets
-	# their geometry, orientation, spin axis, and energy in _apply_summon_portal_profile.
-	for i in range(4):
-		var torus := TorusMesh.new()
-		torus.inner_radius = 1.45
-		torus.outer_radius = 1.55
-		var ring := MeshInstance3D.new()
-		ring.name = "PortalOrbitRing_%d" % i
-		ring.mesh = torus
-		var ring_material := StandardMaterial3D.new()
-		ring_material.albedo_color = Color("78ce9b")
-		ring_material.metallic = 0.22
-		ring_material.roughness = 0.28
-		ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ring_material.emission_enabled = true
-		ring_material.emission = Color("78ce9b")
-		ring_material.emission_energy_multiplier = 1.0
-		ring.material_override = ring_material
-		summon_portal_ring_nodes.append(ring)
-		summon_portal_ring_materials.append(ring_material)
-		summon_gate.add_child(ring)
-	# Small physical sigils/crystals break up the rings with tier-specific motifs.
-	summon_portal_anchor_material = StandardMaterial3D.new()
-	summon_portal_anchor_material.albedo_color = Color("78ce9b")
-	summon_portal_anchor_material.roughness = 0.22
-	summon_portal_anchor_material.metallic = 0.12
-	summon_portal_anchor_material.emission_enabled = true
-	summon_portal_anchor_material.emission = Color("78ce9b")
-	for i in range(12):
-		var anchor := MeshInstance3D.new()
-		anchor.name = "PortalSigil_%02d" % i
-		anchor.mesh = _summon_anchor_mesh("orb")
-		anchor.material_override = summon_portal_anchor_material
-		summon_portal_anchor_nodes.append(anchor)
-		summon_gate.add_child(anchor)
-	var cap_positions: Array[Vector3] = [
-		Vector3(-1.22, SUMMON_PORTAL_CENTER_Y - 0.58, portal_front_z + 0.10),
-		Vector3(-1.22, SUMMON_PORTAL_CENTER_Y + 0.58, portal_front_z + 0.10),
-		Vector3(1.22, SUMMON_PORTAL_CENTER_Y - 0.58, portal_front_z + 0.10),
-		Vector3(1.22, SUMMON_PORTAL_CENTER_Y + 0.58, portal_front_z + 0.10),
-	]
-	for cap_position in cap_positions:
-		var cap := SphereMesh.new()
-		cap.radius = 0.095
-		cap.height = 0.20
-		var cap_node := MeshInstance3D.new()
-		cap_node.name = "PortalCap_%d" % summon_portal_cap_nodes.size()
-		cap_node.mesh = cap
-		cap_node.material_override = glow.duplicate() as StandardMaterial3D
-		cap_node.position = cap_position
-		summon_portal_cap_nodes.append(cap_node)
-		summon_gate.add_child(cap_node)
-	# Rising rune motes through the portal; speed follows the phase progress.
-	summon_motes = CPUParticles3D.new()
-	summon_motes.amount = 26
-	summon_motes.lifetime = 2.4
-	summon_motes.preprocess = 2.4
-	summon_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	summon_motes.emission_box_extents = Vector3(1.15, 0.25, 0.12)
-	summon_motes.position = Vector3(0, 0.35, portal_front_z + 0.24)
-	summon_motes.direction = Vector3(0, 1, 0)
-	summon_motes.spread = 26.0
-	summon_motes.gravity = Vector3(0, 0.7, 0)
-	summon_motes.initial_velocity_min = 0.35
-	summon_motes.initial_velocity_max = 0.95
-	summon_motes.scale_amount_min = 0.35
-	summon_motes.scale_amount_max = 1.0
-	var mote_mesh := QuadMesh.new()
-	mote_mesh.size = Vector2(0.1, 0.1)
-	var mote_mat := StandardMaterial3D.new()
-	mote_mat.albedo_texture = FX_RUNE_MOTE
-	mote_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mote_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mote_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mote_mat.albedo_color = Color(0.55, 0.95, 1.0, 0.9)
-	summon_mote_material = mote_mat
-	mote_mesh.material = mote_mat
-	summon_motes.mesh = mote_mesh
-	summon_motes.speed_scale = 0.35
-	summon_motes.emitting = true
-	summon_gate.add_child(summon_motes)
-	# A separate drifting spark layer changes density and velocity per banner.
-	summon_sparks = CPUParticles3D.new()
-	summon_sparks.name = "PortalSparkDrift"
-	summon_sparks.amount = 16
-	summon_sparks.lifetime = 1.45
-	summon_sparks.preprocess = 1.45
-	summon_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	summon_sparks.emission_box_extents = Vector3(1.40, 1.25, 0.12)
-	summon_sparks.position = Vector3(0, SUMMON_PORTAL_CENTER_Y, portal_front_z + 0.32)
-	summon_sparks.direction = Vector3(0, 1, 0)
-	summon_sparks.spread = 165.0
-	summon_sparks.gravity = Vector3(0, 0.0, 0)
-	summon_sparks.initial_velocity_min = 0.8
-	summon_sparks.initial_velocity_max = 1.8
-	summon_sparks.scale_amount_min = 0.22
-	summon_sparks.scale_amount_max = 0.66
-	var spark_mesh := QuadMesh.new()
-	spark_mesh.size = Vector2(0.14, 0.14)
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.albedo_texture = FX_SPARK
-	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	spark_mat.albedo_color = Color(0.75, 0.85, 1.0, 0.9)
-	spark_mesh.material = spark_mat
-	summon_spark_material = spark_mat
-	summon_sparks.mesh = spark_mesh
-	summon_sparks.emitting = true
-	summon_gate.add_child(summon_sparks)
-	# A single restrained key adds internal form to the arch/core. The separate
-	# 2D contact mask below grounds the transparent viewport on the painted plate.
-	_begin_light_group(1)
-	summon_portal_key_light = _make_directional_light(
-		Color("e8f1df"), 0.55, Vector3(-38, -26, 0), true
-	)
-	summon_portal_key_light.name = "PortalShadowKey"
-	summon_gate.add_child(summon_portal_key_light)
-	summon_portal_light = _make_omni_light(
-		Color("7fd4de"), 1.2, 8.5, Vector3(0, SUMMON_PORTAL_CENTER_Y + 0.34, 0.6)
-	)
-	summon_portal_light.name = "PortalCoreLight"
-	summon_gate.add_child(summon_portal_light)
-	for i in range(2):
-		var fill := _make_omni_light(
-			Color.WHITE, 0.25, 6.2, Vector3(-1.55 if i == 0 else 1.55, SUMMON_PORTAL_CENTER_Y + 0.30, 0.48)
-		)
-		fill.name = "PortalRimLight_%d" % i
-		summon_portal_fill_lights.append(fill)
-		summon_gate.add_child(fill)
-	summon_camera = Camera3D.new()
-	var camera_pitch_down := deg_to_rad(-SUMMON_CAMERA_PITCH_DEGREES)
-	summon_camera.position = Vector3(
-		0,
-		SUMMON_PORTAL_CENTER_Y + tan(camera_pitch_down) * SUMMON_CAMERA_IDLE_DISTANCE,
-		SUMMON_CAMERA_IDLE_DISTANCE
-	)
-	summon_camera.rotation_degrees = Vector3(SUMMON_CAMERA_PITCH_DEGREES, 0, 0)
-	summon_camera.fov = 45.0
-	summon_viewport.add_child(summon_camera)
-	summon_camera.current = true
+	summon_portal_viewport_root = Node2D.new()
+	summon_portal_viewport_root.name = "SummonApertureEffects"
+	summon_viewport.add_child(summon_portal_viewport_root)
+
+	var shaft := Sprite2D.new()
+	shaft.name = "ApertureLightShaft2D"
+	shaft.texture = LIGHT_SHAFT
+	shaft.position = Vector2(260.0, 260.0)
+	shaft.scale = Vector2(0.36, 0.56)
+	shaft.modulate = Color("a7d5d0", 0.07)
+	summon_portal_viewport_root.add_child(shaft)
+
+	summon_portal_glow = Sprite2D.new()
+	summon_portal_glow.name = "ApertureAura2D"
+	summon_portal_glow.position = SUMMON_PORTAL_VIEW_CENTER
+	summon_portal_glow.scale = Vector2.ONE * 0.52
+	summon_portal_viewport_root.add_child(summon_portal_glow)
+
+	summon_portal_surface = ColorRect.new()
+	summon_portal_surface.name = "IntegratedApertureFlow"
+	summon_portal_surface.position = Vector2.ZERO
+	summon_portal_surface.size = Vector2(SUMMON_PORTAL_VIEWPORT_SIZE)
+	summon_portal_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	summon_portal_surface_material = ShaderMaterial.new()
+	summon_portal_surface_material.shader = SUMMON_APERTURE_SHADER
+	summon_portal_surface.material = summon_portal_surface_material
+	summon_portal_viewport_root.add_child(summon_portal_surface)
+
+	# A broad additive radial texture acts as local emissive bloom over the
+	# aperture; it stays inside this small viewport and follows tier glow bounds.
+	summon_portal_bloom = Sprite2D.new()
+	summon_portal_bloom.name = "ApertureEmissiveBloom2D"
+	summon_portal_bloom.centered = true
+	summon_portal_bloom.texture = WORLD_LIGHT
+	var bloom_material := CanvasItemMaterial.new()
+	bloom_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	summon_portal_bloom.material = bloom_material
+	summon_portal_bloom.position = SUMMON_PORTAL_VIEW_CENTER
+	summon_portal_bloom.scale = Vector2.ONE * 2.3
+	summon_portal_bloom.modulate = Color("8bd5ef", 0.08)
+	summon_portal_viewport_root.add_child(summon_portal_bloom)
+
+	# C++ advances rarity-tinted ring motion and a bounded sprite-mote pool.
+	for i in range(3):
+		var ring := Sprite2D.new()
+		ring.name = "PortalOrbitSprite_%d" % i
+		ring.centered = true
+		ring.texture = FX_RING
+		ring.position = SUMMON_PORTAL_VIEW_CENTER
+		ring.scale = Vector2.ONE * (0.30 + float(i) * 0.035)
+		ring.modulate = Color("78ce9b", 0.18)
+		summon_portal_rings.append(ring)
+		summon_portal_viewport_root.add_child(ring)
+	for i in range(24):
+		var mote := Sprite2D.new()
+		mote.name = "PortalMoteSprite_%02d" % i
+		mote.centered = true
+		mote.texture = FX_SPARK
+		mote.scale = Vector2.ONE * 0.055
+		mote.modulate = Color("78ce9b", 0.2)
+		mote.visible = false
+		summon_portal_particles.append(mote)
+		summon_portal_viewport_root.add_child(mote)
+
 	_apply_summon_portal_profile()
+	_update_summon_portal(0.0)

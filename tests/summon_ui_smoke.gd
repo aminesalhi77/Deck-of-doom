@@ -19,142 +19,112 @@ func _run() -> void:
 	_check(desktop.summon_viewport == null and desktop.battle_arena == null
 			and desktop.town_viewport == null and desktop.arena_viewport == null
 			and desktop.shop_showcases.is_empty(),
-			"page-only 3D viewports are absent from the startup path")
-	# First entry constructs the portal and activates only its render target.
+			"page-only viewports are absent from the startup path")
+	# First entry builds the 2D picture stack and activates only its render target.
 	desktop._desktop_click(desktop._nav_rect(2).get_center())
 	_check(desktop.modal == "summon", "nav opens the summon rite")
-	_check(desktop.summon_viewport != null and desktop.summon_gate != null,
-			"summon gate builds on first visit")
-	_check(desktop.summon_viewport.get_child_count() >= 2, "gate viewport contains gate and camera")
+	_check(desktop.summon_viewport != null and desktop.summon_portal_viewport_root != null,
+			"2D summon portal builds on first visit")
+	_check(desktop.battle_arena == null and desktop.town_viewport == null
+			and desktop.arena_viewport == null and desktop.shop_showcases.is_empty(),
+			"building Summon leaves Battle, Town, Arena, and Market viewports lazy")
+	_check(desktop.summon_viewport.get_child_count() == 1
+			and desktop.summon_portal_viewport_root.get_parent() == desktop.summon_viewport,
+			"transparent portal viewport has one dedicated 2D sprite root")
 	_check(desktop.summon_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
 			"only the active animated summon portal renders continuously")
-	# Portal scene: rarity-specific matte GLB arch, shader vortex, camera, light, motes.
-	var arch_found := false
-	var disc_found := false
-	var vortex_disc: MeshInstance3D = null
-	for child in desktop.summon_gate.get_children():
-		if child is Node3D and str(child.name) == "PortalArch":
-			arch_found = true
-		if child is MeshInstance3D and str(child.name) == "VortexDisc" and child.material_override is ShaderMaterial:
-			disc_found = true
-			vortex_disc = child as MeshInstance3D
-	_check(arch_found, "rarity-specific GLB portal base instantiates in the gate")
-	_check(disc_found, "vortex disc carries the separate portal shader")
-	_check(desktop.summon_portal_arch_rarity == "uncommon"
-			and desktop.summon_portal_arch != null
-			and _portal_base_mesh_count(desktop.summon_portal_arch) == 4
-			and _portal_base_is_matte(desktop.summon_portal_arch),
-			"default Verdant base maps to Uncommon, stays matte, and uses four material batches")
-	var arch_parts_are_spatially_separated := false
-	var arch_fills_the_gate := false
-	if desktop.summon_portal_arch != null:
-		var left_shaft := desktop.summon_portal_arch.find_child("PillarShaftL", true, false) as Node3D
-		var right_shaft := desktop.summon_portal_arch.find_child("PillarShaftR", true, false) as Node3D
-		var keystone := desktop.summon_portal_arch.find_child("Keystone", true, false) as Node3D
-		var arch_bounds: AABB = desktop._node_bounds(desktop.summon_portal_arch)
-		arch_parts_are_spatially_separated = left_shaft != null and right_shaft != null \
-				and keystone != null and left_shaft.global_position.x < -1.0 \
-				and right_shaft.global_position.x > 1.0 \
-				and right_shaft.global_position.x - left_shaft.global_position.x > 2.0 \
-				and keystone.global_position.y > 2.0
-		arch_fills_the_gate = arch_bounds.size.x > 3.0 \
-				and arch_bounds.size.y >= 3.55 and arch_bounds.size.y <= 3.65
-	_check(arch_parts_are_spatially_separated and arch_fills_the_gate,
-			"portal GLB places its pillars, raised keystone, and frame across the aperture instead of stacking all meshes at the origin")
-	var portal_face_layers_aligned := false
-	if vortex_disc != null and desktop.summon_portal_arch != null:
-		var authored_inner_ring := desktop.summon_portal_arch.find_child("InnerRing", true, false) as Node3D
-		portal_face_layers_aligned = is_equal_approx(vortex_disc.position.y, desktop.SUMMON_PORTAL_CENTER_Y) \
-				and authored_inner_ring != null \
-				and absf(authored_inner_ring.global_position.y - desktop.SUMMON_PORTAL_CENTER_Y) < 0.05
-		for ring_node in desktop.summon_portal_ring_nodes:
-			if absf(ring_node.rotation.x) > 1.0:
-				portal_face_layers_aligned = portal_face_layers_aligned \
-						and ring_node.position.z > vortex_disc.position.z
-	_check(portal_face_layers_aligned,
-			"vortex, authored rim, and luminous orbit rings align at the camera-facing aperture")
-	var camera_focus_y: float = desktop.summon_camera.position.y \
-			- tan(deg_to_rad(-desktop.summon_camera.rotation_degrees.x)) * desktop.summon_camera.position.z
-	_check(absf(camera_focus_y - desktop.SUMMON_PORTAL_CENTER_Y) < 0.02,
-			"the pitched Summon camera axis meets the aperture center beneath the 2D face overlay")
-	var portal_face_clear := false
-	var portal_scale_ok := false
-	var core_aperture_ok := false
-	var core_translucent := false
-	var core_material_is_tinted := false
-	if vortex_disc != null and desktop.summon_portal_arch != null and desktop.summon_portal_core != null:
-		var arch_bounds: AABB = desktop._node_bounds(desktop.summon_portal_arch)
-		var disc_mesh := vortex_disc.mesh as CylinderMesh
-		var core_bounds: AABB = desktop._node_bounds(desktop.summon_portal_core)
-		var core_extent := maxf(core_bounds.size.x, maxf(core_bounds.size.y, core_bounds.size.z))
-		portal_face_clear = vortex_disc.global_position.z > arch_bounds.end.z \
-				and desktop.summon_portal_core.global_position.z > vortex_disc.global_position.z
-		portal_scale_ok = disc_mesh != null \
-				and is_equal_approx(disc_mesh.top_radius, desktop.SUMMON_VORTEX_RADIUS)
-		core_aperture_ok = core_extent <= desktop.SUMMON_CORE_MAX_EXTENT + 0.01 \
-				and disc_mesh != null and core_extent / (disc_mesh.top_radius * 2.0) <= 0.30
-		for core_part in desktop.summon_portal_core.find_children("*", "MeshInstance3D", true, false):
-			if str(core_part.name).to_lower() == "core":
-				var core_material := core_part.material_override as StandardMaterial3D
-				core_translucent = core_material != null \
-						and core_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA \
-						and core_material.albedo_color.a < 0.5
-				var core_tint := core_material.albedo_color if core_material != null else Color.WHITE
-				var tint_spread := maxf(core_tint.r, maxf(core_tint.g, core_tint.b)) \
-						- minf(core_tint.r, minf(core_tint.g, core_tint.b))
-				core_material_is_tinted = core_material != null and tint_spread > 0.18 \
-						and core_material.emission_energy_multiplier <= 0.78
-	_check(portal_face_clear, "vortex face and emissive core sit in front of the arch instead of being occluded")
-	_check(portal_scale_ok, "vortex disc uses the authored readable portal-aperture radius")
-	_check(core_aperture_ok, "the focal core stays small enough to leave the vortex aperture readable")
-	_check(core_translucent and core_material_is_tinted,
-			"the portal core is a low-energy tier-tinted lens that leaves the vortex visible instead of reading as a white bulb")
-	var shadow_image: Image = desktop.SUMMON_CONTACT_SHADOW.get_image()
-	var shadow_mask_ok := shadow_image != null and shadow_image.get_width() == 512 \
-			and shadow_image.get_height() == 256
-	if shadow_mask_ok:
-		shadow_mask_ok = shadow_image.get_pixel(256, 128).a > 0.20 \
-				and shadow_image.get_pixel(0, 0).a < 0.01
-	var contact_shadow_rect: Rect2 = desktop._summon_contact_shadow_rect(Vector2(1050, 545))
-	var pity_dial_rect := Rect2(1050 - 78, 754 - 78, 156, 156)
-	_check(shadow_mask_ok, "generated contact-shadow mask is bounded RGBA with transparent corners")
-	_check(contact_shadow_rect == Rect2(830, 609, 440, 64)
-			and not contact_shadow_rect.intersects(pity_dial_rect),
-			"static contact shadow sits below the gate without obscuring the pity dial")
-	_check(desktop.summon_camera != null and desktop.summon_viewport.get_camera_3d() == desktop.summon_camera, "portal camera is active in the viewport")
-	_check(desktop.summon_portal_light != null and desktop.summon_motes != null, "phase light and rune motes build")
-	var portal_shadow_budget_used := int(desktop._fallback_shadow_lights_used)
-	if desktop.native_light_rig != null:
-		portal_shadow_budget_used = int(desktop.native_light_rig.shadow_lights_used())
-	var fill_lights_unshadowed := true
-	for fill_light in desktop.summon_portal_fill_lights:
-		fill_lights_unshadowed = fill_lights_unshadowed and not fill_light.shadow_enabled
-	_check(desktop.summon_portal_key_light != null
-			and desktop.summon_portal_key_light.shadow_enabled
-			and not desktop.summon_portal_light.shadow_enabled
-			and fill_lights_unshadowed and portal_shadow_budget_used == 1,
-			"one bounded key casts a shadow while portal core/rim fills remain unshadowed")
-	if desktop.summon_portal_key_light != null:
-		_check(desktop.summon_portal_key_light.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
-				and is_equal_approx(desktop.summon_portal_key_light.directional_shadow_max_distance,
-					desktop.PREVIEW_DIRECTIONAL_SHADOW_MAX_DISTANCE)
-				and is_equal_approx(desktop.summon_portal_key_light.shadow_blur, desktop.PREVIEW_SHADOW_BLUR),
-				"portal shadow key stays soft and bounded to its small viewport")
-	_check(desktop.summon_sparks != null and desktop.summon_spark_material != null, "separate portal spark layer builds")
-	_check(desktop.summon_portal_ring_nodes.size() == 4 and desktop.summon_portal_ring_materials.size() == 4,
-			"four independent runic orbit meshes build")
-	_check(desktop.summon_portal_anchor_nodes.size() == 12 and desktop.summon_portal_cap_nodes.size() == 4
-			and desktop.summon_portal_fill_lights.size() == 2,
-			"portal has tiered sigils, four keyed caps and two rim lights")
-	var motifs: Dictionary = {}
-	var ring_profiles: Dictionary = {}
-	var portal_base_rarities: Dictionary = {}
-	var expected_portal_motifs := {
-		"verdant": "LeafCrest",
-		"azure": "CrystalCrown",
-		"violet": "VioletCrest",
-		"rainbow": "CelestialCrown",
+	var portal_tree_is_2d := true
+	var portal_nodes: Array = [desktop.summon_viewport]
+	var legacy_portal_art_found := false
+	while not portal_nodes.is_empty():
+		var portal_node := portal_nodes.pop_back() as Node
+		if portal_node is Node3D:
+			portal_tree_is_2d = false
+		if portal_node.name == "RarityPortalIllustration":
+			legacy_portal_art_found = true
+		for portal_child in portal_node.get_children():
+			portal_nodes.append(portal_child)
+	_check(portal_tree_is_2d, "Summon portal render tree contains no 3D models, meshes, or cameras")
+	_check(not legacy_portal_art_found, "integrated world art is not doubled by the retired separate portal illustration")
+	_check(desktop.summon_portal_surface is ColorRect
+			and desktop.summon_portal_surface_material is ShaderMaterial
+			and desktop.summon_portal_glow is Sprite2D
+			and desktop.summon_portal_bloom is Sprite2D
+			and desktop.summon_portal_rings.size() == 3
+			and desktop.summon_portal_particles.size() == 24,
+			"integrated aperture shader, aura, additive bloom, orbit sprites, and bounded mote pool build in 2D")
+	var bloom_material := desktop.summon_portal_bloom.material as CanvasItemMaterial
+	_check(bloom_material != null
+			and bloom_material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD
+			and desktop.summon_portal_bloom.texture == desktop.WORLD_LIGHT
+			and desktop.summon_portal_bloom.modulate.a >= 0.06
+			and desktop.summon_portal_bloom.modulate.a <= 0.16
+			and desktop.summon_portal_bloom.scale.x >= 2.0
+			and desktop.summon_portal_bloom.scale.x <= 2.9,
+			"emissive bloom uses bounded additive alpha and scale inside the portal effect viewport")
+	_check(desktop.summon_portal_surface.material == desktop.summon_portal_surface_material
+			and desktop.summon_portal_surface.size == Vector2(desktop.SUMMON_PORTAL_VIEWPORT_SIZE),
+			"aperture shader covers only its small transparent effect viewport")
+	var aperture_shader_source: String = desktop.SUMMON_APERTURE_SHADER.code
+	_check(aperture_shader_source.contains("uniform sampler2D world_texture")
+			and aperture_shader_source.contains("world_uv_rect.xy + warped_uv * world_uv_rect.zw")
+			and aperture_shader_source.contains("uniform float motion_time")
+			and aperture_shader_source.contains("aperture_shape")
+			and not aperture_shader_source.contains("TIME;"),
+			"aperture shader samples the integrated plate through an explicit, reduced-motion-safe clock")
+	_check(desktop.native_summon_portal_effect != null,
+			"native C++ portal choreography is registered for the sprite effects")
+	if desktop.native_summon_portal_effect != null:
+		desktop.native_summon_portal_effect.configure(0)
+		desktop.native_summon_portal_effect.advance(0.04, 0.65, false)
+		var native_particle: Vector3 = desktop.native_summon_portal_effect.sample_particle(0)
+		_check(desktop.native_summon_portal_effect.get_particle_count() == 10
+				and native_particle.z >= 0.0 and native_particle.z <= 0.52,
+				"native Verdant effect returns a bounded particle sample")
+	var expected_background_paths := {
+		"uncommon": "res://assets/production/summon/backgrounds/verdant-uncommon.png",
+		"rare": "res://assets/production/summon/backgrounds/azure-rare.png",
+		"epic": "res://assets/production/summon/backgrounds/violet-epic.png",
+		"legendary": "res://assets/production/summon/backgrounds/prismatic-legendary.png",
 	}
+	var expected_portal_tiers := {"uncommon": 0, "rare": 1, "epic": 2, "legendary": 3}
+	var world_assets_valid := true
+	for rarity in expected_background_paths:
+		var expected_path: String = str(expected_background_paths[rarity])
+		var world_profile: Dictionary = desktop.SUMMON_WORLD_PROFILES_BY_RARITY.get(rarity, {})
+		world_assets_valid = world_assets_valid \
+				and str(world_profile.get("path", "")) == expected_path \
+				and int(desktop.SUMMON_PORTAL_TIER_BY_RARITY.get(rarity, -1)) == int(expected_portal_tiers[rarity]) \
+				and ResourceLoader.exists(expected_path)
+		var background_texture := ResourceLoader.load(expected_path) as Texture2D
+		if background_texture == null:
+			world_assets_valid = false
+			continue
+		var background_image: Image = background_texture.get_image()
+		if background_image == null:
+			world_assets_valid = false
+			continue
+		var aperture_center: Vector2 = world_profile.get("aperture_center", Vector2.ZERO)
+		var aperture_size: Vector2 = world_profile.get("aperture_size", Vector2.ZERO)
+		var source_aperture := Rect2(aperture_center - aperture_size * 0.5, aperture_size)
+		var aperture_shape: float = float(world_profile.get("aperture_shape", -1.0))
+		world_assets_valid = world_assets_valid \
+				and background_image.get_width() == int(desktop.SUMMON_WORLD_SOURCE_SIZE.x) \
+				and background_image.get_height() == int(desktop.SUMMON_WORLD_SOURCE_SIZE.y) \
+				and source_aperture.position.x > 0.0 and source_aperture.position.y > 0.0 \
+				and source_aperture.end.x < desktop.SUMMON_WORLD_SOURCE_SIZE.x \
+				and source_aperture.end.y < desktop.SUMMON_WORLD_SOURCE_SIZE.y \
+				and aperture_shape >= 0.0 and aperture_shape <= 1.0
+	_check(world_assets_valid,
+			"four approved rarity plates load at source resolution with in-bounds aperture and floor-reflection anchors")
+	var initial_aperture_rect: Rect2 = desktop._summon_aperture_rect()
+	_check(initial_aperture_rect.size.x > 150.0 and initial_aperture_rect.size.y > 180.0
+			and initial_aperture_rect.get_center().x > 900.0 and initial_aperture_rect.get_center().x < 1200.0,
+			"the animated surface is registered to the Verdant portal already painted into its world plate")
+	var motifs: Dictionary = {}
+	var effect_signatures: Dictionary = {}
+	var portal_rarities: Dictionary = {}
+	var background_asset_paths: Dictionary = {}
 	var previous_banner_rects: Array[Rect2] = []
 	var banner_geometry_ok := true
 	var banner_live_contracts_ok := true
@@ -168,16 +138,13 @@ func _run() -> void:
 		var banner: Dictionary = desktop.GAME_STATE.SUMMON_BANNERS[banner_index]
 		var banner_id := str(banner.get("id", ""))
 		var featured_rarity := str(banner.get("featured", ""))
-		portal_base_rarities[featured_rarity] = true
+		var expected_path := str(expected_background_paths.get(featured_rarity, ""))
+		var expected_tier := int(expected_portal_tiers.get(featured_rarity, -1))
+		portal_rarities[featured_rarity] = true
+		background_asset_paths[expected_path] = true
 		var profile: Dictionary = desktop._summon_portal_profile(banner_id)
+		var world_profile: Dictionary = desktop._summon_world_profile(banner_id)
 		motifs[str(profile.get("motif", ""))] = true
-		var layout: Array = desktop._summon_ring_layout(banner_id)
-		var first_ring: Dictionary = layout[0]
-		var second_ring: Dictionary = layout[1]
-		var second_rotation: Vector3 = second_ring.get("rotation", Vector3.ZERO)
-		var third_ring: Dictionary = layout[2]
-		var signature: String = "%.2f/%.2f/%.2f" % [float(first_ring["radius"]), second_rotation.y, float(third_ring["radius"])]
-		ring_profiles[signature] = true
 		var banner_rect: Rect2 = desktop._summon_banner_rect(banner_index)
 		var visible_banner_rect := Rect2(banner_rect.position + desktop.PAGE_CENTER_OFFSET, banner_rect.size)
 		banner_geometry_ok = banner_geometry_ok and visible_banner_rect.position.x >= 0.0 \
@@ -190,26 +157,41 @@ func _run() -> void:
 		_page_click(desktop, banner_rect.get_center())
 		banner_live_contracts_ok = banner_live_contracts_ok and desktop.summon_banner == banner_id
 		desktop._update_summon_portal(0.0)
-		_check(desktop.summon_portal_profile_id == banner_id, "%s applies its own portal profile" % banner_id)
-		var portal_motif_name := str(expected_portal_motifs.get(banner_id, ""))
-		var portal_motif_node: Node = null
-		if desktop.summon_portal_arch != null:
-			portal_motif_node = desktop.summon_portal_arch.find_child(portal_motif_name, true, false)
-		_check(desktop.summon_portal_arch_rarity == featured_rarity
-				and portal_motif_node != null
-				and _portal_base_mesh_count(desktop.summon_portal_arch) == 4
-				and _portal_base_is_matte(desktop.summon_portal_arch),
-				"%s selects its featured-rarity matte base in four material batches" % banner_id)
-		_check(is_equal_approx(float(desktop.summon_vortex_mat.get_shader_parameter("u_pattern")), float(profile["pattern"])),
-				"%s drives a unique vortex pattern" % banner_id)
-		var visible_anchor_count := 0
-		for anchor in desktop.summon_portal_anchor_nodes:
-			if anchor.visible:
-				visible_anchor_count += 1
-		_check(visible_anchor_count == int(profile["anchor_count"])
-					and desktop.summon_motes.amount == int(profile["mote_amount"])
-					and desktop.summon_sparks.amount == int(profile["spark_amount"]),
-				"%s applies its own anchor and particle density" % banner_id)
+		desktop._lazy_texture(expected_path, desktop.WORLD_WILDS)
+		var background_for_banner: Texture2D = await _wait_for_summon_texture(desktop, expected_path)
+		if background_for_banner != null:
+			desktop._async_texture_cache[expected_path] = background_for_banner
+		desktop._sync_summon_world_texture()
+		var expected_shape: float = float(world_profile.get("aperture_shape", -1.0))
+		var source_center: Vector2 = world_profile.get("aperture_center", Vector2.ZERO)
+		var source_size: Vector2 = world_profile.get("aperture_size", Vector2.ZERO)
+		var source_top_left := source_center - source_size * 0.5
+		var expected_uv_rect := Vector4(
+			source_top_left.x / desktop.SUMMON_WORLD_SOURCE_SIZE.x,
+			source_top_left.y / desktop.SUMMON_WORLD_SOURCE_SIZE.y,
+			source_size.x / desktop.SUMMON_WORLD_SOURCE_SIZE.x,
+			source_size.y / desktop.SUMMON_WORLD_SOURCE_SIZE.y
+		)
+		var actual_uv_rect: Vector4 = desktop.summon_portal_surface_material.get_shader_parameter("world_uv_rect")
+		var sampler_texture := desktop.summon_portal_surface_material.get_shader_parameter("world_texture") as Texture2D
+		banner_live_contracts_ok = banner_live_contracts_ok \
+				and desktop.summon_portal_profile_id == banner_id \
+				and desktop._summon_portal_rarity_for_banner(banner_id) == featured_rarity \
+				and str(world_profile.get("path", "")) == expected_path \
+				and desktop.summon_portal_surface_material != null \
+				and is_equal_approx(float(desktop.summon_portal_surface_material.get_shader_parameter("aperture_shape")), expected_shape) \
+				and actual_uv_rect.is_equal_approx(expected_uv_rect) \
+				and desktop.summon_world_background == background_for_banner \
+				and sampler_texture == background_for_banner \
+				and desktop._summon_aperture_rect().size.x > 100.0
+		if desktop.native_summon_portal_effect != null:
+			desktop.native_summon_portal_effect.configure(expected_tier)
+			desktop.native_summon_portal_effect.advance(0.04, 0.35, false)
+			var ring_sample: Vector3 = desktop.native_summon_portal_effect.sample_ring(0)
+			effect_signatures["%d/%.4f/%.4f" % [
+					desktop.native_summon_portal_effect.get_particle_count(), ring_sample.x, ring_sample.y]] = true
+			banner_live_contracts_ok = banner_live_contracts_ok \
+					and desktop.native_summon_portal_effect.get_tier() == expected_tier
 		var live_rates: Dictionary = desktop.GAME_STATE.BANNER_RATES.get(banner_id, {})
 		var banner_sections: Array = desktop._summon_pool_sections()
 		var total_weight: int = 0
@@ -225,7 +207,8 @@ func _run() -> void:
 					and int(section.get("pool", []).size()) == pool_size
 			var expected_each: float = float(weight) / float(maxi(1, pool_size))
 			banner_rates_ok = banner_rates_ok and abs(float(section.get("each", -1.0)) - expected_each) < 0.0001
-		banner_live_contracts_ok = banner_live_contracts_ok and banner_rates_ok and total_weight == 100
+			banner_live_contracts_ok = banner_live_contracts_ok and banner_rates_ok
+		banner_live_contracts_ok = banner_live_contracts_ok and total_weight == 100
 		var selected_banner: Dictionary = desktop.game.banner_by_id(banner_id)
 		var featured_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(selected_banner.get("featured", "")))
 		var previews: Array = desktop._summon_featured_preview_units(selected_banner)
@@ -235,8 +218,8 @@ func _run() -> void:
 			var preview_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(preview.get("rarity", "")))
 			previews_match_featured = previews_match_featured and preview_rank >= featured_rank
 		var guarantee_line := "FEATURED %s  ·  GUARANTEED %s" % [
-				str(selected_banner.get("featured", "")).to_upper(),
-				str(selected_banner.get("guarantee", "")).to_upper()]
+					str(selected_banner.get("featured", "")).to_upper(),
+					str(selected_banner.get("guarantee", "")).to_upper()]
 		var pity_line := "PITY %d / %d" % [int(desktop.game.banner_pity.get(banner_id, 0)), int(selected_banner.get("pity", 0))]
 		var cost_line := "%d TOK / PULL" % int(selected_banner.get("cost", 0))
 		var text_labels_fit: bool = desktop.SANS.get_string_size(guarantee_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= 294.0 \
@@ -246,43 +229,76 @@ func _run() -> void:
 				and int(selected_banner.get("pity", 0)) > 0 and int(selected_banner.get("cost", 0)) > 0 \
 				and text_labels_fit
 	_check(banner_geometry_ok, "four tier tabs have disjoint visible hit geometry between the header and footer")
-	_check(banner_live_contracts_ok, "every banner tab presents live rates, previews, pity, and costs within its label wells")
+	_check(banner_live_contracts_ok, "every banner keeps its live rates, preview, pity, price, and mapped 2D portal")
 	_check(desktop.game.tokens == tokens_before_banner_switch and desktop.game.coins == coins_before_banner_switch
 			and desktop.game.summon_count == summons_before_banner_switch
 			and desktop.game.owned == owned_before_banner_switch
 			and desktop.game.banner_pity == pity_before_banner_switch
 			and desktop.game.summon_history == history_before_banner_switch,
 			"switching tier tabs changes presentation only, never saved summon state")
-	_check(motifs.size() == 4 and ring_profiles.size() == 4, "four banners produce four distinct motif and orbit profiles")
-	_check(portal_base_rarities.size() == 4
-			and portal_base_rarities.has("uncommon") and portal_base_rarities.has("rare")
-			and portal_base_rarities.has("epic") and portal_base_rarities.has("legendary")
-			and not portal_base_rarities.has("common"),
-			"four portal bases map to the existing featured rarities without adding or relabeling a game tier")
-	var chamber_paths: Dictionary = {}
-	var chamber_assets_exist := true
-	for banner in desktop.GAME_STATE.SUMMON_BANNERS:
+	_check(motifs.size() == 4 and effect_signatures.size() == 4,
+			"four banners produce distinct carved-stone motifs and C++ effect profiles")
+	_check(portal_rarities.size() == 4 and portal_rarities.has("uncommon")
+			and portal_rarities.has("rare") and portal_rarities.has("epic")
+			and portal_rarities.has("legendary") and not portal_rarities.has("common")
+			and background_asset_paths.size() == 4,
+			"four integrated world plates map to existing featured rarities without adding a gameplay tier")
+	var mapped_background_paths: Dictionary = {}
+	var banner_background_mapping_ok := true
+	for banner_value in desktop.GAME_STATE.SUMMON_BANNERS:
+		var banner: Dictionary = banner_value
 		var banner_id := str(banner.get("id", ""))
-		var chamber_path := str(desktop.SUMMON_CHAMBER_PATHS.get(banner_id, ""))
-		chamber_paths[chamber_path] = true
-		chamber_assets_exist = chamber_assets_exist and ResourceLoader.exists(chamber_path)
-	_check(chamber_paths.size() == 4 and chamber_assets_exist, "each live banner has a separate existing chamber view")
-	# A static reduced-motion viewport must render again when the player changes
-	# tier, otherwise its old banner's 3D material remains on screen.
+		var rarity := str(banner.get("featured", ""))
+		var path := str(desktop._summon_world_profile(banner_id).get("path", ""))
+		mapped_background_paths[path] = true
+		banner_background_mapping_ok = banner_background_mapping_ok \
+				and path == str(expected_background_paths.get(rarity, "")) \
+				and desktop.SUMMON_PORTAL_TIER_BY_RARITY.has(rarity)
+	_check(banner_background_mapping_ok and mapped_background_paths.size() == 4,
+			"each live banner selects one unique approved rarity background by its authored featured rarity")
+	# Reduced motion parks the aperture shader, C++ choreography, and one-shot viewport.
 	desktop.game.reduced_motion = true
 	desktop._viewport_sync_key = ""
 	desktop._sync_viewport_updates()
-	# Simulate the renderer having consumed its one-shot update before the click.
+	_check(desktop.summon_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE,
+			"reduced-motion portal renders its static frame once")
+	# Simulate the renderer having consumed that one-shot before the tier switch.
 	desktop.summon_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_page_click(desktop, desktop._summon_banner_rect(1).get_center())
+	desktop._update_summon_portal(0.016)
 	desktop._process(0.016)
-	var azure_inner := Color(str(desktop._summon_portal_profile("azure").get("inner", "95e7ff")))
-	var azure_vortex_colour: Color = desktop.summon_vortex_mat.get_shader_parameter("color_cold")
+	var azure_path: String = str(expected_background_paths["rare"])
+	desktop._lazy_texture(azure_path, desktop.WORLD_WILDS)
+	var azure_texture: Texture2D = await _wait_for_summon_texture(desktop, azure_path)
+	if azure_texture != null:
+		desktop._async_texture_cache[azure_path] = azure_texture
+	desktop._sync_summon_world_texture()
+	var azure_profile: Dictionary = desktop._summon_world_profile("azure")
 	_check(desktop.summon_banner == "azure" and desktop.summon_portal_profile_id == "azure"
+			and str(azure_profile.get("path", "")) == azure_path
+			and desktop.summon_world_background == azure_texture
+			and desktop.summon_portal_surface_material.get_shader_parameter("world_texture") == azure_texture
+			and is_equal_approx(float(desktop.summon_portal_surface_material.get_shader_parameter("aperture_shape")), 0.0)
+			and desktop.native_summon_portal_effect.get_tier() == 1
+			and desktop.native_summon_portal_effect.get_particle_count() == 6
 			and desktop.summon_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE
-			and desktop._viewport_sync_key.ends_with("|azure/idle")
-			and azure_vortex_colour.is_equal_approx(azure_inner),
-			"changing summon tiers in reduced motion reapplies the shader profile and rearms its static viewport")
+			and desktop._viewport_sync_key.ends_with("|azure/idle"),
+			"reduced motion selects the Azure integrated plate, freezes C++ samples, and rearms the static viewport")
+	var calm_before: Vector3 = desktop.native_summon_portal_effect.sample_particle(0)
+	var calm_shader_time: float = float(desktop.summon_portal_surface_material.get_shader_parameter("motion_time"))
+	var bloom_scale_before: Vector2 = desktop.summon_portal_bloom.scale
+	var bloom_tint_before: Color = desktop.summon_portal_bloom.modulate
+	desktop._update_summon_portal(2.0)
+	var calm_after: Vector3 = desktop.native_summon_portal_effect.sample_particle(0)
+	var calm_shader_after: float = float(desktop.summon_portal_surface_material.get_shader_parameter("motion_time"))
+	var bloom_scale_after: Vector2 = desktop.summon_portal_bloom.scale
+	var bloom_tint_after: Color = desktop.summon_portal_bloom.modulate
+	_check(calm_before.distance_to(calm_after) < 0.001
+			and is_equal_approx(calm_shader_time, calm_shader_after),
+			"reduced-motion C++ particles and aperture shader clock remain stationary")
+	_check(bloom_scale_before.distance_to(bloom_scale_after) < 0.001
+			and bloom_tint_before.is_equal_approx(bloom_tint_after),
+			"reduced-motion additive bloom stays static at its tier tint and bounded intensity")
 	desktop.game.reduced_motion = false
 	_page_click(desktop, desktop._summon_banner_rect(0).get_center())
 	desktop._process(0.016)
@@ -394,23 +410,21 @@ func _run() -> void:
 		if label.visible and label.text == "-10 TOKENS":
 			summon_spend_visible = true
 	_check(summon_spend_visible, "a committed pull shows its exact token spend")
-	# Advance the channel: camera dollies in, light ramps, vortex time advances.
-	var cam_z_idle: float = desktop.summon_camera.position.z
+	# Advance the channel: C++ raises the portal's bounded sprite choreography.
 	var vortex_t0: float = desktop.summon_vortex_time
-	var portal_light_idle := float(desktop._summon_portal_profile().get("light_idle", 0.9))
-	var portal_light_channel := float(desktop._summon_portal_profile().get("light_channel", 3.2))
+	var ring_before: Vector3 = desktop.native_summon_portal_effect.sample_ring(0)
+	var glow_before: Vector3 = desktop.native_summon_portal_effect.sample_glow()
 	desktop._process(0.5)
 	_check(desktop.summon_phase == "channel", "channel still plays halfway through")
 	desktop._process(0.5)
-	_check(desktop.summon_camera.position.z < cam_z_idle, "camera dollies toward the portal during the channel")
-	var camera_focus_y_after_dolly: float = desktop.summon_camera.position.y \
-			- tan(deg_to_rad(-desktop.summon_camera.rotation_degrees.x)) * desktop.summon_camera.position.z
-	_check(absf(camera_focus_y_after_dolly - desktop.SUMMON_PORTAL_CENTER_Y) < 0.02,
-			"the channel dolly keeps the aperture center on the camera axis")
-	_check(desktop.summon_portal_light.light_energy > portal_light_idle + 0.1
-			and desktop.summon_portal_light.light_energy < portal_light_channel,
-			"portal light rises above its idle value without blowing past the tier's channel target")
-	_check(desktop.summon_vortex_time > vortex_t0, "vortex time advances with the rite")
+	var ring_during: Vector3 = desktop.native_summon_portal_effect.sample_ring(0)
+	var glow_during: Vector3 = desktop.native_summon_portal_effect.sample_glow()
+	_check(absf(ring_during.x - ring_before.x) > 0.001,
+			"C++ advances the portal orbit during the channel")
+	_check(glow_during.y >= 0.12 and glow_during.y <= 0.27
+			and glow_before.y >= 0.12 and glow_before.y <= 0.27,
+			"C++ portal glow remains in its low-energy bound throughout the channel")
+	_check(desktop.summon_vortex_time > vortex_t0, "portal choreography time advances with the rite")
 	_check(desktop.summon_phase == "reveal", "reveal follows the channel")
 	_check(desktop.summon_shock_t == 0.0, "portal burst starts with the reveal")
 	_check(desktop.summon_reveal_i >= 0 and desktop.summon_receipt.get("results", []).size() == 1, "reveal presents the committed receipt")
@@ -552,14 +566,19 @@ func _run() -> void:
 	_check(desktop._market_offer_state(sorted_sale[ember_index]) == "buy"
 			and desktop._market_offer_state(sorted_sale[tide_index]) == "need_coins",
 			"market distinguishes an affordable offer from a shortfall before purchase")
-	var ember_page := int(ember_index / 12)
-	var ember_slot := ember_index % 12
+	var ember_page: int = int(ember_index / desktop.MARKET_PAGE_SIZE)
+	var ember_slot: int = ember_index % desktop.MARKET_PAGE_SIZE
 	desktop.shop_page = ember_page
-	var ember_buy_pos: Vector2 = (
-		desktop._market_buy_rect(ember_slot).get_center() + desktop.PAGE_CENTER_OFFSET
+	var ember_offer_pos: Vector2 = (
+		desktop._market_slot_rect(ember_slot).get_center() + desktop.PAGE_CENTER_OFFSET
 	)
-	desktop._desktop_click(ember_buy_pos)
-	_check(desktop.game.artifacts_owned.has("ember_idol") and desktop.game.coins == 20, "market buy commits from the screen")
+	var market_detail_buy_pos: Vector2 = (
+		desktop._market_detail_buy_rect().get_center() + desktop.PAGE_CENTER_OFFSET
+	)
+	desktop._desktop_click(ember_offer_pos)
+	_check(desktop.shop_selected_relic_id == "ember_idol", "Market offer row selects the relic for inspection")
+	desktop._desktop_click(market_detail_buy_pos)
+	_check(desktop.game.artifacts_owned.has("ember_idol") and desktop.game.coins == 20, "market detail CTA commits from the screen")
 	_check(desktop._market_offer_state(sorted_sale[ember_index]) == "owned",
 			"market updates the same offer to its owned state after commit")
 	_check("acquired" in desktop.notice, "market confirms the purchase")
@@ -570,20 +589,23 @@ func _run() -> void:
 	_check(desktop.shop_fx_index == -1, "enabling reduced motion cancels the active market flourish")
 	desktop.game.reduced_motion = false
 	desktop.fx.clear_all()
-	var tide_page := int(tide_index / 12)
-	var tide_slot := tide_index % 12
+	var tide_page: int = int(tide_index / desktop.MARKET_PAGE_SIZE)
+	var tide_slot: int = tide_index % desktop.MARKET_PAGE_SIZE
 	desktop.shop_page = tide_page
-	var tide_buy_pos: Vector2 = (
-		desktop._market_buy_rect(tide_slot).get_center() + desktop.PAGE_CENTER_OFFSET
+	var tide_offer_pos: Vector2 = (
+		desktop._market_slot_rect(tide_slot).get_center() + desktop.PAGE_CENTER_OFFSET
 	)
-	desktop._desktop_click(tide_buy_pos)
+	desktop._desktop_click(tide_offer_pos)
+	_check(desktop.shop_selected_relic_id == "tide_charm", "Tide offer row selects its detail view")
+	desktop._desktop_click(market_detail_buy_pos)
 	_check(not desktop.game.artifacts_owned.has("tide_charm"), "market refuses a purchase without funds")
 	_check("Not enough" in desktop.notice, "market explains the refusal")
 	_check(desktop.fx._ping_life.is_empty(), "failed market purchase emits no success confirmation")
 	desktop.game.reduced_motion = true
 	desktop.game.coins = 1000
 	desktop.fx.clear_all()
-	desktop._desktop_click(tide_buy_pos)
+	desktop._desktop_click(tide_offer_pos)
+	desktop._desktop_click(market_detail_buy_pos)
 	_check(desktop.game.artifacts_owned.has("tide_charm") and "acquired" in desktop.notice,
 			"reduced motion retains the committed market confirmation")
 	_check(desktop.fx._ping_life.is_empty() and desktop.shop_fx_index == -1,
@@ -592,11 +614,11 @@ func _run() -> void:
 	# Deck filters round-trip through the new screen.
 	desktop._desktop_click(desktop._nav_rect(1).get_center())
 	_check(desktop.modal == "deck", "nav opens the deck")
-	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(167, 19))
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(1).get_center())
 	_check(desktop.deck_filter == "melee", "deck melee filter engages")
 	for u in desktop._deck_filtered_units():
 		_check(u["type"] == "melee", "melee filter shows only melee units")
-	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(53, 19))
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(0).get_center())
 	_check(desktop.deck_filter == "all", "deck filter returns to all")
 	# Earlier rites may have owned some units: find an unowned collection card
 	# on a later page using the current 12-card page geometry.
@@ -626,6 +648,16 @@ func _run() -> void:
 		print("Summon UI smoke tests passed")
 	quit(1 if failures > 0 else 0)
 
+func _wait_for_summon_texture(desktop, path: String) -> Texture2D:
+	for frame in range(120):
+		desktop._poll_async_textures()
+		var cached := desktop._async_texture_cache.get(path) as Texture2D
+		if cached != null:
+			return cached
+		await process_frame
+	return ResourceLoader.load(path) as Texture2D
+
+
 func _page_click(desktop, page_position: Vector2) -> void:
 	desktop._desktop_click(page_position + desktop.PAGE_CENTER_OFFSET)
 
@@ -633,40 +665,3 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		push_error("Summon UI smoke test failed: " + message)
 		failures += 1
-
-
-func _portal_base_mesh_count(root_node: Node3D) -> int:
-	if root_node == null:
-		return 0
-	return root_node.find_children("*", "MeshInstance3D", true, false).size()
-
-
-func _portal_base_is_matte(root_node: Node3D) -> bool:
-	if root_node == null:
-		return false
-	var found_material := false
-	for node in root_node.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := node as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null:
-			continue
-		var override_material := mesh_instance.material_override
-		if override_material != null:
-			found_material = true
-			if not _portal_material_is_matte(override_material):
-				return false
-			continue
-		for surface_index in range(mesh_instance.mesh.get_surface_count()):
-			var surface_material := mesh_instance.mesh.surface_get_material(surface_index)
-			if surface_material == null:
-				continue
-			found_material = true
-			if not _portal_material_is_matte(surface_material):
-				return false
-	return found_material
-
-
-func _portal_material_is_matte(material: Material) -> bool:
-	if not material is BaseMaterial3D:
-		return false
-	var base_material := material as BaseMaterial3D
-	return not base_material.emission_enabled and base_material.emission.is_equal_approx(Color.BLACK)

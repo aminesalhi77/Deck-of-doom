@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Pass-7 3D glow models: summon-core.glb and doom-chest.glb.
+"""Pass-7 binary glTF generator for the results chest and archived portal core.
 
-Minimal binary glTF (GLB) writer with flat/smooth primitives and emissive
-materials — original geometry, no reference assets. Run from repo root:
+The summon-core GLB is historical and is not loaded by the current 2D Summon
+presentation. The results chest remains a separate live 3D asset. All geometry
+is original and uses no reference assets. Run from repo root:
 
     python3 tools/gen_glb_models.py
 
 Outputs:
-  assets/production/models/summon-core.glb  — emissive portal orb + gold ring
+  assets/production/models/summon-core.glb  — archived emissive portal orb + ring
   assets/production/models/doom-chest.glb   — navy chest with glowing gold bands
 """
 import json
