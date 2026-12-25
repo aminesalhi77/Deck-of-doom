@@ -18,11 +18,11 @@ struct TierProfile {
 };
 
 constexpr std::array<TierProfile, PortalChoreography::tier_count> profiles{{
-    // Verdant, Azure, Violet, Rainbow: gentler to more energetic motion.
-    {10, 0.18f, 106.0f, 78.0f, 0.18f, 0.82f},
-    {14, -0.28f, 116.0f, 88.0f, 0.74f, 1.08f},
-    {18, 0.34f, 110.0f, 82.0f, 1.28f, 1.34f},
-    {24, 0.46f, 124.0f, 92.0f, 1.86f, 1.72f},
+    // Verdant, Azure, Violet, Rainbow: visibly moving, but increasingly brisk.
+    {10, 0.42f, 106.0f, 78.0f, 0.18f, 0.92f},
+    {14, -0.58f, 116.0f, 88.0f, 0.74f, 1.15f},
+    {18, 0.72f, 110.0f, 82.0f, 1.28f, 1.38f},
+    {24, 0.86f, 124.0f, 92.0f, 1.86f, 1.70f},
 }};
 
 int clamp_tier(int value) noexcept {
@@ -66,8 +66,8 @@ PortalParticleSample PortalChoreography::particle(int index) const noexcept {
     const float radial_wave = reduced_motion_ ? 0.0f : 7.0f * std::sin(elapsed_ * 0.74f + static_cast<float>(index) * 0.93f);
     const float rx = profile.radius_x + radial_wave + heat * 7.0f;
     const float ry = profile.radius_y + radial_wave * 0.55f + heat * 5.0f;
-    const float alpha = reduced_motion_ ? 0.19f : std::clamp(0.12f + phase * 0.22f + heat * 0.12f, 0.0f, 0.52f);
-    const float scale = 0.045f + (0.5f + 0.5f * std::sin(elapsed_ * 1.2f + static_cast<float>(index))) * 0.025f;
+    const float alpha = reduced_motion_ ? 0.19f : std::clamp(0.16f + phase * 0.22f + heat * 0.12f, 0.0f, 0.56f);
+    const float scale = 0.052f + (0.5f + 0.5f * std::sin(elapsed_ * 1.2f + static_cast<float>(index))) * 0.032f;
     const float rotation = reduced_motion_ ? 0.0f : angle + pi * 0.5f;
     return {
         260.0f + std::cos(angle) * rx,

@@ -117,6 +117,8 @@ func _run() -> void:
 		await _capture_inventory()
 	elif suite_name == "summon":
 		await _capture_summon()
+	elif suite_name == "summon-motion":
+		await _capture_summon_motion()
 	elif suite_name == "battle":
 		await _capture_battle_field_state()
 	elif suite_name == "high-risk":
@@ -289,6 +291,10 @@ func _sample_mean_luminance(image: Image) -> float:
 			count += 1
 	return sum / maxf(1.0, float(count))
 
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		_fail(message)
+
 func _fail(message: String) -> void:
 	failures += 1
 	push_error("Screenshot probe: " + message)
@@ -449,10 +455,98 @@ func _capture_summon() -> void:
 			# _start_summon has already fast-forwarded the reveal under reduced motion.
 			for i in range(desktop.summon_receipt.get("results", []).size()):
 				desktop.summon_arrivals[i] = 99.0
+		desktop.queue_redraw()
+		await _wait_for_requested_textures()
+		var reveal_results: Array = desktop.summon_receipt.get("results", [])
+		if not reveal_results.is_empty():
+			var reveal_unit_id := str(reveal_results[0].get("id", ""))
+			var reveal_portrait: Texture2D = desktop._unit_portrait(reveal_unit_id)
+			var reveal_portrait_image: Image = reveal_portrait.get_image() if reveal_portrait != null else null
+			_check(reveal_portrait != desktop.TEX_CARD_FACE
+					and reveal_portrait_image != null and not reveal_portrait_image.is_empty(),
+					"Summon reveal portrait has loaded before the screenshot is captured")
+		await _warm_page(2)
 		await _capture("04-summon-one-pull-reveal")
 		desktop.summon_phase = "idle"
 		desktop.summon_receipt = {}
 		desktop.summon_arrivals = {}
+
+func _capture_summon_motion() -> void:
+	_set_modal("summon")
+	desktop.game.tokens = 220
+	desktop.summon_banner = "verdant"
+	desktop._apply_summon_portal_profile()
+	await _wait_for_requested_textures()
+	await _warm_page(6)
+	var expected_mode: int = SubViewport.UPDATE_ONCE if motion_name == "reduced" else SubViewport.UPDATE_ALWAYS
+	_check(desktop.summon_viewport != null
+			and desktop.summon_viewport.render_target_update_mode == expected_mode,
+			"Summon viewport uses the expected active update mode for %s motion" % motion_name)
+	print("SUMMON_PORTAL_STATE mode=%s viewport_update=%d vortex_time=%.4f" % [
+		motion_name,
+		desktop.summon_viewport.render_target_update_mode if desktop.summon_viewport != null else -1,
+		desktop.summon_vortex_time,
+	])
+	await _capture("07-summon-motion-before")
+	var portal_before: Image = _capture_summon_portal_texture("summon-portal-before.png")
+	var clock_before: float = float(desktop.summon_vortex_time)
+	var wall_start: int = Time.get_ticks_msec()
+	for frame in range(60):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var elapsed_ms: int = Time.get_ticks_msec() - wall_start
+	await _capture("07-summon-motion-after")
+	var portal_after: Image = _capture_summon_portal_texture("summon-portal-after.png")
+	var clock_delta: float = float(desktop.summon_vortex_time) - clock_before
+	var portal_delta := _mean_visible_rgb_difference(portal_before, portal_after)
+	print("SUMMON_PORTAL_MOTION mode=%s wall_ms=%d clock_delta=%.4f visible_rgb_diff=%.3f viewport_update=%d" % [
+		motion_name,
+		elapsed_ms,
+		clock_delta,
+		portal_delta,
+		desktop.summon_viewport.render_target_update_mode if desktop.summon_viewport != null else -1,
+	])
+	if motion_name == "normal":
+		_check(clock_delta > 0.12,
+				"normal-motion Summon advances its shader/native portal clock while visible")
+		_check(portal_delta > 8.0,
+				"normal-motion portal viewport pixels visibly flow between runtime samples")
+	else:
+		_check(is_zero_approx(clock_delta),
+				"reduced-motion Summon freezes the portal clock")
+		_check(is_zero_approx(portal_delta),
+				"reduced-motion portal viewport remains pixel-static between samples")
+
+func _capture_summon_portal_texture(filename: String) -> Image:
+	if desktop.summon_viewport == null or desktop.summon_viewport.get_texture() == null:
+		_fail("Summon portal viewport texture is unavailable for %s" % filename)
+		return null
+	var image: Image = desktop.summon_viewport.get_texture().get_image()
+	if image == null or image.is_empty():
+		_fail("Summon portal viewport readback is empty for %s" % filename)
+		return null
+	var save_err: Error = image.save_png(out_dir.path_join(filename))
+	if save_err != OK:
+		_fail("failed to save Summon portal texture %s (%s)" % [filename, error_string(save_err)])
+	return image
+
+func _mean_visible_rgb_difference(first: Image, second: Image) -> float:
+	if first == null or second == null or first.is_empty() or second.is_empty():
+		return 0.0
+	if first.get_size() != second.get_size():
+		return 0.0
+	var first_bytes := first.get_data()
+	var second_bytes := second.get_data()
+	var difference := 0.0
+	var visible_channels := 0
+	for offset in range(0, first_bytes.size(), 4):
+		if first_bytes[offset + 3] <= 128 or second_bytes[offset + 3] <= 128:
+			continue
+		difference += absf(float(first_bytes[offset]) - float(second_bytes[offset]))
+		difference += absf(float(first_bytes[offset + 1]) - float(second_bytes[offset + 1]))
+		difference += absf(float(first_bytes[offset + 2]) - float(second_bytes[offset + 2]))
+		visible_channels += 3
+	return difference / maxf(1.0, float(visible_channels))
 
 func _set_inventory_owner(unit_id: String, owned_relics: Array, equipped: Dictionary) -> void:
 	desktop.game.artifacts_owned = owned_relics.duplicate()

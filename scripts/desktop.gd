@@ -180,13 +180,13 @@ const SUMMON_WORLD_BACKDROP_BASE := Rect2(50.0, -16.0, 2000.0, 1112.0)
 # timing; this table remains presentation-only and has no game-state inputs.
 const SUMMON_PORTAL_PROFILES := {
 	"verdant": {"motif": "leaf", "accent": "a4d98a", "secondary": "68b98a", "warm": "d2c995", "inner": "7ec69d",
-		"orbit_speed": 0.10, "ambient_count": 14, "mote_speed": 0.46, "surface_speed": 0.56},
+		"orbit_speed": 0.32, "ambient_count": 14, "mote_speed": 0.46, "surface_speed": 0.78},
 	"azure": {"motif": "crystal", "accent": "8bd5ef", "secondary": "5ca8df", "warm": "a9d9ff", "inner": "6ec8e8",
-		"orbit_speed": 0.17, "ambient_count": 18, "mote_speed": 0.34, "surface_speed": 0.74},
+		"orbit_speed": 0.44, "ambient_count": 18, "mote_speed": 0.34, "surface_speed": 0.96},
 	"violet": {"motif": "sigil", "accent": "c19add", "secondary": "9d69c4", "warm": "d5acd2", "inner": "a576d0",
-		"orbit_speed": 0.21, "ambient_count": 12, "mote_speed": 0.58, "surface_speed": 0.92},
+		"orbit_speed": 0.56, "ambient_count": 12, "mote_speed": 0.58, "surface_speed": 1.12},
 	"rainbow": {"motif": "prism", "accent": "e6c781", "secondary": "92d7db", "warm": "f1dfb1", "inner": "b3a7d7",
-		"orbit_speed": 0.28, "ambient_count": 20, "mote_speed": 0.68, "surface_speed": 1.14},
+		"orbit_speed": 0.68, "ambient_count": 20, "mote_speed": 0.68, "surface_speed": 1.30},
 }
 const SUMMON_PORTAL_GLOWS := {
 	"verdant": preload("res://assets/production/fx/fx-glow-green.png"),
@@ -201,6 +201,12 @@ const SUMMON_POOL_CHANCE_FONT_SIZE := 14
 const SUMMON_POOL_COUNT_FONT_SIZE := 12
 const SUMMON_POOL_HINT_FONT_SIZE := 12
 const SUMMON_POOL_SUMMARY_FONT_SIZE := 12
+# The Summon concept is authored at 1600 x 900. Map that reference space back
+# into this page's 1920 x 1080 design coordinates after PAGE_CENTER_OFFSET.
+const SUMMON_REFERENCE_SCALE := 1.2
+const SUMMON_REFERENCE_OFFSET := Vector2(130.0, 0.0)
+const SUMMON_PULL_ONE_REFERENCE_RECT := Rect2(576.0, 690.0, 188.0, 48.0)
+const SUMMON_PULL_TEN_REFERENCE_RECT := Rect2(790.0, 690.0, 198.0, 48.0)
 const SUMMON_POOL_OPEN_RECT := Rect2(290, 832, 300, 52)
 const SUMMON_POOL_CLOSE_RECT := Rect2(1941, 494, 42, 40)
 const SUMMON_POOL_KEYBOARD_HINT_RECT := Rect2(235, 810, 1710, 16)
@@ -1386,12 +1392,15 @@ func _format_resource_count(value: int) -> String:
 	return formatted
 
 
-func _draw_resource_capsule_group(shown_coins: int) -> void:
-	var capsule := Rect2(1310, 19, 560, 58)
+func _draw_resource_capsule_group(
+		shown_coins: int, capsule: Rect2 = Rect2(1310, 19, 560, 58),
+		font_max: int = 17, icon_max: float = 30.0
+) -> void:
 	var hovered := _hovered(capsule)
 	_draw_modern_surface(capsule,
 			Color("17242f", 0.93 if not hovered else 0.98),
-			Color("7b909b", 0.34 if not hovered else 0.70), 29, 1)
+			Color("7b909b", 0.34 if not hovered else 0.70),
+			int(round(capsule.size.y * 0.5)), 1)
 	var values := [
 		_format_resource_count(shown_coins),
 		_format_resource_count(game.tokens),
@@ -1400,17 +1409,19 @@ func _draw_resource_capsule_group(shown_coins: int) -> void:
 	var icons: Array = [ICONS["gold"], ICONS["summon"], ICONS["gems"]]
 	var tints: Array[Color] = [Color("efd18c"), Color("89d7df"), Color("cdb5e8")]
 	var segment_width := capsule.size.x / 3.0
+	var icon_size := minf(icon_max, capsule.size.y - 16.0)
 	for index in range(3):
 		var segment_x := capsule.position.x + float(index) * segment_width
 		if index > 0:
 			draw_line(Vector2(segment_x, capsule.position.y + 13.0),
 					Vector2(segment_x, capsule.end.y - 13.0), Color("a6b8c0", 0.18), 1.0)
-		draw_texture_rect(icons[index], Rect2(segment_x + 13.0, capsule.position.y + 14.0,
-				30.0, 30.0), false, Color(1, 1, 1, 0.96))
-		var value_rect := Rect2(segment_x + 51.0, capsule.position.y + 12.0,
-				segment_width - 59.0, 32.0)
+		draw_texture_rect(icons[index], Rect2(segment_x + 13.0,
+				capsule.get_center().y - icon_size * 0.5, icon_size, icon_size), false,
+				Color(1, 1, 1, 0.96))
+		var value_rect := Rect2(segment_x + 51.0,
+				capsule.get_center().y - 16.0, segment_width - 59.0, 32.0)
 		var value_text := str(values[index])
-		var value_size := _fit_font_size(SERIF_BOLD, value_text, value_rect.size.x, 17, 10)
+		var value_size := _fit_font_size(SERIF_BOLD, value_text, value_rect.size.x, font_max, maxi(10, font_max - 7))
 		_text(SERIF_BOLD, value_text, value_rect, value_size, tints[index])
 
 
@@ -8176,7 +8187,7 @@ func _is_interactive(pos: Vector2) -> bool:
 			for i in range(GAME_STATE.SUMMON_BANNERS.size()):
 				if _summon_banner_rect(i).has_point(pos):
 					return true
-			return Rect2(820, 830, 220, 60).has_point(pos) or Rect2(1060, 830, 220, 60).has_point(pos)
+			return _summon_pull_rect(1).has_point(pos) or _summon_pull_rect(10).has_point(pos)
 		"shop":
 			for t in range(2):
 				if _shop_tab_rect(t).has_point(pos):
@@ -8433,13 +8444,13 @@ func _update_summon_portal(delta: float) -> void:
 	if summon_portal_glow != null:
 		summon_portal_glow.position = SUMMON_PORTAL_VIEW_CENTER
 		summon_portal_glow.scale = Vector2.ONE * glow_state.x
-		summon_portal_glow.modulate = Color(accent, glow_state.y)
+		summon_portal_glow.modulate = Color(accent, glow_state.y * 0.72)
 	if summon_portal_bloom != null:
 		# CanvasItemMaterial additive blending gives the aperture a portable 2D
 		# emissive bloom without relying on a global HDR/glow environment.
 		summon_portal_bloom.position = SUMMON_PORTAL_VIEW_CENTER
 		summon_portal_bloom.scale = Vector2.ONE * clampf(glow_state.x * 5.25, 2.0, 2.9)
-		summon_portal_bloom.modulate = Color(accent, clampf(glow_state.y * 0.58, 0.06, 0.16))
+		summon_portal_bloom.modulate = Color(accent, clampf(glow_state.y * 0.34, 0.025, 0.08))
 	for i in range(summon_portal_rings.size()):
 		var ring := summon_portal_rings[i]
 		var ring_state := Vector3(0.0, 0.32, 0.18)
@@ -8454,12 +8465,12 @@ func _update_summon_portal(delta: float) -> void:
 		var orbit_radius := 58.0 + float(i) * 12.0
 		ring.position = SUMMON_PORTAL_VIEW_CENTER + Vector2(cos(orbit_angle), sin(orbit_angle)) * orbit_radius
 		ring.rotation = ring_state.x
-		ring.scale = Vector2.ONE * ring_state.y * 0.22
+		ring.scale = Vector2.ONE * ring_state.y * 0.29
 		var ring_tint := accent if i % 2 == 0 else secondary
 		if summon_banner == "rainbow":
 			var spectrum: Array[Color] = [Color("d89181"), Color("d8bd79"), Color("8fbea0"), Color("8daec8")]
 			ring_tint = spectrum[i % spectrum.size()]
-		ring.modulate = Color(ring_tint, ring_state.z * 0.70)
+		ring.modulate = Color(ring_tint, ring_state.z * 0.90)
 	var particle_count := 6 if game.reduced_motion else int(profile.get("ambient_count", 14))
 	if native_summon_portal_effect != null:
 		particle_count = int(native_summon_portal_effect.get_particle_count())
@@ -8500,7 +8511,7 @@ func _start_summon(count: int) -> void:
 	notice = ""
 	var banner: Dictionary = game.banner_by_id(summon_banner)
 	var banner_tint := Color(str(banner.get("tint", "d9b978")))
-	var summon_button := Rect2(820, 830, 220, 60) if count == 1 else Rect2(1060, 830, 220, 60)
+	var summon_button := _summon_pull_rect(count)
 	_fx_page_ping(summon_button.get_center(), banner_tint, 118.0)
 	if fx != null:
 		var receipt: Dictionary = summon_receipt
@@ -8581,6 +8592,38 @@ func _draw_page_backdrop(texture: Texture2D, repeat_texture: bool = false) -> vo
 	draw_texture_rect(WORLD_LIGHT, Rect2(150, 80, 340, 210), true, Color(1.0, 0.62, 0.28, 0.10 + 0.14 * f1))
 	draw_texture_rect(WORLD_LIGHT, Rect2(1630, 120, 320, 190), true, Color(1.0, 0.60, 0.26, 0.08 + 0.12 * f2))
 
+func _summon_reference_rect(screen_rect: Rect2) -> Rect2:
+	return Rect2(
+		screen_rect.position * SUMMON_REFERENCE_SCALE + SUMMON_REFERENCE_OFFSET,
+		screen_rect.size * SUMMON_REFERENCE_SCALE
+	)
+
+
+func _summon_pull_rect(count: int) -> Rect2:
+	var reference_rect: Rect2 = SUMMON_PULL_TEN_REFERENCE_RECT if count >= 10 else SUMMON_PULL_ONE_REFERENCE_RECT
+	return _summon_reference_rect(reference_rect)
+
+
+func _draw_summon_header(selected: Dictionary) -> void:
+	# Restore the reference's compact brand / current-banner title / resource
+	# capsule above the painted room, instead of letting the page backdrop hide
+	# the shared shell header.
+	var band := _summon_reference_rect(Rect2(0, 0, 1600, 104))
+	draw_rect(band, Color("071219", 0.24))
+	draw_line(Vector2(band.position.x, band.end.y), Vector2(band.end.x, band.end.y),
+			Color("c3b17d", 0.18), 1.0)
+	_text(SERIF_BOLD, "DECK OF DOOM",
+			_summon_reference_rect(Rect2(46, 28, 294, 30)), 31, Color("f1e8d4"))
+	_text(SANS, "THE ASHEN ROAD",
+			_summon_reference_rect(Rect2(49, 60, 230, 14)), 11, Color("a9b9b4"))
+	var selected_name := str(selected.get("name", "Verdant Sigil")).to_upper()
+	_text(SERIF_BOLD, "SUMMON  /  %s" % selected_name,
+			_summon_reference_rect(Rect2(560, 31, 480, 28)), 19,
+			Color("eee6d7"), HORIZONTAL_ALIGNMENT_CENTER)
+	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
+	_draw_resource_capsule_group(
+			shown_coins, _summon_reference_rect(Rect2(1142, 24, 394, 55)), 19, 34.0)
+
 func _draw_desktop_summon() -> void:
 	var selected: Dictionary = game.banner_by_id(summon_banner)
 	var world_profile := _summon_world_profile(summon_banner)
@@ -8594,19 +8637,9 @@ func _draw_desktop_summon() -> void:
 	_draw_chamber_motes()
 	_draw_summon_light_spill()
 
-	# Compact, live title and tier strip leave the altar visible instead of
-	# burying it beneath four full-height banner cards.
-	var selected_index := 0
-	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
-		if str(GAME_STATE.SUMMON_BANNERS[i].get("id", "")) == summon_banner:
-			selected_index = i
-	_text(SANS, "THE SIGIL SUMMONS", Rect2(280, 106, 420, 16), 10, GOLD)
-	_text(SERIF_BOLD, str(selected.get("name", "")), Rect2(280, 126, 520, 30), 22, INK)
-	_text(SANS, "FEATURED %s  ·  GUARANTEED %s" % [
-			str(selected.get("featured", "")).to_upper(), str(selected.get("guarantee", "")).to_upper()],
-			Rect2(800, 130, 560, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "VIEW %d OF %d" % [selected_index + 1, GAME_STATE.SUMMON_BANNERS.size()],
-			Rect2(1630, 126, 300, 18), 10, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Reference-led composition: four ornate rarity banners form a left rail,
+	# the painted gate owns the center, and featured units stack to its right.
+	_draw_summon_header(selected)
 	for i in range(GAME_STATE.SUMMON_BANNERS.size()):
 		var banner: Dictionary = GAME_STATE.SUMMON_BANNERS[i]
 		_draw_summon_banner_tab(banner, _summon_banner_rect(i))
@@ -8614,9 +8647,9 @@ func _draw_desktop_summon() -> void:
 	_draw_summon_ritual()
 	var previews := _summon_featured_preview_units(selected)
 	if not previews.is_empty():
-		_draw_summon_preview_card(previews[0], Rect2(410, 360, 170, 238))
+		_draw_summon_preview_card(previews[0], _summon_reference_rect(Rect2(1174, 168, 132, 166)))
 	if previews.size() > 1:
-		_draw_summon_preview_card(previews[1], Rect2(1520, 360, 170, 238))
+		_draw_summon_preview_card(previews[1], _summon_reference_rect(Rect2(1174, 399, 136, 181)))
 	_draw_summon_pity_dial(selected)
 
 	var rate_labels := PackedStringArray()
@@ -8642,8 +8675,8 @@ func _draw_desktop_summon() -> void:
 
 	var idle: bool = summon_phase == "idle" and not summon_pool_open
 	var pull_cost := int(selected.get("cost", 10))
-	_draw_button(Rect2(820, 830, 220, 60), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
-	_draw_button(Rect2(1060, 830, 220, 60), "PULL x10  ·  %d TOK" % (pull_cost * 10), game.tokens >= pull_cost * 10 and idle)
+	_draw_button(_summon_pull_rect(1), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
+	_draw_button(_summon_pull_rect(10), "PULL x10  ·  %d TOK" % (pull_cost * 10), game.tokens >= pull_cost * 10 and idle)
 	if summon_phase == "channel":
 		_text(SANS, "THE CIRCLE ANSWERS...", Rect2(750, 805, 600, 18), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	if notice != "":
@@ -8895,21 +8928,23 @@ func _draw_summon_preview_card(unit: Dictionary, rect: Rect2) -> void:
 	var frame_key := "unit-" + rarity
 	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
 	if TEX_GLOW_TEAL != null:
-		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(16.0), false, Color(glow, 0.16))
-	draw_rect(rect, Color("0b161c", 0.96))
-	var aperture := _card_frame_aperture(rect, frame_key, 98.0)
+		draw_texture_rect(TEX_GLOW_TEAL, rect.grow(14.0), false, Color(glow, 0.14))
+	draw_rect(rect, Color("0b161c", 0.97))
+	var aperture := _card_frame_aperture(rect, frame_key, rect.size.y * 0.70)
 	draw_rect(aperture, Color("17282d"))
 	_draw_art_cover(_unit_portrait(str(unit.get("id", ""))), aperture)
+	var caption := Rect2(rect.position.x + 5.0,
+			rect.position.y + rect.size.y * 0.69, rect.size.x - 10.0,
+			rect.size.y * 0.27)
+	draw_rect(caption, Color("07141b", 0.90))
+	_text(SERIF_BOLD, str(unit.get("name", "")),
+			Rect2(rect.position.x + 7.0, rect.end.y - 47.0, rect.size.x - 14.0, 20.0),
+			13, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SANS, "%s  ·  %d STR" % [rarity.to_upper(), int(game.modified_card(unit).get("strength", 0))],
+			Rect2(rect.position.x + 7.0, rect.end.y - 27.0, rect.size.x - 14.0, 14.0),
+			9, glow, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_texture_rect(frame, rect, false)
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
-	_text(SERIF_BOLD, str(unit.get("name", "")),
-			Rect2(rect.position.x - 24.0, rect.end.y + 8.0, rect.size.x + 48.0, 18.0),
-			12, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "%s  ·  %d STR" % [rarity.to_upper(), int(game.modified_card(unit).get("strength", 0))],
-			Rect2(rect.position.x - 24.0, rect.end.y + 27.0, rect.size.x + 48.0, 14.0),
-			9, glow, HORIZONTAL_ALIGNMENT_CENTER)
-	var pedestal := Rect2(rect.position.x - 18.0, rect.end.y + 46.0, rect.size.x + 36.0, 18.0)
-	_nine_slice(TEX_GILT, pedestal, 10.0, Color(1, 1, 1, 0.82))
 
 
 func _draw_summon_pity_dial(selected: Dictionary) -> void:
@@ -8940,8 +8975,9 @@ func _draw_summon_pity_dial(selected: Dictionary) -> void:
 
 
 func _summon_banner_rect(i: int) -> Rect2:
-	# Four compact tier tabs above the altar; the hit rect remains data-driven.
-	return Rect2(250.0 + float(i) * 430.0, 166.0, 410.0, 94.0)
+	# Four stacked tabs match the reference's left-side rarity rail. The visible
+	# hit geometry is still derived from the same selected banner index.
+	return _summon_reference_rect(Rect2(156.0, 147.0 + float(i) * 104.0, 344.0, 83.0))
 
 
 func _draw_summon_ritual() -> void:
@@ -8969,7 +9005,7 @@ func _draw_summon_backdrop(texture: Texture2D) -> void:
 	draw_texture_rect(texture, summon_world_backdrop_rect, false)
 	# A restrained veil keeps the existing header, pity dial, and actions legible
 	# without flattening the stronger color/value steps of the approved plates.
-	draw_rect(Rect2(pan, -16.0, 2050.0, 1112.0), Color(0.015, 0.025, 0.035, 0.31))
+	draw_rect(Rect2(pan, -16.0, 2050.0, 1112.0), Color(0.015, 0.025, 0.035, 0.49))
 	_draw_mist_bands(548.0, 0.055)
 
 
@@ -9108,7 +9144,9 @@ func _summon_reveal_action_rect() -> Rect2:
 
 
 func _draw_summon_overlay() -> void:
-	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.92))
+	# Leave the compact reference header readable; dim only the ritual room and
+	# its controls beneath it so the committed card owns the reveal.
+	draw_rect(Rect2(130, 124, 1920, 818), Color(0.005, 0.01, 0.015, 0.73))
 	# Portal burst: shockwave ring and gold bloom from the integrated aperture.
 	if summon_shock_t < SUMMON_SHOCK_TIME:
 		var sp := summon_shock_t / SUMMON_SHOCK_TIME
@@ -9126,10 +9164,10 @@ func _draw_summon_overlay() -> void:
 	for k in range(seq.size()):
 		reveal_pos[int(seq[k])] = k
 	var rows: Array = _summon_reveal_rows(seq)
-	var avail_top := 236.0
-	var avail_h := 616.0
+	var avail_top := 278.0
+	var avail_h := 548.0
 	var row_h := avail_h / float(maxi(1, rows.size()))
-	var card_h := minf(232.0, row_h - 34.0)
+	var card_h := minf(390.0, row_h - 34.0)
 	var card_w := card_h * 0.724
 	for r in range(rows.size()):
 		var rarity: String = str(rows[r]["rarity"])
@@ -9137,7 +9175,7 @@ func _draw_summon_overlay() -> void:
 		var glow: Color = RARITY_COLORS.get(rarity, TEAL)
 		var row_y := avail_top + float(r) * row_h
 		var total_w := float(members.size()) * card_w + float(maxi(0, members.size() - 1)) * 10.0
-		var start_x := 1050.0 - total_w * 0.5
+		var start_x := 1070.0 - total_w * 0.5
 		_text(SANS, "%s  x%d" % [rarity.to_upper(), members.size()],
 				Rect2(start_x, row_y, total_w, 16), 11, glow, HORIZONTAL_ALIGNMENT_CENTER)
 		for m in range(members.size()):
@@ -9179,8 +9217,10 @@ func _draw_summon_result(rect: Rect2, entry: Dictionary) -> void:
 		return
 	var rarity := str(unit.get("rarity", "common"))
 	var glow: Color = RARITY_COLORS.get(rarity, RARITY_COLORS["common"])
-	for i in range(6, 0, -1):
-		draw_rect(rect.grow(float(i) * 3.0), Color(glow, 0.045 * float(i)))
+	# Keep the rarity halo tight: reveal cards can scale above their 168x232
+	# layout, so a large fixed grow would become a thick neon rectangle.
+	for i in range(3, 0, -1):
+		draw_rect(rect.grow(float(i) * 2.0), Color(glow, 0.06 * float(i)))
 	draw_rect(rect, Color("15262c"))
 	var frame_key := "unit-" + rarity
 	var frame: Texture2D = CARD_FRAMES.get(frame_key, UNIT_FRAME)
@@ -9239,10 +9279,10 @@ func _desktop_summon_click(pos: Vector2, keyboard_activation: bool = false) -> v
 		summon_pool_open = true
 		summon_pool_keyboard_focus = false
 		return
-	if Rect2(820, 830, 220, 60).has_point(pos):
+	if _summon_pull_rect(1).has_point(pos):
 		_start_summon(1)
 		return
-	if Rect2(1060, 830, 220, 60).has_point(pos):
+	if _summon_pull_rect(10).has_point(pos):
 		_start_summon(10)
 		return
 
