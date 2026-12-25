@@ -575,21 +575,19 @@ None of this has been seen rendered (rendererless build): backdrop/keyed icon fi
 
 The Ashen Rite screen now plays a full portal choreography around the unchanged transaction (commit and save still happen before any presentation begins).
 
-### Portal scene (3D)
+### Portal composition (2D)
 
-- `assets/production/models/summon-portal-arch.glb` — an original blockout arch authored for this project (plinth, twin pillars with base/shaft/capital, nine wedge voussoirs, rune-keystone, emissive inner trim ring; 17 meshes). It is loaded into the gate SubViewport, scaled to 3.6 units tall by measured AABB and seated on the floor disc (primitive-pillar fallback if the file is missing).
-- **Vortex disc** (`VortexDisc`, radius 0.9 at the arch center): a runtime cylinder with `shaders/portal_vortex.gdshader` — additive polar swirl bands with a `u_progress` uniform (0 idle → 1 full channel → 1.6 reveal burst) that accelerates the swirl, gold-shifts the palette and raises emission. `u_time` advances every frame except under reduced motion.
-- **Rune motes**: 26 CPUParticles3D quads using the generated `fx-rune-mote.png`, rising through the portal; `speed_scale = 0.35 + 1.5 × progress` (frozen at 0 under reduced motion).
-- **Phase light**: one OmniLight3D lerps teal → gold with progress; energy 2.2 at rest, +5.3 at full channel, +1.6 more during the burst.
-- **Camera dolly**: the portal camera pushes from z 6.4 to 5.1 as progress reaches 1 (through the channel), then holds during the reveal and returns at idle.
-- Two rune rings and four glow caps remain from the previous gate; the whole gate still slow-rotates while the screen is open (static under reduced motion).
+- On first entry, `_build_summon_portal_viewport()` creates a transparent 520 × 520 SubViewport with one `Node2D` root. A `ColorRect` using `summon_aperture.gdshader` re-samples only the selected integrated plate's source-space gateway crop. Its bounded layers include a low-energy aura, one `ApertureEmissiveBloom2D` Sprite2D, three textured orbit sprites and a pool of 24 textured motes. The bloom reuses `world/light-glow-alpha.png` with additive CanvasItem blending, tier tint, scale clamped to 2.0–2.9 and alpha to 0.06–0.16; it enhances the existing gateway, not a second gate, and is not HDR/post-process glow or a physical light. No separate doorway/chamber, portal `Node3D`, mesh, camera or 3D light is constructed; retired portal GLBs and the spatial shader are not runtime dependencies.
+- Banner `featured` rarity remains authoritative for art/effect selection: Uncommon → Verdant, Rare → Azure, Epic → Violet, Legendary → Rainbow. Four approved integrated world-plate PNGs supply both the scene and their own built-in gateways; presentation code crops only the matching aperture and does not composite a separate doorway or chamber. It does not duplicate or modify rates, labels, guarantees, prices, pools or receipts.
+- `DeckSummonPortalEffect` supplies bounded tier-specific orbit, glow and particle samples (10/14/18/24 native motes; six in reduced motion). GDScript applies those samples to Sprite2D layers and retains a static per-profile fallback if the native extension is unavailable. Reduced motion freezes the choreography and preserves a readable static composition.
+- The portal and reveal origin share page center `(1050, 465)`. Other page viewports (Battle, Town Records, Arena and Market showcases) keep their existing independent 3D construction and update budgets.
 
 ### Phase choreography (state machine unchanged)
 
 | Phase | Timing | Presentation |
 |---|---|---|
-| idle | — | progress 0, dim vortex, slow motes, dust motes drift over the chamber (2D `fx-rune-mote`), rotating circle. |
-| channel | 0.9 s (unchanged) | progress ramps 0→1 linearly from `summon_phase_t`, shaft brightens, ring expands, camera dollies, light warms, motes accelerate, "THE CIRCLE ANSWERS...". |
+| idle | — | progress 0, selected integrated plate and palette with its own gateway aperture, restrained bloom/orbit/motes and chamber dust (2D `fx-rune-mote`). |
+| channel | 0.9 s (unchanged) | progress ramps 0→1 linearly from `summon_phase_t`; bounded native glow, additive aperture bloom, orbit and mote samples respond while the integrated plate remains grounded; "THE CIRCLE ANSWERS...". |
 | reveal | flash 0.25 s + shock 0.55 s + staggered cards 0.12 s each | see below. |
 
 The commit, skip, close, reduced-motion and button coordinates are untouched: the tests that drive `_process(0.5)` still see channel → reveal at the same ticks.
@@ -597,7 +595,7 @@ The commit, skip, close, reduced-motion and button coordinates are untouched: th
 ### Reveal cinematic
 
 - **Shockwave**: at reveal start `summon_shock_t = 0`; for 0.55 s a generated `fx-shockwave.png` ring expands from the ritual center (260 → 1760 px) under a gold bloom, fading out. Skipped under reduced motion.
-- **Card fly-ins**: each card index stamps `summon_arrivals[i] = 0.0` when it becomes shown; the card is drawn from the portal center (1050, 545) to its grid slot over 0.45 s with ease-out cubic, scale 0.35→1.0 and tilt 0.7→0 rad. The stamp ages in `_update_summon`; SKIP and reduced motion stamp 99.0 so those cards land instantly.
+- **Card fly-ins**: each card index stamps `summon_arrivals[i] = 0.0` when it becomes shown; the card is drawn from the portal center `(1050, 465)` to its grid slot over 0.45 s with ease-out cubic, scale 0.35→1.0 and tilt 0.7→0 rad. The stamp ages in `_update_summon`; SKIP and reduced motion stamp 99.0 so those cards land instantly.
 - **Rarity beams**: while an arrival is younger than 0.9 s, a generated `fx-beam.png` column stands over the card in its rarity color (taller, 300 px, for rare+; 210 px otherwise). Epic and legendary cards also emit a small rarity-colored shockwave for their first 0.7 s.
 - Existing elements kept: full-screen gold flash (skipped under reduced motion), native impact burst at the portal, staged grid, SKIP/CLOSE buttons.
 
@@ -607,7 +605,7 @@ Navigation transitions keep the exact state machine (0.32 s, switch at midpoint,
 
 ### Honest limits
 
-Still never seen rendered: GLB arch framing inside the 520² viewport, vortex shader appearance, camera dolly composition, beam/fly-in timing feel, panel-sweep aesthetics and mote density are all unverified (rendererless build). Shader/motion values are original and untuned. The reveal grid itself is unchanged; cards do not flip, and there is no per-card sound. The phone interface does not play this choreography.
+The integrated-plate 2D Summon composition, local additive bloom, beam/fly-in timing, panel-sweep aesthetics and mote density remain provisional; construction/data smoke checks and 1600 × 900 SwiftShader captures do not establish target-renderer quality, 1920 × 1080 appearance, or low-end device performance. Explicit visual sign-off remains pending. The retired GLBs and spatial shader are not loaded by the current Summon path. The reveal grid itself is unchanged; cards do not flip, and there is no per-card sound. The phone interface does not play this choreography.
 
 ## 33. Results Procession and Town Hall (implemented)
 
@@ -688,12 +686,12 @@ The committed ``arena-source.png``/``shop-front-source.png`` were cross-wired: t
 
 ### Summon gate and background hygiene
 
-- ``_style_arch`` restyles every ``MeshInstance3D`` under the portal arch to dark basalt (name-based slightly lighter pillars/voussoirs) so the GLB stops reading as a cream blob; the summon camera pulls back to (0, 1.7, 7.2) with the channel dolly base updated in step (the smoke test asserts only that the dolly moves closer, which still holds).
+- The earlier 3D arch experiment was retired. Current desktop Summon uses the integrated-plate aperture and local additive bloom described in §32; the old arch material/camera work and spatial shader are historical, not runtime initialization.
 - The global page band no longer draws the portrait-era ``main-left.png`` concept (which carried foreign UI labels); it now uses our own ``wilds-panel.png`` at low tint. The phone hub still uses the old portraits (out of PC scope).
 
 ### Honest limits
 
-None of the new surfaces, glows, motes, ledger layout or the restyled gate have been seen rendered — verification is by alpha probes, pixel statistics and the 12 headless suites. The ledger assumes up to six relics; with four or five owned it narrows but stays inside the frame. Continuous ambient redraw cost on low-end GPUs is unmeasured. The phone hub was not touched. Reference files were studied only; nothing from ``game-ref`` is shipped.
+The new surfaces, glows, motes, ledger layout and integrated-plate Summon aperture/bloom still need target-renderer review. Earlier alpha probes, pixel statistics and headless suites do not establish visual approval. The ledger assumes up to six relics; with four or five owned it narrows but stays inside the frame. Continuous ambient redraw cost on low-end GPUs is unmeasured. The phone hub was not touched. Reference files were studied only; nothing from ``game-ref`` is shipped.
 
 
 ## 36. Ambience: moving backgrounds, mist, embers and light (implemented)
@@ -731,7 +729,7 @@ The third reference round asked for effects, VFX, light and "moving things" — 
 | `button_sheen.gdshader` | Skewed highlight band sweeping a re-drawn button texture (hovered primary buttons only). |
 | `frame_shimmer.gdshader` | Wrapped diagonal shimmer for hovered epic/legendary cards in the deck. |
 | `glow_pulse.gdshader` | Breathing alpha for reward-chest halos and reveal glows (time frozen under reduced motion). |
-| `portal_vortex.gdshader` | Existing portal surface (unchanged). |
+| `portal_vortex.gdshader` | Retired spatial shader from the earlier 3D portal experiment; unused by the current 2D Summon path. |
 
 The dissolve threshold texture `shaders/fx-dissolve-noise.png` is generated by `tools/native/fx_noise_gen.cpp` — a dependency-free C++17 PNG writer (stored-deflate encoder, FNV-seeded four-octave value noise with wrap blending). Output is byte-identical across runs (verified with `cmp`).
 
@@ -747,7 +745,7 @@ Two new pure cores plus Godot adapters, following the existing presentation-only
 ### Screen content added this pass
 
 - **Results**: victory opens a generated reward chest (`chest-closed/open.png`) at t=1.0 with a gold halo burst and a coin shower to the purse; arena bouts stamp in a bronze/silver/gold medal (`medal-*.png`, tier-mapped) with an expanding ring. Star slams and the count-up remain from §33.
-- **Summon**: the gate gained an emissive core orb GLB (`summon-core.glb`, core sphere + two gold halo rings) floating at the vortex centre; the reveal fires a star burst, teal halo and shake at the ritual centre.
+- **Summon (earlier 3D version)**: the gate gained an emissive core-orb GLB (`summon-core.glb`, core sphere + two gold halo rings) floating at the vortex centre. That portal implementation was retired; the current 2D gate does not load this model. The reveal still fires a star burst, teal halo and shake at the ritual centre.
 - **Arena viewport**: a generated `doom-chest.glb` prize chest rests beside the totem under its own warm light (3D, original geometry from `tools/gen_glb_models.py`).
 - **Battle danger**: below 55% front strength the screen vignette closes in with a blood-warm tint (static; intensity follows strength only).
 - **Deck**: hovering an owned epic/legendary card runs the shimmer shader over its frame.

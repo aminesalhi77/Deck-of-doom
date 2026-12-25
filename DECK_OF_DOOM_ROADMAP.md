@@ -180,7 +180,9 @@ Implemented the connected acquisition loop on the desktop build, per `DECK_SUMMO
 
 Rebuilt the battle screen from a two-card prototype into a formation view, per GAME_RULES §31: hero chips for both commanders, front units plus two visible rarity-tinted reserve minis per side, four 100-wide action buttons (Attack/Guard/Swap/Rally with keys Space/G/S/R and the generated banner icon), a merged single field-guide line, and a reserve picker overlay that lets Swap deploy any of the three nearest reserves instead of forcing the next one. Added the player hero art RALLY (+3 Strength to the front, 4-turn cooldown, original provisional values) with log/FX coverage, and a rules-driven presentation layer: battle emits seq-stamped FX events (damage, retaliation, DoT, status, buff) that the desktop renders as rising/fading floating numbers, slash arcs (`fx-slash.png`) and status words over the struck side, static under reduced motion. Added star ratings: survivors ≥6/≥3 → 3/2 stars, first-clear bonus 10×(stars−1), per-stage best stars persisted in the save, shown on campaign cards and in the victory label; the reward claim now passes the survivor count. Visual pass: generated ruined-causeway backdrop, keyed rally icon, procedural slash, plus a second live 3D SubViewport band (AABB-normalized original GLB pedestal with fallback, emissive teal/ember torus rings, obelisks, ground disc, camera and cool/warm lighting) behind the field with moonlight shaft and sampled lantern glows. battle_smoke, desktop_smoke, progression and reward_transaction suites extended; all eleven suites pass headless on Godot 4.7 with a clean launch and `git diff --check`. Nothing has been seen rendered — 3D framing, backdrop fit, picker layout and float timing remain unverified; enemy hero arts, lane movement and sound are not implemented.
 
-### Summon Portal & Reveal Cinematic pass (PC)
+### Archived pre-2D 3D implementation: Summon Portal & Reveal Cinematic pass (PC)
+
+**Historical implementation note:** the GLB/camera/shader/light/CPUParticles stack below was retired by the later 2D replacement. None of those 3D portal nodes are built by the current runtime, and this entry's smoke/capture claims do not validate the active Sprite2D composition.
 
 Turned the summon rite into a full portal presentation without touching its transaction or test-visible state machine: authored an original GLB portal arch (plinth, pillars, nine voussoirs, rune keystone, emissive trim — built with trimesh, AABB-normalized in-engine with a primitive fallback), added a shader-driven vortex disc (`shaders/portal_vortex.gdshader`, progress-uniform swirl that gold-shifts and accelerates through the channel), phase-driven camera dolly (z 6.4→5.1), teal→gold OmniLight ramp (2.2→8.8 energy) and CPUParticles rune motes whose speed follows the phase (all frozen under reduced motion). The reveal now plays a cinematic: a generated shockwave ring + gold bloom from the ritual center (0.55 s), staggered card fly-ins from the portal to each grid slot (0.45 s ease-out with scale and tilt, stamped per index, instant under skip/reduced motion) and rarity-colored light columns (`fx-beam.png`, taller for rare+) with epic/legendary burst rings. Chamber gained drifting 2D rune dust; screen transitions became gold-edged panel sweeps with a seam flash (same timing/state machine). Generated `fx-shockwave.png`, `fx-rune-mote.png`, `fx-beam.png` (all visually verified) and the GLB. summon_ui_smoke extended with portal-structure, dolly, light-ramp, vortex-time, shock, arrival and reduced-motion-freeze assertions; a ten-pull probe confirmed staggered fly-ins with zero script errors. All eleven suites pass headless on Godot 4.7; launch and `git diff --check` clean. Nothing rendered visually — arch framing, shader look and motion feel remain unverified.
 
@@ -195,7 +197,7 @@ Turned the ARENA dead end into a full exhibition screen and gave the Market a sh
 
 ### Interface Design System & Reference Review pass (PC)
 
-Answered the real-renderer feedback that screens read as "one illustration with flat boxes": initialized the `game-ref` submodule (read-only study under the RESEARCH_LOG ground rules), re-read the visual-interface research and the user's own concept sheets, and built an original interface kit — nine-slice ink-navy/gold plates (`plate-9`, `gilt-9`, `inset-9`, `chip-9`), screen vignette, header ornament rule, woven card face, three radial glow pools, and a fully regenerated navy+gold button set (the diagonal artifact is gone). Code: `_nine_slice`/`_plate`/`_screen_veil`/`_draw_atmosphere` helpers in hub.gd, `_draw_box` auto-upgrading large surfaces to textured plates, nine-sliced buttons with contrast-correct labels, ornament rules under section headers, pulsing violet glow on the active nav item, drop shadows + gold light pools on campaign/inventory/shop cards, card faces in portrait wells, a gilt frame on the results overlay, a display-only **Relic Ledger** filling the artifacts screen's empty right half, and drifting warm dust motes with vignette applied between page content and navigation (frozen under reduced motion). Fixed the cross-wired arena/shop backdrops (verified by pixel statistics after image display proved unreliable), restyled the summon portal arch to dark basalt with a pulled-back camera (dolly test still holds), and stopped drawing the portrait-era concept band with foreign labels on PC — the page band now uses our own wilds art. All twelve suites must stay green headless; every hit rect is unchanged; nothing has been seen rendered.
+Answered the real-renderer feedback that screens read as "one illustration with flat boxes": initialized the `game-ref` submodule (read-only study under the RESEARCH_LOG ground rules), re-read the visual-interface research and the user's own concept sheets, and built an original interface kit — nine-slice ink-navy/gold plates (`plate-9`, `gilt-9`, `inset-9`, `chip-9`), screen vignette, header ornament rule, woven card face, three radial glow pools, and a fully regenerated navy+gold button set (the diagonal artifact is gone). Code: `_nine_slice`/`_plate`/`_screen_veil`/`_draw_atmosphere` helpers in hub.gd, `_draw_box` auto-upgrading large surfaces to textured plates, nine-sliced buttons with contrast-correct labels, ornament rules under section headers, pulsing violet glow on the active nav item, drop shadows + gold light pools on campaign/inventory/shop cards, card faces in portrait wells, a gilt frame on the results overlay, a display-only **Relic Ledger** filling the artifacts screen's empty right half, and drifting warm dust motes with vignette applied between page content and navigation (frozen under reduced motion). Fixed the cross-wired arena/shop backdrops (verified by pixel statistics after image display proved unreliable), restyled the then-active 3D Summon arch to dark basalt with a pulled-back camera (historical; the 3D gate has since been retired), and stopped drawing the portrait-era concept band with foreign labels on PC — the page band now uses our own wilds art. All twelve suites must stay green headless; every hit rect is unchanged; nothing has been seen rendered.
 
 
 ### Ambience pass (moving backgrounds, FX, light)
@@ -205,7 +207,7 @@ Folded in the user's second reference set as a motion directive: every page back
 
 ### Presentation FX layer pass (VFX, shaders, native motion)
 
-Answered the "add effects, VFX, light, moving things — write GDScript, shaders and C/C++" directive with a rules-free presentation layer: a pooled `fx_director.gd` (bursts, coin flights, floating text, glows, dissolves, sheen/shimmer overlays, screen shake), four new canvas shaders (card dissolve with burning edge, button sheen, rarity shimmer, glow pulse) driven by a C++-generated noise texture, and two new pure C++17 motion cores (`arc_motion`, `shake_field`) exposed through the existing GDExtension as `DeckArcMotion`/`DeckShakeField` with standalone + smoke tests and a GDScript fallback. Battle events now carry presentation metadata (ranged/element/guard/fall) that spawn projectiles, impacts, status tags, shield hexes and frame dissolves; results gain an opening reward chest, arena medal stamp and coin showers; the summon gate gained an emissive core-orb GLB; the arena viewport a lit prize-chest GLB; buttons gained pressed art and a sheen sweep; the deck shimmers on hovered epic/legendary frames; low strength closes a danger vignette; the header purse rolls instead of snapping. All assets are generated by committed tools (`tools/gen_pass7_fx.py`, `tools/gen_glb_models.py`, `tools/native/fx_noise_gen.cpp`) and alpha-probed. Reduced motion resolves flights instantly, freezes shader time and never shakes. Documented in GAME_RULES §37.
+Answered the "add effects, VFX, light, moving things — write GDScript, shaders and C/C++" directive with a rules-free presentation layer: a pooled `fx_director.gd` (bursts, coin flights, floating text, glows, dissolves, sheen/shimmer overlays, screen shake), four new canvas shaders (card dissolve with burning edge, button sheen, rarity shimmer, glow pulse) driven by a C++-generated noise texture, and two new pure C++17 motion cores (`arc_motion`, `shake_field`) exposed through the existing GDExtension as `DeckArcMotion`/`DeckShakeField` with standalone + smoke tests and a GDScript fallback. Battle events now carry presentation metadata (ranged/element/guard/fall) that spawn projectiles, impacts, status tags, shield hexes and frame dissolves; results gain an opening reward chest, arena medal stamp and coin showers; the then-3D Summon gate gained an emissive core-orb GLB (historical; the current Sprite2D gate does not load it); the arena viewport a lit prize-chest GLB; buttons gained pressed art and a sheen sweep; the deck shimmers on hovered epic/legendary frames; low strength closes a danger vignette; the header purse rolls instead of snapping. All assets are generated by committed tools (`tools/gen_pass7_fx.py`, `tools/gen_glb_models.py`, `tools/native/fx_noise_gen.cpp`) and alpha-probed. Reduced motion resolves flights instantly, freezes shader time and never shakes. Documented in GAME_RULES §37.
 
 
 ### Battle attack choreography and status presentation pass
@@ -238,3 +240,48 @@ strip with `LINEUP/SEALED` capacity, a directional gold-edged wipe whose backdro
 with icon pop, first-entry stagger and pointer tilt/gloss on cards, plus a new C++
 spring core (`DeckSpringMotion`) driving the slab and pan. Reduced motion parks all of
 it. Documented in GAME_RULES §39.
+
+
+### Historical Summon portal 2D replacement (separate-art step; superseded)
+
+The first 2D replacement retired the 3D scene and used a lazy transparent 520 × 520
+SubViewport with four rarity-mapped doorway illustrations, a Sprite2D contact shadow,
+an aura, three textured orbit sprites, and a bounded 24-sprite mote pool. It kept the
+shared page-viewport manager and left Battle/Town/Arena/Market viewport paths intact;
+transaction timing, rates, labels, guarantees, costs, pools, and receipts were unchanged.
+That separate doorway/chamber composition is historical and is not the active Summon
+renderer. The old portal GLBs, generator scripts, contact-shadow mask, and spatial shader
+remain archived rather than runtime dependencies.
+
+The earlier 1600 × 900 normal full-suite capture at
+`/tmp/deck-of-doom-current/full-1600-normal-current-source-2026-12-15/` contains 57 frames;
+its Summon images predate the integrated plates and are superseded. The six-state normal
+and reduced integrated-plate captures under
+`/tmp/deck-of-doom-summon-integrated-20261215/{normal,reduced}/` are a later pre-bloom
+snapshot, retained for provenance only.
+
+### Current integrated-plate Summon and additive-bloom follow-up (25 December 2026)
+
+The current renderer selects one of four approved 1376 × 768 rarity plates, each with its
+own gateway, and uses `summon_aperture.gdshader` to sample only that plate's source-space
+opening. It does not draw a second gate. The existing 520 × 520 transparent 2D effects
+viewport has one tier-tinted additive `Sprite2D` bloom using `world/light-glow-alpha.png`;
+its scale is clamped to 2.0–2.9 and alpha to 0.06–0.16. This is local 2D additive
+compositing, not HDR/post-process glow or a physical light. Reduced motion keeps the bloom,
+aperture shader, and choreography static. The layout, hit geometry, game rules, receipt,
+and transaction flow are unchanged.
+
+On 25 December 2026, `tests/summon_ui_smoke.gd` and `tests/desktop_smoke.gd` passed after
+the bloom change; the latter retains its known headless Market pixel-signature skip because
+`frame_post_draw` is unavailable. `tests/screenshot_probe.gd --suite summon` produced six
+normal and six reduced frames at 1600 × 900 under
+`/tmp/deck-of-doom-summon-bloom-20261215/{normal,reduced}/`, with zero harness failures.
+The `20261215` directory suffix is a retained label, not the capture date.
+The capture snapshot digest is `ffc295ccde0e57c1d0b2c1805b69a8f260ff15fb6981608a26934595eb8ea2f3`
+(commit field `ad50158-dirty`); the renderer is Godot 4.7 Forward+ Vulkan on SwiftShader
+CPU, not a physical GPU. The four idle tiers in both runs have been displayed and inspected,
+but explicit visual sign-off remains pending. This is not 1920 × 1080, interactive-desktop,
+target-renderer, or low-end-device acceptance. The startup probe targets the integrated
+Verdant plate; the latest one-run headless observation is recorded in
+`docs/PERFORMANCE_BASELINE.md` and is not a controlled benchmark. No low-end Android/60 FPS
+measurement has been completed.

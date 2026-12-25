@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, unshaded;
 
+// Historical 3D portal shader, retained as source only. Current desktop Summon
+// uses Sprite2D art and never loads this spatial shader.
 // A deliberately high-contrast, tier-tinted portal face. The CylinderMesh
 // front cap occupies a quarter-sized UV island centered at (0.25, 0.75), so
 // remap that cap before evaluating the circular vortex field.
@@ -45,7 +47,8 @@ void fragment() {
 	col += mix(color_cold.rgb, color_warm.rgb, heat) * spokes * 0.24;
 
 	ALBEDO = col;
-	EMISSION = col * (0.22 + arms * 0.72 + runes * 0.16 + u_progress * 0.38);
+	// Keep the vortex vivid without clipping its color into a pale hotspot.
+	EMISSION = col * (0.10 + arms * 0.35 + runes * 0.08 + u_progress * 0.16);
 	ALPHA = clamp(face * (0.88 + 0.10 * field) + portal_rim * 0.04, 0.0, 0.97);
 	ROUGHNESS = 0.3;
 	METALLIC = 0.0;

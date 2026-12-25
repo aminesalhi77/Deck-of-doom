@@ -105,9 +105,13 @@ func _run() -> void:
 	var coins2: int = state.coins
 	var first_market_offer: Dictionary = desktop._shop_page_items()[0]
 	var first_market_price: int = int(first_market_offer.get("price", 0))
-	var first_market_buy: Vector2 = desktop._market_buy_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
-	_check(desktop._is_interactive(first_market_buy), "affordable Market purchase hitbox matches its visible button")
-	desktop._desktop_click(first_market_buy)
+	var first_market_row: Vector2 = desktop._market_slot_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	var first_market_detail_buy: Vector2 = desktop._market_detail_buy_rect().get_center() + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._is_interactive(first_market_detail_buy), "Market detail CTA matches its visible purchase action")
+	desktop._desktop_click(first_market_row)
+	_check(desktop.shop_selected_relic_id == str(first_market_offer.get("id", "")),
+			"selecting a Market row updates the relic detail panel")
+	desktop._desktop_click(first_market_detail_buy)
 	_check("acquired" in desktop.notice, "market confirms the purchase")
 	_check(desktop.shop_fx_index == 0 and desktop.shop_fx_t == 0.0, "purchase starts the celebration FX")
 	_check(state.coins == coins2 - first_market_price and first_market_price > 0,

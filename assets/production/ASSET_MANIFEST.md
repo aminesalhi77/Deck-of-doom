@@ -37,7 +37,7 @@ The original `assets/backgrounds/main-left.png` and `main-right.png` were retain
 
 - `world/wilds-panel.png` and `world/settlement-no-moon.png` are two separately generated original landscape candidates. `settlement-panel.png` is the earlier source candidate that contained a second moon; the moon was removed in the edited candidate.
 - `world/settlement-leading-fade.png` derives from the moonless image with alpha ramped across its left edge. It is drawn in a 120-pixel overlapping region with the wilds page; the original images are not merged. This is a visual blend of independently generated geography, **not a mathematically seamless matched panorama**. Inspect mid-swipe in a real renderer; rivers/mountains may not align and the join may need original art revision.
-- `world/clouds-alpha.png` and `world/light-rays-alpha.png` are transparent derivatives of their individually generated black-background sources. Their corners test transparent, but soft edges and actual color need visual review. `world/light-glow-alpha.png` is an original procedural radial transparent mask, used to place restrained warm light on settlement windows.
+- `world/clouds-alpha.png` and `world/light-rays-alpha.png` are transparent derivatives of their individually generated black-background sources. Their corners test transparent, but soft edges and actual color need visual review. `world/light-glow-alpha.png` is an original procedural radial transparent mask, used for restrained warm light on settlement windows and reused as the radial texture for the Summon aperture's additive bloom.
 - The desktop uses the candidate landscapes, cloud/ray overlays and localized glows. A native C++ effect supplies bounded drift/light modulation; reduced motion is stationary. No lightning strike, volumetric 3D lighting, animated water or real-time shadows are implemented in this pass.
 - Godot 4.7 headless import and interaction/motion-state tests passed, but no rendered screenshot, animation, performance or user approval is available yet. Source overlays are retained separately for future refinement.
 
@@ -59,14 +59,14 @@ The hub uses the existing transparent radial light mask at nine image-space poin
 
 | File | Purpose | Provenance and status |
 |---|---|---|
-| `summon/summon-chamber-source.png` | Legacy/default summon screen backdrop | Generated individually from prompt; retained as a safe lazy-load fallback; not reviewed in-engine. |
-| `summon/summon-chamber-{verdant,azure,violet,rainbow}.png` | Tier-specific summon room plates, selected by the live banner ID | Processed from four reference-only generated drafts by `tools/process_summon_backdrops.py`; centered 16:9 crop, 1920×1080 LANCZOS resample, restrained sharpening; opaque RGB and no baked UI text/data. Individually previewed; composed renderer review remains pending. |
-| `summon/summon-circle-source.png`, `summon/summon-circle.png` | Rotating rune circle (keyed derivative) | Generated line art, black keyed to alpha with 30% fuzz; slight edge fringe possible; unverified in-engine. |
+| `summon/backgrounds/{verdant-uncommon,azure-rare,violet-epic,prismatic-legendary}.png` | Current integrated Summon world plates selected by each banner's authored featured rarity | Four owner-approved, text-free 1376 × 768 RGB plates. Each includes its own gateway; a source-space profile supplies the aperture crop and floor-reflection anchors. Lazy-loaded by the desktop; no separate gate asset is composited. |
+| `summon/summon-chamber-source.png`, `summon/summon-chamber-{verdant,azure,violet,rainbow}.png` | Archived standalone chamber backgrounds | Earlier generated/cropped plates retained for provenance; not loaded by the current Summon path. |
+| `summon/summon-circle-source.png`, `summon/summon-circle.png` | Archived standalone rune-circle asset | Retained for provenance; the current renderer animates the gateway already included in each rarity plate. |
 | `deck/deck-table-v2-source.png` | Deck/Market slate tabletop backdrop | Second attempt after the first prompt produced a room scene (rejected, deleted); viewed once; unverified in-engine. |
 | `shop/icon-{ember-idol,tide-charm,grave-bell}-source.png` and keyed `icon-*.png` | Market relic icons | Generated individually, keyed to alpha, viewed once; unverified in-engine. |
 | `fx/fx-ring.png`, `fx/fx-spark.png`, `fx/light-shaft.png` | Summon VFX sprites | Procedural ImageMagick gradients with keyed soft edges (exact alpha intent, no AI fringe); unverified in-engine. |
 
-The Summon gate combines the authored `summon-portal-arch.glb` and `summon-core.glb` with runtime torus rings, tier-specific rune/crystal anchors, shader-driven vortex, CPUParticles3D layers and profile-colored point lights. The same architecture is re-materialed for four banner profiles rather than duplicating a full model per effect. The original button faces remain for compact controls; ornate faces serve full-size desktop actions. This composition has not yet been reviewed in the Godot renderer.
+The earlier 3D Summon gate and standalone 2D chamber/portal illustrations described below are retired experiments; their assets remain for provenance but are not loaded by the current game. The current desktop path draws one approved rarity plate, then uses a transparent 2D aperture shader to re-sample and gently animate that plate's built-in gateway. One tier-tinted additive radial bloom sprite reuses `world/light-glow-alpha.png` inside the existing aperture viewport; restrained light spill, floor reflections, three orbit sprites, and a bounded mote pool complement the plate. See `native/effects/README.md` for the active presentation contract. The original button faces remain for compact controls; ornate faces serve full-size desktop actions.
 
 ## Battle formation additions (pass 2)
 
@@ -79,17 +79,28 @@ The Summon gate combines the authored `summon-portal-arch.glb` and `summon-core.
 
 The 3D arena rings/obelisks/ground/camera/lights are built at runtime from primitive meshes. Reduced motion parks the arena rotation and the floating numbers. No portraits were generated; fronts and minis keep empty frames.
 
-## Summon portal additions (pass 3)
+## Archived standalone Summon portal illustrations (2D)
+
+| File | Historical use | Provenance and status |
+|---|---|---|
+| `summon/portals/portal-{verdant,azure,violet,rainbow}.png` | Former separate doorway overlays for Uncommon, Rare, Epic and Legendary | Individually generated, edge-connected magenta matte processed to transparent RGBA by `tools/process_summon_portal_art.py`; 1024 × 1024. Retained for provenance only; not loaded by the current integrated-plate renderer. |
+
+## Current integrated Summon presentation (2D)
+
+`shaders/summon_aperture.gdshader` samples only the selected plate's source-space aperture crop, with bounded animated UV flow and restrained rarity-tinted washes. The active transparent SubViewport also contains a low-energy aura, one tier-tinted additive radial bloom sprite, three orbit sprites, and a capped mote pool. The bloom reuses `world/light-glow-alpha.png` with scale clamped to 2.0–2.9 and alpha to 0.06–0.16; it stays static with reduced motion, adds no separate doorway, and does not depend on HDR/post-process glow or a physical light. Reduced motion also parks the shader clock and leaves an informative static opening. The desktop adds subtle ambient haze and animated light/reflection streaks over the same scene. The gateway itself is always the one painted into the selected plate.
+
+## Summon portal additions (pass 3; retired 3D experiment)
 
 | File | Use | Provenance / limits |
 |---|---|---|
-| `models/summon-portal-arch.glb` | Original portal arch in the gate SubViewport (plinth, pillars, nine voussoirs, rune keystone, emissive trim ring; 17 meshes) | Authored programmatically with trimesh (original blockout, not derived from reference art); AABB-normalized at runtime with primitive-pillar fallback; framing unverified in-engine. |
+| `models/summon-portal-arch.glb` | Retained portal-arch blockout from the superseded 3D experiment; not loaded by the current Summon runtime | Authored programmatically with trimesh (original blockout, not derived from reference art); kept for provenance. |
+| `models/summon-portals/summon-portal-{verdant,azure,violet,rainbow}.glb` | Archived tier-specific 3D bases from the retired portal experiment; not loaded by current Summon | Original matte GLBs generated by `tools/gen_summon_portals.py`; see the adjacent archived-model README. |
 | `fx/fx-shockwave.png` | Reveal shockwave ring (260→1760 px) and epic/legendary burst rings | Procedural ImageMagick stroked circle, blurred and black-keyed; viewed once; unverified in-engine. |
-| `fx/fx-rune-mote.png` | Rising 3D portal particles and 2D chamber dust motes | Procedural soft diamond, black-keyed; viewed once; unverified in-engine. |
+| `fx/fx-rune-mote.png` | Textured mote sprite used by the current integrated Summon aperture effects; also used by a retired 3D particle experiment | Procedural soft diamond, black-keyed; current normal/reduced composition has been captured in software, with explicit visual sign-off still pending. |
 | `fx/fx-beam.png` | Rarity light columns over cards during fly-in (rare+ taller) | Procedural column × vertical gradient multiply, fuzz-keyed; viewed once; unverified in-engine. |
-| `shaders/portal_vortex.gdshader` | Vortex surface on `VortexDisc`; time, progress, flow, twist, pattern and cold/warm color uniforms | Hand-written additive spatial shader (polar swirl and rune harmonics); appearance unverified. |
+| `shaders/portal_vortex.gdshader` | Retained spatial vortex shader from the retired 3D Summon experiment; not loaded by the current 2D runtime | Hand-written additive polar-swirl/rune shader, retained as historical source only. |
 
-Each live summon banner now selects a four-ring arrangement, physical anchor motif (orbs, crystals, rune rings or prisms), four-tone palette, shader frequencies, particle count/speed, camera offset, and a key plus two rim lights. Chamber paintings and 2D altar signatures provide a distinct matching view and rune language. The production set reuses one detailed arch/core silhouette; only genuinely structural variants would justify a separate model, while vortex/effects belong in shaders, particles and lights. These profiles passed static parsing only; framing, readability, visual match and performance remain unverified in-engine. Camera dolly and particles park under reduced motion. Reveal choreography values (0.45 s fly, 0.55 s shock, 0.9 s beam window) are original and untested for feel.
+The original 3D profiles selected ring arrangements, physical anchors, shader parameters, particles and lights; that design is historical and does not describe the current Summon viewport. Current tier profiles select the integrated plate, its source-space aperture/reflection anchors, rarity palette, and bounded sprite choreography. The retired GLBs and spatial shader remain provenance only. Reveal choreography values (0.45 s fly, 0.55 s shock, 0.9 s beam window) remain presentation-only and provisional.
 
 ## Results & Town Hall additions (pass 4)
 
@@ -138,7 +149,7 @@ The Market showcases reuse `models/octagonal-pedestal-blockout.glb` and `RELIC_I
 | `production/fx/{hit-spark,star-burst,shield-hex,arrow-up,arrow-down}.png` | Melee spark, star pop, guard hex, rally/status tags | Same tool; corner α ≈ 0 probes. |
 | `production/fx/chest-{closed,open}.png` | Results reward chest (256², open has interior glow) | Same tool; CopyOpacity radial glow (proven recipe). |
 | `production/fx/fx-glow-{green,blue,steel,ember}.png` | Rarity glow pools (recolors of the proven gold alpha mask) | Same tool; corner 0 / centre ≥ 0.85. |
-| `production/models/summon-core.glb` | Emissive portal orb + gold halo rings in the summon gate | `tools/gen_glb_models.py` (original geometry, GLB 2.0 validated). |
+| `production/models/summon-core.glb` | Retained emissive core-orb model from the retired 3D Summon gate; not loaded by current Summon runtime | `tools/gen_glb_models.py` (original geometry, GLB 2.0 validated). |
 | `production/models/doom-chest.glb` | Prize chest beside the arena totem | Same tool. |
 | `ui/coins/coin-64.png`, `ui/coins/coin-spin.png` | Purse icon detail + 8-frame flight spin (512×64 fixed cells) | `tools/gen_pass7_fx.py`; corner α ≈ 0. |
 | `ui/medals/medal-{bronze,silver,gold}.png` | Arena circuit medal stamp (64²) | Same tool. |
@@ -227,12 +238,12 @@ vertical portrait ratio ~0.6–0.85).
 |---|---|---|
 | `assets/production/campaign/routes/{city,wasteland,forest,desert,mountain,swamp,temple,crypt,island,abyss}-route-backdrop.png` | Biome-specific environment plate in the selected-region campaign view | Ten opaque 1920×1080 RGB derivatives made by `tools/process_campaign_route_backdrops.py` from text-free source drafts in `reference-research/ui-redesign-references/`. A labeled `campaign-route-contact-sheet.png` was visually checked to confirm each biome/source association. The desktop requests the matching plate asynchronously after the overview zoom; node state, route labels, rewards and input remain live. Renderer/composed-screen review is still pending. |
 
-### P3-01 — Reference-led Summon Gate grounding
+### P3-01 — Archived Summon contact-shadow mask (retired overlay experiment)
 
-| File | Use | Provenance / limits |
+| File | Historical use | Provenance / limits |
 |---|---|---|
-| `assets/production/fx/summon-contact-shadow.png` | Subdued cool-charcoal contact shadow under the transparent Summon 3D gate viewport, composited over the painted chamber plate | Original deterministic 512×256 RGBA radial mask from `tools/native/gen_summon_contact_shadow.c` (C11; dependency-free PNG writer; no text or reference pixels). Alpha extrema 0–79/255; center 79/255; corners 0; PNG SHA-256 `5cd17114e45b2221d27e5db6cc01dfa490abf4c56182451eb2ec39be7a406409`. Drawn at 440×64 with 0.52 modulation; source tool and image regenerate byte-identically on the validated C toolchain. Captured in the 6-state Summon suites at 1920×1080 normal and 1600×900 reduced using SwiftShader CPU Vulkan; software-only lighting review, not target-GPU approval. |
+| `assets/production/fx/summon-contact-shadow.png` | Contact shadow Sprite2D from the former standalone-portal 2D experiment; not loaded by the integrated-plate renderer | Original deterministic 512×256 RGBA radial mask from `tools/native/gen_summon_contact_shadow.c` (C11; dependency-free PNG writer; no text or reference pixels). Alpha extrema 0–79/255; center 79/255; corners 0; PNG SHA-256 `5cd17114e45b2221d27e5db6cc01dfa490abf4c56182451eb2ec39be7a406409`. The archived experiment scaled it to 440×40 with 0.42 modulation; the source tool and image regenerate byte-identically on the validated C toolchain. Earlier 3D/standalone-overlay captures are historical and do not validate the current composition. |
 
-The P3-01 Summon key uses the existing C++ `DeckLightRig` with a one-shadow budget; all other portal lights stay unshadowed, and other preview viewports retain zero-shadow budgets. The GDScript fallback mirrors that setup. The four portal profiles reuse the existing arch/core, shader, particles, chamber plates and banner data. This presentation-only slice does not change game/save models, odds, costs, pity, receipts, or input geometry.
+The active Summon opening follows the gateway already painted into the selected plate; it adds no contact-shadow mask, separate doorway, or shadow-casting 3D gate. A bounded additive 2D radial sprite enhances that same aperture; it is not a physical light or a second gate. Other page viewports retain their independent light and shadow budgets. Summon presentation remains separate from game/save models, odds, costs, pity, receipts, and input geometry.
 
 The global desktop chrome shares the ornamental button faces across full-size actions, uses adaptive navy/brass panel surfaces on major page cards and windows, and reuses the ornate title/close treatment for modal windows. These are presentation-only changes; game/save models remain authoritative. P2 full-suite evidence and the P3-01 targeted captures are documented in `reference-research/UI_REDESIGN_VISUAL_ACCEPTANCE_PACKET.md`; neither closes P0 or claims target-hardware visual acceptance.

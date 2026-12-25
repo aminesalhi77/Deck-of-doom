@@ -28,6 +28,11 @@ func _run() -> void:
 	)
 	_check(logical_canvas_matches,
 			"1600x900 output retains the 1920x1080 logical layout used by drawing and hit tests")
+	_check(desktop.ui_design_system != null,
+			"the reusable modern desktop design system is available to every page")
+	var modern_surface_cache: Dictionary = desktop.ui_design_system._surface_cache
+	_check(not modern_surface_cache.is_empty(),
+			"shared shell surfaces are cached rather than rebuilt on every redraw")
 	var reference_led_shared_assets: Array = [
 		desktop.WORLD_WILDS,
 		desktop.WORLD_SETTLEMENT,
@@ -50,8 +55,10 @@ func _run() -> void:
 		desktop.MARKET_HALL_BG_PATH,
 		desktop.SPARRING_YARD_PATH,
 		desktop.STORE_FRONT_PATH,
-		desktop.SUMMON_CIRCLE_PATH,
 	]
+	for summon_world_profile_value in desktop.SUMMON_WORLD_PROFILES_BY_RARITY.values():
+		var summon_world_profile: Dictionary = summon_world_profile_value
+		deferred_page_asset_paths.append(str(summon_world_profile.get("path", "")))
 	for skill_icon_path_value in desktop.SKILL_ICON_PATHS.values():
 		deferred_page_asset_paths.append(str(skill_icon_path_value))
 	var deferred_paths_resolve := true
@@ -850,6 +857,20 @@ func _run() -> void:
 		campaign_in_nav = campaign_in_nav or str(nav_item["id"]) == "campaign"
 	_check(desktop.NAV_ITEMS.size() == 5 and not campaign_in_nav,
 			"campaign is removed from the persistent bottom navigation")
+	var nav_modal_cases := {
+		"": 0, "campaign": 0, "town": 0, "arena": 0, "sparring": 0,
+		"dungeon": 0, "codex": 0, "battle": 0, "deck": 1, "summon": 2,
+		"shop": 3, "store": 3, "inventory": 4,
+	}
+	var saved_nav_modal := str(desktop.modal)
+	var parent_tab_mapping_ok := true
+	for nav_modal in nav_modal_cases:
+		desktop.modal = str(nav_modal)
+		parent_tab_mapping_ok = parent_tab_mapping_ok \
+				and desktop._shell_current_navigation_index() == int(nav_modal_cases[nav_modal])
+	desktop.modal = saved_nav_modal
+	_check(parent_tab_mapping_ok,
+			"the shared dock keeps the correct parent tab selected on secondary destinations")
 	desktop._desktop_click(desktop._nav_rect(1).get_center())
 	_check(desktop.modal == "deck", "deck remains reachable in the bottom navigation")
 	desktop._desktop_click(desktop._nav_rect(0).get_center())
@@ -952,8 +973,8 @@ func _run() -> void:
 	var campaign_preview_profiles_valid := true
 	var campaign_preview_names_fit := true
 	var campaign_preview_stats_fit := true
-	var minimum_preview_name_size := 12
-	var minimum_preview_stat_size := 10
+	var minimum_preview_name_size := 9
+	var minimum_preview_stat_size := 9
 	for preview_biome_index in range(GAME.CAMPAIGN_BIOMES.size()):
 		var preview_stage_index := -1
 		var preview_stage_start := preview_biome_index * GAME.CAMPAIGN_NODES_PER_BIOME
@@ -983,28 +1004,34 @@ func _run() -> void:
 				unique_preview_portraits[portrait_id] = true
 			var enemy: Dictionary = preview_roster[enemy_index]
 			var display_name := str(enemy.get("name", "Enemy"))
-			if enemy_index == 0:
-				display_name = "L  ·  " + display_name
-			var name_font_size: int = desktop._fit_font_size(
-					desktop.SANS, display_name,
-					desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0, 12, 9)
-			var name_width: float = desktop.SANS.get_string_size(
-					display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_font_size).x
-			minimum_preview_name_size = mini(minimum_preview_name_size, name_font_size)
+			var name_width_limit: float = desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 45.0
+			var name_layout: Dictionary = desktop._wrap_text_layout(
+					desktop.SANS, display_name, name_width_limit, 9, 2)
+			var name_lines: Array = name_layout.get("lines", [])
+			minimum_preview_name_size = mini(minimum_preview_name_size, 9)
 			campaign_preview_names_fit = campaign_preview_names_fit \
-					and name_font_size >= 11 \
-					and name_width <= desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0
-			var attack_type := "RANGED" if str(enemy.get("type", "melee")) == "ranged" else "MELEE"
-			var stat_line := "%d STR  ·  %s" % [int(enemy.get("strength", 0)), attack_type]
+					and not bool(name_layout.get("truncated", true)) \
+					and name_lines.size() <= 2
+			for name_line_value in name_lines:
+				var name_line := str(name_line_value)
+				var name_line_width: float = desktop.SANS.get_string_size(
+						name_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+				campaign_preview_names_fit = campaign_preview_names_fit \
+						and name_line_width <= name_width_limit
+			var role := "ranged" if str(enemy.get("type", "melee")) == "ranged" else "melee"
+			var role_icon: Texture2D = desktop._campaign_enemy_preview_role_icon(enemy)
+			var expected_role_icon: Texture2D = desktop.ICONS[role]
+			campaign_preview_profiles_valid = campaign_preview_profiles_valid and role_icon == expected_role_icon
+			var stat_line := "%d STR" % int(enemy.get("strength", 0))
+			var stat_width_limit := name_width_limit - 17.0
 			var stat_font_size: int = desktop._fit_font_size(
-					desktop.SANS, stat_line,
-					desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0, 10, 9)
+					desktop.SANS, stat_line, stat_width_limit, 9, 8)
 			var stat_width: float = desktop.SANS.get_string_size(
 					stat_line, HORIZONTAL_ALIGNMENT_LEFT, -1, stat_font_size).x
 			minimum_preview_stat_size = mini(minimum_preview_stat_size, stat_font_size)
 			campaign_preview_stats_fit = campaign_preview_stats_fit \
-					and stat_font_size >= 9 \
-					and stat_width <= desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 44.0
+					and stat_font_size >= 8 \
+					and stat_width <= stat_width_limit
 		if unique_preview_portraits.size() != 8:
 			campaign_preview_profiles_valid = false
 	_check(campaign_preview_profiles_valid,
@@ -1036,10 +1063,10 @@ func _run() -> void:
 					preview_tiles_fit_both_sizes = false
 			prior_preview_tiles.append(tile_rect)
 	_check(preview_tiles_fit_both_sizes,
-			"all nine two-column Campaign preview tiles stay within the detail panel and above the footer at 1920x1080 and projected 1600x900")
+			"all nine three-column Campaign portrait tiles stay within the detail panel and above the footer at 1920x1080 and projected 1600x900")
 	_check(campaign_preview_names_fit and campaign_preview_stats_fit
-			and minimum_preview_name_size >= 11 and minimum_preview_stat_size >= 9,
-			"all Campaign preview names and strength/role lines fit the wider tiles without dropping below readable design sizes")
+			and minimum_preview_name_size >= 9 and minimum_preview_stat_size >= 8,
+			"all Campaign portrait-tile names wrap cleanly and strength/role lines fit at the narrow reference-led width")
 	var enemy_preview: Array = desktop._campaign_enemy_preview_roster(0)
 	var enemy_source_unchanged := enemy_preview.size() == 9
 	for enemy in enemy_preview:
@@ -1065,6 +1092,24 @@ func _run() -> void:
 	_check(desktop.fx._ping_life.size() == 1, "successful campaign entry echoes onto the battle field")
 	_check(desktop.battle.player_card(0)["id"] == "warden", "battle retains player identity")
 	_check(desktop.battle.enemy_card(0)["portrait"] == "hollow", "enemy identity remains available in data")
+	var battle_portrait_projection_ok: bool = desktop.battle.enemy_roster.size() == 9
+	var battle_enemy_portrait_ids := {}
+	var battle_enemy_sources_unchanged := true
+	for enemy_index in range(desktop.battle.enemy_roster.size()):
+		var enemy_source: Dictionary = desktop.battle.enemy_roster[enemy_index]
+		battle_enemy_sources_unchanged = battle_enemy_sources_unchanged \
+				and str(enemy_source.get("portrait", "")) == "hollow"
+		var battle_portrait_id: String = desktop._battle_enemy_portrait_id(enemy_source)
+		if enemy_index == 0:
+			battle_portrait_projection_ok = battle_portrait_projection_ok and battle_portrait_id == "hollow"
+		else:
+			battle_portrait_projection_ok = battle_portrait_projection_ok \
+					and battle_portrait_id != "hollow" \
+					and ResourceLoader.exists(desktop.UNIT_PORTRAIT_DIR + battle_portrait_id + ".png")
+			battle_enemy_portrait_ids[battle_portrait_id] = true
+	_check(battle_portrait_projection_ok and battle_enemy_portrait_ids.size() == 8
+			and battle_enemy_sources_unchanged,
+			"campaign battle shows eight distinct biome portraits without rewriting enemy data")
 	_check(desktop.battle.player_field.size() == 6 and desktop.battle.player_reserve.size() == 3,
 			"battle deploys six field cards plus three reserves")
 	var battle_field_hitboxes_match := true
@@ -1074,12 +1119,25 @@ func _run() -> void:
 					+ desktop.PAGE_CENTER_OFFSET) \
 				and desktop._is_interactive(desktop._battle_slot_rect("enemy", battle_slot).get_center()
 					+ desktop.PAGE_CENTER_OFFSET)
-	var player_reserve_center: Vector2 = Vector2(200, 934) + desktop.PAGE_CENTER_OFFSET
-	var enemy_reserve_center: Vector2 = Vector2(1836, 934) + desktop.PAGE_CENTER_OFFSET
-	_check(battle_field_hitboxes_match
+	var battle_reserve_clearance_ok := true
+	for side in ["player", "enemy"]:
+		var lower_card_rect: Rect2 = desktop._battle_slot_rect(side, 3)
+		var reserve_count_rect: Rect2 = desktop._battle_reserve_count_rect(side)
+		battle_reserve_clearance_ok = battle_reserve_clearance_ok \
+				and lower_card_rect.end.y <= reserve_count_rect.position.y
+		for reserve_index in range(3):
+			var reserve_icon_rect: Rect2 = desktop._battle_reserve_icon_rect(side, reserve_index)
+			battle_reserve_clearance_ok = battle_reserve_clearance_ok \
+					and reserve_count_rect.end.y <= reserve_icon_rect.position.y \
+					and reserve_icon_rect.end.y <= desktop._nav_rect(0).position.y
+	var player_reserve_center: Vector2 = desktop._battle_reserve_icon_rect("player", 0).get_center() \
+			+ desktop.PAGE_CENTER_OFFSET
+	var enemy_reserve_center: Vector2 = desktop._battle_reserve_icon_rect("enemy", 0).get_center() \
+			+ desktop.PAGE_CENTER_OFFSET
+	_check(battle_field_hitboxes_match and battle_reserve_clearance_ok
 			and not desktop._is_interactive(player_reserve_center)
 			and not desktop._is_interactive(enemy_reserve_center),
-			"all twelve field cards align with their hitboxes while reserve strips stay display-only")
+			"field hitboxes align and reserve labels/icons stay below cards, above navigation, and display-only")
 	desktop._desktop_click(Vector2(900, 723))
 	_check(desktop.battle_guide_open, "field guide opens")
 	var guide_history: int = desktop.battle.history.size()
@@ -1195,10 +1253,24 @@ func _run() -> void:
 	_check(arena_title_wells_valid and title_content_clear,
 			"Arena and Town title wells clear the ornate rail without covering controls or content")
 	desktop._transition_to("inventory")
+	var inventory_selector_rect := Rect2(205.0, 245.0, 1775.0, 100.0)
+	var inventory_portrait_rect: Rect2 = desktop.INVENTORY_SELECTED_PORTRAIT_RECT
+	_check(inventory_selector_rect.encloses(inventory_portrait_rect)
+			and not inventory_portrait_rect.intersects(desktop.INVENTORY_CARD_SELECT_PREVIOUS)
+			and not inventory_portrait_rect.intersects(desktop.INVENTORY_CARD_SELECT_NEXT)
+			and ResourceLoader.exists(desktop.UNIT_PORTRAIT_DIR + "warden.png"),
+			"inventory selected-card portrait fits the banner and the Warden source art is present")
 	var inventory_relics: Array = desktop._inventory_relics()
 	var inventory_rarity_counts: Dictionary = desktop._inventory_rarity_counts(inventory_relics)
 	_check(inventory_relics.size() == 3 and int(inventory_rarity_counts.get("common", 0)) == 3,
 			"starter inventory reports owned relics in its rarity ledger")
+	_check(desktop._inventory_rarity_star_count("common") == 1
+			and desktop._inventory_rarity_star_count("uncommon") == 2
+			and desktop._inventory_rarity_star_count("rare") == 3
+			and desktop._inventory_rarity_star_count("epic") == 4
+			and desktop._inventory_rarity_star_count("legendary") == 5
+			and desktop._rarity_star_points(Vector2.ZERO, 10.0).size() == 10,
+			"inventory and Card Info use the correct filled-star count and ten-point rarity glyphs")
 	_check(
 		desktop._inventory_set_size("standard") == 3 and desktop._inventory_set_size("guardian") == 4,
 		"set progress uses each set's actual collection size"
@@ -1234,6 +1306,20 @@ func _run() -> void:
 	)
 	_check(not desktop._is_interactive(ledger_screen_center),
 			"collection ledger is informational, not a misleading click target")
+	var inventory_ledger_rows_ok := true
+	for ledger_row_index in range(4):
+		var ledger_row_layout: Dictionary = desktop._inventory_ledger_row_layout(ledger_row_index)
+		var ledger_icon_rect: Rect2 = ledger_row_layout["icon"]
+		var ledger_label_rect: Rect2 = ledger_row_layout["label"]
+		var ledger_value_rect: Rect2 = ledger_row_layout["value"]
+		inventory_ledger_rows_ok = inventory_ledger_rows_ok \
+				and desktop.INVENTORY_LEDGER_RECT.encloses(ledger_icon_rect) \
+				and desktop.INVENTORY_LEDGER_RECT.encloses(ledger_label_rect) \
+				and desktop.INVENTORY_LEDGER_RECT.encloses(ledger_value_rect) \
+				and not ledger_icon_rect.intersects(ledger_label_rect) \
+				and not ledger_label_rect.intersects(ledger_value_rect)
+	_check(inventory_ledger_rows_ok,
+			"inventory ledger icon, label, and value columns fit without overlap")
 	var inventory_geometry_ok := true
 	for inventory_slot in range(desktop.INVENTORY_PAGE_SIZE):
 		var inventory_card_rect: Rect2 = desktop._inventory_card_rect(inventory_slot)
@@ -1471,7 +1557,9 @@ func _run() -> void:
 			+ desktop.PAGE_CENTER_OFFSET), "lineup reorder arrow shares its visible hit rectangle")
 	_check(desktop._is_interactive(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center()
 			+ desktop.PAGE_CENTER_OFFSET), "Deck campaign route matches its visible button")
-	_check(not desktop._is_interactive(Vector2(300, 450)),
+	var hero_portrait_point: Vector2 = desktop.HERO_PANEL.position \
+			+ Vector2(desktop.HERO_PANEL.size.x * 0.5, 180.0) + desktop.PAGE_CENTER_OFFSET
+	_check(not desktop._is_interactive(hero_portrait_point),
 			"decorative hero portrait does not advertise an action it cannot perform")
 	var collection_layout_ok := true
 	var collection_design_canvas := Rect2(0.0, 0.0, 1920.0, 1080.0)
@@ -1494,6 +1582,44 @@ func _run() -> void:
 				and window_screen_rect.end.y < collection_window_nav_top
 	_check(collection_layout_ok,
 			"all twelve Deck collection cards fit above navigation at 1920x1080 and projected 1600x900")
+	var deck_layout_fit: bool = collection_design_canvas.encloses(Rect2(
+					desktop.DECK_COLLECTION_PANEL.position + desktop.PAGE_CENTER_OFFSET,
+					desktop.DECK_COLLECTION_PANEL.size)) \
+			and collection_design_canvas.encloses(Rect2(
+					desktop.DECK_LINEUP_PANEL.position + desktop.PAGE_CENTER_OFFSET,
+					desktop.DECK_LINEUP_PANEL.size)) \
+			and collection_design_canvas.encloses(Rect2(
+					desktop.HERO_PANEL.position + desktop.PAGE_CENTER_OFFSET,
+					desktop.HERO_PANEL.size)) \
+			and desktop.DECK_COLLECTION_PANEL.encloses(desktop.DECK_COLLECTION_HEADER) \
+			and desktop.DECK_COLLECTION_PANEL.encloses(desktop.DECK_KIND_ROW) \
+			and desktop.DECK_COLLECTION_PANEL.encloses(desktop.DECK_ATTACK_ROW) \
+			and desktop.DECK_COLLECTION_HEADER.encloses(desktop.DECK_COLL_PAGE_BACK_RECT) \
+			and desktop.DECK_COLLECTION_HEADER.encloses(desktop.DECK_COLL_PAGE_NEXT_RECT) \
+			and desktop.DECK_LINEUP_PANEL.encloses(desktop.DECK_LINEUP_HEADER) \
+			and desktop.DECK_LINEUP_HEADER.encloses(desktop.DECK_VIEW_CAMPAIGN_RECT) \
+			and desktop.DECK_COLLECTION_PANEL.end.x + 20.0 <= desktop.HERO_PANEL.position.x
+	for lineup_slot in range(8):
+		var lineup_rect: Rect2 = desktop._deck_grid_rect(lineup_slot)
+		deck_layout_fit = deck_layout_fit \
+				and desktop.DECK_LINEUP_PANEL.encloses(lineup_rect) \
+				and lineup_rect.encloses(desktop._deck_grid_earlier_rect(lineup_rect)) \
+				and lineup_rect.encloses(desktop._deck_grid_later_rect(lineup_rect))
+	for filter_index in range(3):
+		deck_layout_fit = deck_layout_fit \
+				and desktop.DECK_KIND_ROW.encloses(desktop._deck_kind_filter_rect(filter_index)) \
+				and desktop.DECK_ATTACK_ROW.encloses(desktop._deck_attack_filter_rect(filter_index))
+	_check(deck_layout_fit,
+			"Deck reference layout keeps collection, leader rail, formation, and all visible controls inside their matching surfaces")
+	var deck_filter_hit_targets_ok := true
+	for filter_index in range(3):
+		deck_filter_hit_targets_ok = deck_filter_hit_targets_ok \
+				and desktop._is_interactive(desktop._deck_kind_filter_rect(filter_index).get_center()
+						+ desktop.PAGE_CENTER_OFFSET) \
+				and desktop._is_interactive(desktop._deck_attack_filter_rect(filter_index).get_center()
+						+ desktop.PAGE_CENTER_OFFSET)
+	_check(deck_filter_hit_targets_ok,
+			"all six visible Deck filters expose matching pointer hit targets")
 	_check(desktop._is_interactive(desktop.DECK_COLL_PAGE_NEXT_RECT.get_center()
 			+ desktop.PAGE_CENTER_OFFSET), "collection pager hit area matches its visible next button")
 	# Reorder arrows remain attached to the selected lineup card, independent of focus.
@@ -1530,26 +1656,29 @@ func _run() -> void:
 	desktop._desktop_card_info_click(desktop._ci_close().get_center())
 	_check(not desktop.card_info_open, "Deck card detail closes through its visible close target")
 	# Empty decorative space remains inert; all meaningful lineup changes are explicit.
-	_check(not desktop._is_interactive(Vector2(1736, 500)),
-			"empty space beside the lineup does not intercept input")
+	var hero_rail_gap_point: Vector2 = desktop.HERO_PANEL.position \
+			+ Vector2(desktop.HERO_PANEL.size.x * 0.5, desktop.HERO_PANEL.size.y * 0.89) \
+			+ desktop.PAGE_CENTER_OFFSET
+	_check(not desktop._is_interactive(hero_rail_gap_point),
+			"decorative leader-rail gap does not intercept input")
 	# Kind filter row (CardType) beneath the lineup: all / hero / units.
-	desktop._desktop_deck_click(desktop.DECK_KIND_ROW.position + Vector2(281, 19))
+	desktop._desktop_deck_click(desktop._deck_kind_filter_rect(2).get_center())
 	_check(desktop.deck_kind == "units", "kind chip switches to units")
 	_check(desktop._deck_filtered_units().size() == desktop.game.all_units().size(),
 			"units kind shows every unit")
-	desktop._desktop_deck_click(desktop.DECK_KIND_ROW.position + Vector2(167, 19))
+	desktop._desktop_deck_click(desktop._deck_kind_filter_rect(1).get_center())
 	_check(desktop.deck_kind == "hero", "kind chip switches to hero")
 	_check(desktop._deck_filtered_units().size() == 1, "hero kind shows only the hero")
-	desktop._desktop_deck_click(desktop.DECK_KIND_ROW.position + Vector2(53, 19))
+	desktop._desktop_deck_click(desktop._deck_kind_filter_rect(0).get_center())
 	_check(desktop.deck_kind == "all", "kind chip resets to all")
 	# Attack filter row (AttackType): all / melee / ranged.
-	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(167, 19))
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(1).get_center())
 	_check(desktop.deck_filter == "melee", "deck filter chip switches to melee")
 	for u in desktop._deck_filtered_units():
 		_check(u["type"] == "melee", "melee filter shows only melee units")
-	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(281, 19))
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(2).get_center())
 	_check(desktop.deck_filter == "ranged", "deck filter chip switches to ranged")
-	desktop._desktop_deck_click(desktop.DECK_ATTACK_ROW.position + Vector2(53, 19))
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(0).get_center())
 	_check(desktop.deck_filter == "all", "deck filter chip resets to all")
 	# Find the sealed Clockwork Sentry in the paginated, two-row collection.
 	var deck_collection: Array = desktop._deck_filtered_units()
@@ -2087,6 +2216,25 @@ func _run() -> void:
 	desktop._open_card_info("warden")
 	_check(desktop.card_info_open and desktop._is_interactive(desktop._ci_slot(0).get_center()),
 			"card detail opens with a clickable relic collection")
+	var ci_window_rect: Rect2 = desktop._ci_window()
+	var ci_equipment_panel: Rect2 = desktop._ci_equipment_panel()
+	var ci_progression_panel: Rect2 = desktop._ci_progression_panel()
+	var ci_column_geometry_ok := ci_window_rect.encloses(ci_equipment_panel) \
+			and ci_window_rect.encloses(ci_progression_panel) \
+			and not ci_equipment_panel.intersects(ci_progression_panel) \
+			and ci_equipment_panel.encloses(desktop._ci_relic_page_back()) \
+			and ci_equipment_panel.encloses(desktop._ci_relic_page_next()) \
+			and ci_progression_panel.encloses(desktop._ci_skill_box()) \
+			and ci_progression_panel.encloses(desktop._ci_rank_upgrade()) \
+			and ci_progression_panel.encloses(desktop._ci_skill_upgrade())
+	for ci_slot_index in range(desktop.game.MAX_ARTIFACTS_PER_CARD):
+		var ci_slot_rect: Rect2 = desktop._ci_slot(ci_slot_index)
+		ci_column_geometry_ok = ci_column_geometry_ok and ci_equipment_panel.encloses(ci_slot_rect)
+		for previous_ci_slot in range(ci_slot_index):
+			ci_column_geometry_ok = ci_column_geometry_ok \
+					and not ci_slot_rect.intersects(desktop._ci_slot(previous_ci_slot))
+	_check(ci_column_geometry_ok,
+			"Card Info equipment, skill, and progression columns contain all non-overlapping actions")
 	var card_info_blank: Vector2 = desktop._ci_window().position + Vector2(18.0, 180.0)
 	_check(desktop._is_interactive(desktop._ci_close().get_center())
 			and desktop._is_interactive(desktop._ci_skill_box().get_center())
@@ -2230,7 +2378,7 @@ func _test_market_workstream(desktop) -> void:
 	desktop.shop_tab = "relics"
 	desktop.shop_page = 0
 
-	# Rarity grouping, complete paging, and shared visual/hit rectangles.
+	# Rarity grouping, three-offer paging, and shared visual/hit rectangles.
 	var market_sale: Array = desktop._shop_sale_items()
 	var market_page_count: int = ceili(float(market_sale.size()) / float(desktop.MARKET_PAGE_SIZE))
 	var market_ordered := not market_sale.is_empty()
@@ -2247,9 +2395,13 @@ func _test_market_workstream(desktop) -> void:
 		previous_market_name = market_name
 	_check(market_ordered,
 			"sale reference order is stable by ascending rarity then name and contains only priced relics")
-	_check(market_page_count > 1, "market relics expose multiple twelve-slot pages")
+	_check(market_page_count > 1, "market relics expose multiple three-offer pages")
 	var visited_market_ids: Array[String] = []
-	var market_geometry_ok := true
+	var market_geometry_ok: bool = market_canvas.encloses(desktop.MARKET_CONTENT_PANEL) \
+			and market_canvas.encloses(desktop.MARKET_CATEGORY_PANEL) \
+			and market_canvas.encloses(desktop.MARKET_CATALOG_PANEL) \
+			and market_canvas.encloses(desktop.MARKET_DETAIL_PANEL) \
+			and desktop.MARKET_DETAIL_PANEL.encloses(desktop._market_detail_buy_rect())
 	for market_page_index in range(market_page_count):
 		desktop.shop_page = market_page_index
 		var page_items: Array = desktop._shop_page_items()
@@ -2257,8 +2409,7 @@ func _test_market_workstream(desktop) -> void:
 		market_geometry_ok = market_geometry_ok and page_items.size() == expected_page_size
 		for slot_index in range(page_items.size()):
 			var slot: Rect2 = desktop._market_slot_rect(slot_index)
-			var button: Rect2 = desktop._market_buy_rect(slot_index)
-			market_geometry_ok = market_geometry_ok and market_canvas.encloses(slot) and slot.encloses(button)
+			market_geometry_ok = market_geometry_ok and desktop.MARKET_CATALOG_PANEL.encloses(slot)
 			visited_market_ids.append(str(page_items[slot_index].get("id", "")))
 	var unique_market_ids := {}
 	for relic_id in visited_market_ids:
@@ -2267,7 +2418,7 @@ func _test_market_workstream(desktop) -> void:
 	for item_value in market_sale:
 		all_market_ids_present = all_market_ids_present and unique_market_ids.has(str(item_value.get("id", "")))
 	_check(market_geometry_ok and all_market_ids_present,
-			"market pages reach each relic once and keep every slot and Buy target inside the canvas")
+			"market pages reach every relic once and fit the list, detail panel, and purchase target")
 	_check(desktop.MARKET_RELIC_NOTICE_RECT.end.y < 958.0
 			and desktop.MARKET_TOKEN_NOTICE_RECT.end.y < 958.0,
 			"Market success and failure copy stays above the persistent navigation rail")
@@ -2285,16 +2436,21 @@ func _test_market_workstream(desktop) -> void:
 	var first_market_item: Dictionary = desktop._shop_page_items()[0]
 	var first_market_id: String = str(first_market_item.get("id", ""))
 	var first_market_price: int = int(first_market_item.get("price", 0))
-	var first_market_button_screen: Vector2 = desktop._market_buy_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
+	desktop.shop_selected_relic_id = first_market_id
+	var first_market_button_screen: Vector2 = desktop._market_detail_buy_rect().get_center() + desktop.PAGE_CENTER_OFFSET
 	var first_market_card_screen: Vector2 = desktop._market_slot_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
-	desktop.game.coins = maxi(0, first_market_price - 1)
-	var market_buy_hit_exact: bool = desktop._is_interactive(first_market_button_screen) \
-			and not desktop._is_interactive(first_market_card_screen)
-	_check(market_buy_hit_exact, "relic Buy target is limited to its visible button")
+	var detail_copy_screen: Vector2 = Vector2(desktop.MARKET_DETAIL_PANEL.position.x + 12.0,
+			desktop.MARKET_DETAIL_PANEL.position.y + 110.0) + desktop.PAGE_CENTER_OFFSET
+	var market_targets_valid: bool = desktop._is_interactive(first_market_button_screen) \
+			and desktop._is_interactive(first_market_card_screen) \
+			and not desktop._is_interactive(detail_copy_screen)
+	_check(market_targets_valid, "offer rows select relics while only the detail CTA purchases")
 	var insufficient_relic_state: String = desktop._market_offer_state(first_market_item)
 	_check(insufficient_relic_state == "need_coins"
-			and desktop._market_offer_label(insufficient_relic_state) == "NEED COINS",
-			"insufficient relic funds display NEED COINS instead of a purchase CTA")
+			and desktop._market_offer_label(insufficient_relic_state) == "NEED COINS"
+			and desktop._market_detail_offer_label(first_market_item, insufficient_relic_state)
+				== "NEED %d MORE COINS" % (first_market_price - desktop.game.coins),
+			"insufficient relic funds display the exact shortfall instead of a purchase CTA")
 	desktop.game.coins = first_market_price
 	var affordable_relic_state: String = desktop._market_offer_state(first_market_item)
 	_check(affordable_relic_state == "buy"
@@ -2302,8 +2458,9 @@ func _test_market_workstream(desktop) -> void:
 			"relic offer becomes purchasable at its exact listed price")
 	desktop.game.artifacts_owned.append(first_market_id)
 	var owned_relic_state: String = desktop._market_offer_state(first_market_item)
-	_check(owned_relic_state == "owned" and desktop._market_offer_label(owned_relic_state) == "OWNED",
-			"relic offer switches to its owned label after collection state changes")
+	_check(owned_relic_state == "owned" and desktop._market_offer_label(owned_relic_state) == "OWNED"
+			and desktop._market_detail_offer_label(first_market_item, owned_relic_state) == "IN COLLECTION",
+			"relic offer and detail CTA switch to their owned states after collection")
 	desktop.game.artifacts_owned = saved_artifacts.duplicate()
 	var token_pack: Dictionary = desktop.GAME_STATE.TOKEN_PACKS[0]
 	desktop.game.coins = maxi(0, int(token_pack["price"]) - 1)
@@ -2321,9 +2478,23 @@ func _test_market_workstream(desktop) -> void:
 	var blocked_pack_state: String = desktop._market_pack_state(token_pack)
 	_check(blocked_relic_state == "saving_disabled"
 			and desktop._market_offer_label(blocked_relic_state) == "SAVING DISABLED"
+			and desktop._market_detail_offer_label(first_market_item, blocked_relic_state) == "SAVING DISABLED"
 			and blocked_pack_state == "saving_disabled"
 			and desktop._market_pack_label(blocked_pack_state) == "SAVING DISABLED",
 			"Market CTAs expose save-blocked transactions")
+	var blocked_coins_before: int = desktop.game.coins
+	var blocked_tokens_before: int = desktop.game.tokens
+	desktop.shop_selected_relic_id = first_market_id
+	desktop._desktop_shop_click(desktop._market_detail_buy_rect().get_center())
+	var relic_blocked_without_mutation: bool = desktop.game.coins == blocked_coins_before \
+			and not desktop.game.artifacts_owned.has(first_market_id)
+	desktop.shop_tab = "tokens"
+	desktop._desktop_shop_click(desktop._market_pack_buy(0).get_center())
+	var pack_blocked_without_mutation: bool = desktop.game.coins == blocked_coins_before \
+			and desktop.game.tokens == blocked_tokens_before
+	_check(relic_blocked_without_mutation and pack_blocked_without_mutation,
+			"save-blocked detail and token-pack purchases leave the live balances unchanged")
+	desktop.shop_tab = "relics"
 	desktop.game.save_blocked = false
 
 	# Both pager directions change page; disabled directions are not live hits.
@@ -2470,11 +2641,14 @@ func _test_market_workstream(desktop) -> void:
 	desktop.modal = "shop"
 	desktop.shop_tab = "relics"
 	desktop.shop_page = 0
+	desktop.shop_selected_relic_id = first_market_id
 	desktop.notice = ""
 	var first_purchase_target: Vector2 = desktop._page_fx_pos(desktop._market_slot_rect(0).get_center())
-	desktop._desktop_shop_click(desktop._market_buy_rect(0).get_center())
-	_check(fixture.artifacts_owned.has(first_market_id) and fixture.coins == 0,
-			"Market relic button commits the exact-price purchase")
+	desktop._desktop_click(desktop._market_slot_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET)
+	var selected_on_click: bool = desktop.shop_selected_relic_id == first_market_id
+	desktop._desktop_click(desktop._market_detail_buy_rect().get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(selected_on_click and fixture.artifacts_owned.has(first_market_id) and fixture.coins == 0,
+			"Market detail CTA commits the selected relic at its exact price")
 	_check(first_market_item["name"] in desktop.notice and str(first_market_price) in desktop.notice
 			and "saved" in desktop.notice,
 			"relic purchase confirmation names the item, price, and saved result")
@@ -2490,15 +2664,17 @@ func _test_market_workstream(desktop) -> void:
 	desktop.fx.clear_all()
 	desktop.notice = ""
 	fixture.coins = 0
-	desktop._desktop_shop_click(desktop._market_buy_rect(1).get_center())
+	desktop._desktop_click(desktop._market_slot_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET)
+	desktop._desktop_click(desktop._market_detail_buy_rect().get_center() + desktop.PAGE_CENTER_OFFSET)
 	_check(desktop.notice == "Not enough coins." and not fixture.artifacts_owned.has(second_market_id)
 			and desktop.fx._flights.is_empty(),
-			"failed relic purchase keeps clear failure text without success FX")
+			"failed detail purchase keeps clear failure text without success FX")
 	fixture.coins = int(second_market_item["price"])
 	fixture.reduced_motion = true
 	desktop.fx.clear_all()
 	desktop.notice = ""
-	desktop._desktop_shop_click(desktop._market_buy_rect(1).get_center())
+	desktop._desktop_click(desktop._market_slot_rect(1).get_center() + desktop.PAGE_CENTER_OFFSET)
+	desktop._desktop_click(desktop._market_detail_buy_rect().get_center() + desktop.PAGE_CENTER_OFFSET)
 	_check(fixture.artifacts_owned.has(second_market_id) and fixture.coins == 0
 			and second_market_item["name"] in desktop.notice and "saved" in desktop.notice,
 			"reduced-motion relic purchase retains its saved success message")

@@ -2,6 +2,8 @@
 
 **Status: COMPLETE — P3 is closed and retired as active work.** P3-01 implementation, behavioral checks, and composed software-renderer review are complete; all four size/motion suites now use the P3-aware source. All 12 contact sheets covering the 24 state-group composites were reviewed, and the expanded reference-led audit found no additional evidence-backed asset/FX gap. No further P3 implementation is planned. Suitable-hardware lighting/performance qualification and interactive scaled-desktop review remain independent P0 gates; this does not close P0 or accept the whole UI.
 
+**Architecture supersession:** This plan records the retired 3D Summon gate plus contact-shadow/key iteration. Its 3D-light and contact-mask steps are historical, not instructions for the active runtime: current Summon selects an integrated plate with its gateway baked in and adds a bounded local 2D aperture bloom. See `assets/production/ASSET_MANIFEST.md`, `native/effects/README.md`, and W5 in `UI_REDESIGN_REMAINING_WORK_PLAN.md` for current guidance.
+
 **Scope rule:** P3 may add original production assets or presentation code only for a named gap visible in a composed reference comparison. C/C++ is not a goal by itself. Any native work stays presentation-only, bounded, and optional where the GDScript fallback applies. Do not change game/save rules, prices, pity, reward sequencing, stable IDs, or input geometry.
 
 ## P3-01 — Ground the Summon Gate against its chamber plate

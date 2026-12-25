@@ -1,5 +1,5 @@
 extends SceneTree
-# Pass-9 deck probe: walks the new deck screen state headless.
+# Pass-9 deck probe: exercises the reference-led Deck layout headlessly.
 
 const GAME = preload("res://scripts/game_state.gd")
 
@@ -17,38 +17,54 @@ func _run() -> void:
 	desktop.transitions_enabled = false
 	desktop._navigate("deck")
 	print("modal=", desktop.modal)
-	# Collection shape.
+
+	# Collection shape and the eight-card formation's explicit reorder targets.
 	var coll: Array = desktop._deck_filtered_units()
 	print("coll_size=", coll.size(), " kind=", desktop.deck_kind)
 	var ids: Array = []
-	for u in coll:
-		ids.append(str(u["id"]))
+	for unit in coll:
+		ids.append(str(unit["id"]))
 	print("coll_ids=", ids)
-	# Arrow maths on slot1.
-	var s1: Rect2 = desktop._deck_grid_rect(1)
-	print("slot1=", s1, " earlier=", Rect2(s1.position + Vector2(82, 6), Vector2(32, 24)),
-			" later=", Rect2(s1.position + Vector2(118, 6), Vector2(32, 24)))
-	desktop._desktop_deck_click(s1.position + Vector2(98, 18))
+	var slot1: Rect2 = desktop._deck_grid_rect(1)
+	var earlier: Rect2 = desktop._deck_grid_earlier_rect(slot1)
+	var later: Rect2 = desktop._deck_grid_later_rect(slot1)
+	print("slot1=", slot1, " earlier=", earlier, " later=", later)
+	desktop._desktop_deck_click(earlier.get_center())
 	print("after_earlier selected0=", desktop.game.selected[0])
-	var s0: Rect2 = desktop._deck_grid_rect(0)
-	desktop._desktop_deck_click(s0.position + Vector2(134, 18))
+	var slot0: Rect2 = desktop._deck_grid_rect(0)
+	desktop._desktop_deck_click(desktop._deck_grid_later_rect(slot0).get_center())
 	print("after_later selected0=", desktop.game.selected[0])
-	# Exact summon-test sequence: filter roundtrip, then page 2 + sealed slot.
-	desktop._desktop_deck_click(Vector2(1266, 789))
+
+	# Filter and collection-page controls are derived from the displayed hit wells.
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(1).get_center())
 	print("filter_after_melee=", desktop.deck_filter)
-	desktop._desktop_deck_click(Vector2(1152, 789))
-	print("filter_after_all=", desktop.deck_filter, " coll=", desktop._deck_filtered_units().size())
-	desktop._desktop_deck_click(Vector2(1406, 825))
-	print("deck_page=", desktop.deck_page)
-	var start: int = desktop.deck_page * 6
-	for slot in range(6):
-		var r: Rect2 = desktop._deck_coll_rect(slot)
-		var cid := "-"
-		if start + slot < ids.size():
-			cid = ids[start + slot]
-		print("strip slot ", slot, " id=", cid, " rect=", r)
-	desktop._desktop_deck_click(Vector2(1395, 916))
-	print("after_sealed modal=", desktop.modal, " notice=", desktop.notice)
+	desktop._desktop_deck_click(desktop._deck_attack_filter_rect(0).get_center())
+	coll = desktop._deck_filtered_units()
+	print("filter_after_all=", desktop.deck_filter, " coll=", coll.size())
+	if desktop._deck_page_count(coll) > 1:
+		desktop._desktop_deck_click(desktop.DECK_COLL_PAGE_NEXT_RECT.get_center())
+	print("deck_page=", desktop.deck_page, " page_count=", desktop._deck_page_count(coll))
+	var page_start: int = desktop.deck_page * desktop.COLL_PAGE
+	for slot in range(mini(desktop.COLL_PAGE, maxi(0, coll.size() - page_start))):
+		var rect: Rect2 = desktop._deck_coll_rect(slot)
+		print("collection slot ", slot, " id=", coll[page_start + slot]["id"], " rect=", rect)
+
+	var sealed_index := -1
+	var sealed_unit_id := ""
+	for index in range(page_start, coll.size()):
+		var unit_id := str(coll[index]["id"])
+		if unit_id != str(desktop.GAME_STATE.HERO["id"]) and not desktop.game.owned.has(unit_id):
+			sealed_index = index
+			sealed_unit_id = unit_id
+			break
+	if sealed_index >= 0:
+		var sealed_rect: Rect2 = desktop._deck_coll_rect(sealed_index % desktop.COLL_PAGE)
+		desktop._desktop_deck_click(sealed_rect.get_center())
+		print("after_sealed modal=", desktop.modal, " card_info_open=", desktop.card_info_open,
+				" card_info_id=", desktop.card_info_id, " expected=", sealed_unit_id)
+	else:
+		print("no_sealed_unit_on_page=", desktop.deck_page)
+
 	# Native spring core must be bound when the GDExtension loads.
 	print("spring_class=", ClassDB.class_exists("DeckSpringMotion"))
 	var spring = ClassDB.instantiate("DeckSpringMotion") if ClassDB.class_exists("DeckSpringMotion") else null
@@ -58,5 +74,9 @@ func _run() -> void:
 			spring.step(1.0 / 60.0)
 		print("spring_value=", spring.value(), " settled=", spring.is_settled(0.5))
 	print("PASS9_DECK_PROBE_DONE")
+	var probe_save_path := ProjectSettings.globalize_path(desktop.game.save_path)
 	desktop.queue_free()
+	await process_frame
+	if FileAccess.file_exists(probe_save_path):
+		DirAccess.remove_absolute(probe_save_path)
 	quit(0)

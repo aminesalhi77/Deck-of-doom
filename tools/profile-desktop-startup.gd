@@ -70,8 +70,8 @@ func _run_profile() -> void:
 	texture_samples["skill_icon_scorch"] = await _measure_texture_first_use(
 		desktop, str(desktop.SKILL_ICON_PATHS["SCORCH"]), desktop.ICONS["forge"]
 	)
-	texture_samples["summon_circle"] = await _measure_texture_first_use(
-		desktop, desktop.SUMMON_CIRCLE_PATH, desktop.FX_RING
+	texture_samples["summon_verdant_integrated_world_plate"] = await _measure_texture_first_use(
+		desktop, str(desktop.SUMMON_WORLD_PROFILES_BY_RARITY["uncommon"]["path"]), desktop.WORLD_WILDS
 	)
 	print("TEXTURE_FIRST_USE_PROFILE " + JSON.stringify(texture_samples))
 

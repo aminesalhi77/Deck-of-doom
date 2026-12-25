@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Repair and regenerate the authored Summon portal arch GLB transforms.
+"""Repair and regenerate transforms in the archived Summon portal arch GLB.
 
-The original mesh payload is retained, but each arch component receives its
+This legacy 3D asset is retained for provenance; the current game does not
+load it. The original mesh payload is retained, but each arch component receives its
 intended node transform. The previous export placed all 17 pieces at the
 origin, collapsing the pillars, voussoirs, keystone, and inner ring into one
 blocky stack. Run from the repository root:
