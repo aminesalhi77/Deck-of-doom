@@ -74,6 +74,72 @@ func _run() -> void:
 	desktop.game = GAME.new()
 	desktop.game.save_path = "user://deck_of_doom_desktop_test.json"
 	desktop.fx.game = desktop.game
+	var market_offer_count: int = desktop._shop_sale_items().size()
+	var zero_price_starter_count := 0
+	for artifact_value in GAME.ARTIFACTS:
+		var artifact: Dictionary = artifact_value
+		if int(artifact.get("price", 0)) == 0:
+			zero_price_starter_count += 1
+	_check(GAME.ARTIFACTS.size() == 73 and market_offer_count == 70
+			and zero_price_starter_count == 3
+			and GAME.ARTIFACTS.size() == market_offer_count + zero_price_starter_count
+			and desktop.MARKET_CATALOG_TITLE == "RELICS FOR SALE"
+			and desktop.MARKET_STOCK_TITLE == "MARKET STOCK",
+			"Market's 70 priced offers and three starters reconcile to the 73-item collection with distinct stock copy")
+	var world_frontier: Dictionary = desktop._world_next_expedition()
+	var world_frontier_stage: Dictionary = world_frontier.get("stage", {})
+	_check(int(world_frontier.get("index", -1)) == 0
+			and str(world_frontier_stage.get("name", "")) == "The Broken Road"
+			and str(world_frontier.get("route", "")) == "TRAILHEAD",
+			"World briefing derives its next node, biome route and stage name from campaign state")
+	_check(desktop._world_expedition_destination() == "campaign"
+			and desktop.WORLD_EXPEDITION_PANEL.encloses(desktop.WORLD_EXPEDITION_BUTTON),
+			"ready formation gets an in-panel campaign action with a contained hit target")
+	var saved_world_selection: Array = desktop.game.selected.duplicate()
+	desktop.game.selected = saved_world_selection.slice(0, 7)
+	_check(desktop._world_expedition_destination() == "deck",
+			"World briefing routes an incomplete formation to the deck builder first")
+	desktop.game.selected = saved_world_selection
+	_check(not desktop._world_destination_is_live("treasure")
+			and not desktop._world_destination_is_live("guild")
+			and desktop._world_destination_is_live("campaign"),
+			"world map distinguishes unavailable destinations from implemented routes")
+	var saved_world_modal := str(desktop.modal)
+	desktop.modal = "deck"
+	var deck_header_context: Dictionary = desktop._shell_header_context()
+	_check(str(deck_header_context["label"]) == "FORMATION READINESS"
+			and str(deck_header_context["value"]) == "8 / 8 UNITS",
+			"shared header switches to the active screen's actual formation state")
+	desktop.modal = saved_world_modal
+	var saved_world_intro: bool = desktop.opening_intro_active
+	var saved_world_transitions: bool = desktop.transitions_enabled
+	desktop.opening_intro_active = false
+	desktop.transitions_enabled = false
+	desktop._desktop_world_click(desktop.WORLD_EXPEDITION_BUTTON.get_center())
+	_check(desktop.modal == "campaign",
+			"clicking the World briefing action opens the real Campaign screen")
+	desktop.modal = ""
+	var saved_world_offset: float = desktop.world_offset
+	var saved_world_target_offset: float = desktop.target_offset
+	var sparring_place: Dictionary = {}
+	for place in desktop.WORLD_PLACES:
+		if str(place.get("id", "")) == "sparring":
+			sparring_place = place
+	desktop.world_offset = 720.0
+	desktop.target_offset = 720.0
+	var sparring_marker: Vector2 = desktop._world_marker_position(sparring_place)
+	_check(not desktop._world_expedition_visible()
+			and desktop._shell_focus_count_for_context() == desktop.SHELL_FOCUS_COUNT
+			and desktop._shell_focus_rect(desktop.SHELL_FOCUS_WORLD) == Rect2(),
+			"the first-page expedition card leaves second-page navigation and focus unobstructed")
+	desktop._desktop_click(sparring_marker)
+	_check(desktop.modal == "sparring",
+			"clicking the second-page Sparring marker is not intercepted by the first-page briefing")
+	desktop.modal = ""
+	desktop.world_offset = saved_world_offset
+	desktop.target_offset = saved_world_target_offset
+	desktop.opening_intro_active = saved_world_intro
+	desktop.transitions_enabled = saved_world_transitions
 	var balance_text := "999999999"
 	var balance_font_size: int = desktop._fit_font_size(
 		desktop.SERIF_BOLD, balance_text, 116.0, 17, 12
@@ -918,6 +984,7 @@ func _run() -> void:
 	var campaign_actions_fit: bool = detail_panel.encloses(desktop.CAMPAIGN_ENTER_RECT) \
 			and detail_panel.encloses(desktop.CAMPAIGN_FRONTIER_RECT) \
 			and detail_panel.encloses(desktop.CAMPAIGN_EDIT_DECK_RECT) \
+			and detail_panel.encloses(desktop.CAMPAIGN_FORMATION_STATUS_RECT) \
 			and detail_panel.encloses(desktop.CAMPAIGN_EVENT_AID_RECT) \
 			and detail_panel.encloses(desktop.CAMPAIGN_EVENT_TOLL_RECT) \
 			and not desktop.CAMPAIGN_EVENT_AID_RECT.intersects(desktop.CAMPAIGN_EVENT_TOLL_RECT)
@@ -930,6 +997,17 @@ func _run() -> void:
 			and detail_panel == Rect2(1534, 150, 436, 786)
 			and campaign_actions_fit,
 			"Campaign route uses the shared header rail and keeps every relocated visible action inside its hit panel")
+	var campaign_formation_status_layout: bool = detail_panel.encloses(
+		desktop.CAMPAIGN_FORMATION_STATUS_RECT)
+	for roster_top_y in [448.0, 466.0]:
+		var final_roster_tile: Rect2 = desktop._campaign_enemy_preview_tile_rect(8, roster_top_y)
+		campaign_formation_status_layout = campaign_formation_status_layout \
+				and not desktop.CAMPAIGN_FORMATION_STATUS_RECT.intersects(final_roster_tile)
+	_check(campaign_formation_status_layout
+			and desktop.CAMPAIGN_FORMATION_STATUS_RECT.end.y < 658.0
+			and desktop._campaign_formation_status_text() == "8 / 8 UNITS  ·  FORMATION READY"
+			and desktop._campaign_battle_action_label(0) == "ENTER BATTLE",
+			"Campaign's live formation status stays clear of the nine-card roster and first-clear reward")
 	_check(desktop._campaign_kind_label(21) == "TRAVEL EVENT" and desktop._campaign_kind_label(5) == "ELITE BATTLE"
 			and desktop._campaign_kind_label(9) == "BIOME GUARDIAN",
 			"map nodes distinguish events, elites and guardians")
@@ -1148,6 +1226,16 @@ func _run() -> void:
 	_check(desktop.modal == "campaign" and desktop.notice != "", "locked guardian cannot start")
 	_check(desktop.fx._ping_life.is_empty(), "locked campaign entry emits no battle confirmation")
 	desktop._desktop_click(opening_screen)
+	var saved_campaign_selection: Array = desktop.game.selected.duplicate()
+	desktop.game.selected = saved_campaign_selection.slice(0, 7)
+	_check(desktop._campaign_formation_status_text() == "7 / 8 UNITS  ·  FORMATION INCOMPLETE"
+			and desktop._campaign_battle_action_label(0) == "BUILD YOUR FORMATION",
+			"Campaign identifies an incomplete deck before a battle can begin")
+	desktop._desktop_click(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
+	_check(desktop.modal == "deck",
+			"Campaign's primary action routes an incomplete formation to the deck editor")
+	desktop.modal = "campaign"
+	desktop.game.selected = saved_campaign_selection
 	desktop._desktop_click(desktop.CAMPAIGN_ENTER_RECT.get_center() + desktop.PAGE_CENTER_OFFSET)
 	_check(desktop.modal == "battle", "opening map encounter starts battle")
 	_check(desktop.fx._ping_life.size() == 1, "successful campaign entry echoes onto the battle field")
@@ -1823,8 +1911,17 @@ func _run() -> void:
 	_check(desktop.modal == "" and desktop.shell_keyboard_focus and desktop.shell_focus_index == 0,
 			"number-key navigation also updates the visible shell focus target")
 	_send_key(desktop, KEY_TAB, true)
+	_check(desktop.shell_focus_index == desktop.SHELL_FOCUS_WORLD
+			and desktop._shell_focus_rect(desktop.SHELL_FOCUS_WORLD) == desktop.WORLD_EXPEDITION_BUTTON,
+			"World keyboard traversal reaches the high-priority expedition action")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.modal == "campaign" and desktop.shell_focus_index == 0,
+			"keyboard activation enters Campaign and returns shell focus to its active tab")
+	_send_key(desktop, KEY_1)
+	_send_key(desktop, KEY_TAB, true)
+	_send_key(desktop, KEY_TAB, true)
 	_check(desktop.shell_focus_index == desktop.SHELL_FOCUS_AUDIO,
-			"Shift-Tab wraps from World to the Audio shell utility")
+			"Shift-Tab can move from the World action to the Audio shell utility")
 	_send_key(desktop, KEY_ENTER)
 	_check(desktop.audio_settings_open and not desktop.shell_keyboard_focus
 			and not desktop._shell_keyboard_available()
@@ -2502,6 +2599,9 @@ func _test_market_workstream(desktop) -> void:
 	var first_market_card_screen: Vector2 = desktop._market_slot_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
 	var detail_copy_screen: Vector2 = Vector2(desktop.MARKET_DETAIL_PANEL.position.x + 12.0,
 			desktop.MARKET_DETAIL_PANEL.position.y + 110.0) + desktop.PAGE_CENTER_OFFSET
+	_check(desktop._coin_shortfall_label(1) == "NEED 1 MORE COIN"
+			and desktop._coin_shortfall_label(2) == "NEED 2 MORE COINS",
+			"coin shortfall feedback keeps singular and plural copy grammatically correct")
 	var market_targets_valid: bool = desktop._is_interactive(first_market_button_screen) \
 			and desktop._is_interactive(first_market_card_screen) \
 			and not desktop._is_interactive(detail_copy_screen)
@@ -2510,7 +2610,7 @@ func _test_market_workstream(desktop) -> void:
 	_check(insufficient_relic_state == "need_coins"
 			and desktop._market_offer_label(insufficient_relic_state) == "NEED COINS"
 			and desktop._market_detail_offer_label(first_market_item, insufficient_relic_state)
-				== "NEED %d MORE COINS" % (first_market_price - desktop.game.coins),
+				== desktop._coin_shortfall_label(first_market_price - desktop.game.coins),
 			"insufficient relic funds display the exact shortfall instead of a purchase CTA")
 	desktop.game.coins = first_market_price
 	var affordable_relic_state: String = desktop._market_offer_state(first_market_item)
@@ -2527,12 +2627,12 @@ func _test_market_workstream(desktop) -> void:
 	desktop.game.coins = maxi(0, int(token_pack["price"]) - 1)
 	var insufficient_pack_state: String = desktop._market_pack_state(token_pack)
 	_check(insufficient_pack_state == "need_coins"
-			and desktop._market_pack_label(insufficient_pack_state) == "NEED COINS",
-			"insufficient token-pack funds display NEED COINS instead of a purchase CTA")
+			and desktop._market_pack_label(token_pack, insufficient_pack_state) == "NEED 1 MORE COIN",
+			"insufficient token-pack funds expose the exact missing coin amount before activation")
 	desktop.game.coins = int(token_pack["price"])
 	var affordable_pack_state: String = desktop._market_pack_state(token_pack)
 	_check(affordable_pack_state == "buy"
-			and desktop._market_pack_label(affordable_pack_state) == "BUY TOKENS",
+			and desktop._market_pack_label(token_pack, affordable_pack_state) == "BUY TOKENS",
 			"token pack becomes purchasable at its listed price")
 	desktop.game.save_blocked = true
 	var blocked_relic_state: String = desktop._market_offer_state(first_market_item)
@@ -2541,7 +2641,7 @@ func _test_market_workstream(desktop) -> void:
 			and desktop._market_offer_label(blocked_relic_state) == "SAVING DISABLED"
 			and desktop._market_detail_offer_label(first_market_item, blocked_relic_state) == "SAVING DISABLED"
 			and blocked_pack_state == "saving_disabled"
-			and desktop._market_pack_label(blocked_pack_state) == "SAVING DISABLED",
+			and desktop._market_pack_label(token_pack, blocked_pack_state) == "SAVING DISABLED",
 			"Market CTAs expose save-blocked transactions")
 	var blocked_coins_before: int = desktop.game.coins
 	var blocked_tokens_before: int = desktop.game.tokens
@@ -2625,7 +2725,10 @@ func _test_market_workstream(desktop) -> void:
 	desktop.game.daily_claimed = ""
 	var weekly_price: int = int(desktop.GAME_STATE.WEEKLY_GRANT["price"])
 	desktop.game.coins = maxi(0, weekly_price - 1)
-	_check(desktop._store_weekly_state() == "need_coins", "weekly bundle states its live affordability")
+	var weekly_state: String = desktop._store_weekly_state()
+	_check(weekly_state == "need_coins"
+			and desktop._store_weekly_label(weekly_state) == "NEED 1 MORE COIN",
+			"weekly bundle states the live coin shortfall, not just its total price")
 	desktop.game.coins = weekly_price
 	desktop.game.rng.seed = 75501
 	var offer_rng_before: int = desktop.game.rng.state
@@ -2650,15 +2753,20 @@ func _test_market_workstream(desktop) -> void:
 	desktop.game.artifacts_owned = saved_artifacts.duplicate()
 	var supply_state_pack: Dictionary = desktop.GAME_STATE.SUPPLY_PACKS[0]
 	desktop.game.coins = maxi(0, int(supply_state_pack["price"]) - 1)
-	_check(desktop._store_supply_state(supply_state_pack) == "need_coins",
-			"repeatable supplies expose insufficient-funds state")
+	var supply_state: String = desktop._store_supply_state(supply_state_pack)
+	_check(supply_state == "need_coins"
+			and desktop._store_supply_label(supply_state_pack, supply_state) == "NEED 1 MORE COIN",
+			"repeatable supplies expose the exact coin shortfall before activation")
 	desktop.game.coins = int(supply_state_pack["price"])
-	_check(desktop._store_supply_state(supply_state_pack) == "buy",
+	var affordable_supply_state: String = desktop._store_supply_state(supply_state_pack)
+	_check(affordable_supply_state == "buy"
+			and desktop._store_supply_label(supply_state_pack, affordable_supply_state) == "BUY",
 			"repeatable supply becomes purchasable at its listed price")
 	desktop.game.save_blocked = true
 	_check(desktop._store_daily_state() == "saving_disabled"
 			and desktop._store_weekly_state() == "saving_disabled"
-			and desktop._store_supply_state(supply_state_pack) == "saving_disabled",
+			and desktop._store_supply_state(supply_state_pack) == "saving_disabled"
+			and desktop._store_supply_label(supply_state_pack, "saving_disabled") == "SAVING DISABLED",
 			"Shop claims and supplies expose save-blocked transactions")
 	desktop.game.save_blocked = false
 
