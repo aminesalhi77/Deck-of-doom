@@ -71,6 +71,7 @@ const BUTTON_PRIMARY_PRESSED = preload("res://assets/ui/buttons/primary-pressed.
 const BUTTON_SECONDARY_PRESSED = preload("res://assets/ui/buttons/secondary-pressed.png")
 const BUTTON_PRIMARY_ORNATE = preload("res://assets/ui/buttons/primary-ornate.png")
 const BUTTON_SECONDARY_ORNATE = preload("res://assets/ui/buttons/secondary-ornate.png")
+const WORLD_NAV_FRAME = preload("res://assets/production/navigation/button-idle.png")
 const CHEST_CLOSED = preload("res://assets/production/fx/chest-closed.png")
 const CHEST_OPEN = preload("res://assets/production/fx/chest-open.png")
 const MEDALS = {
@@ -405,8 +406,8 @@ const BATTLE_GUIDE_RULES := [
 	"Wipe the enemy side to win. Lose every card and it is defeat."
 ]
 
-# The two illustrated World pages fill the map field beneath the shared header
-# and above the persistent navigation rail; the atlas scroll remains continuous.
+# The procedural World atlas fills the map field between the World-only shell
+# rails; desktop input pans continuously across its two destination regions.
 const WORLD_VIEW := Rect2(0, 126, 1920, 832)
 const WORLD_PAGE_BACK := Rect2(1505, 510, 160, 60)
 const WORLD_PAGE_NEXT := Rect2(1680, 510, 172, 60)
@@ -1675,13 +1676,73 @@ func _shell_header_context() -> Dictionary:
 	return context
 
 
+func _draw_world_resource_slot(rect: Rect2, icon: Texture2D, value: String, label: String, accent: Color) -> void:
+	draw_rect(rect, Color("091017", 0.96))
+	_nine_slice_flexible(WORLD_NAV_FRAME, rect, 120.0, 74.0,
+			Color(1.0, 1.0, 1.0, 0.92), 34.0, 22.0)
+	draw_texture_rect(icon, Rect2(rect.position + Vector2(17.0, 21.0), Vector2(40.0, 40.0)), false,
+			Color(1.0, 1.0, 1.0, 0.96))
+	_text(SERIF_BOLD, value, Rect2(rect.position.x + 65.0, rect.position.y + 13.0,
+			rect.size.x - 78.0, 35.0), 23, accent)
+	_text(SANS, label, Rect2(rect.position.x + 66.0, rect.position.y + 49.0,
+			rect.size.x - 80.0, 17.0), 9, Color("a5b2b8"))
+
+
 func _draw_world_header() -> void:
-	_draw_shared_shell_header(30.0)
+	# World-only forged-metal shell, kept separate from the shared modern header
+	# used by every other destination.
+	var header := Rect2(0.0, 0.0, 1920.0, 126.0)
+	draw_rect(header, Color("080e13"))
+	draw_rect(Rect2(0.0, 0.0, 1920.0, 126.0), Color("101923", 0.42))
+	_nine_slice_flexible(WORLD_NAV_FRAME, Rect2(-10.0, -8.0, 1940.0, 142.0),
+			170.0, 78.0, Color(1.0, 1.0, 1.0, 0.96), 54.0, 24.0)
+	draw_rect(Rect2(0.0, 122.0, 1920.0, 4.0), Color("060a0e", 0.96))
+	draw_line(Vector2(0.0, 123.0), Vector2(1920.0, 123.0), Color("a9bbc0", 0.42), 1.0)
+
+	_text(SERIF_BOLD, "DECK OF DOOM", Rect2(74.0, 20.0, 430.0, 39.0), 29, Color("eee6d7"))
+	_text(SANS, "THE ASHEN ROAD", Rect2(78.0, 62.0, 320.0, 16.0), 10, Color("8acbd0"))
+	if game.save_blocked:
+		_text_fit(SANS, game.load_error, Rect2(425.0, 48.0, 270.0, 22.0), 10, 8, Color("ffb4a4"))
+
+	var context := _shell_header_context()
+	var progress_plate := Rect2(724.0, 12.0, 492.0, 35.0)
+	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, progress_plate, 42.0, 13.0,
+			Color(0.94, 0.98, 1.0, 0.92))
+	_text(SANS, "CAMPAIGN PROGRESS", Rect2(progress_plate.position.x + 8.0,
+			progress_plate.position.y + 8.0, progress_plate.size.x - 16.0, 18.0),
+			11, Color("e8dfd0"), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, str(context["value"]), Rect2(754.0, 51.0, 432.0, 26.0),
+			17, Color("eee5d5"), HORIZONTAL_ALIGNMENT_CENTER)
+	var progress_track := Rect2(744.0, 84.0, 452.0, 8.0)
+	draw_rect(progress_track.grow(3.0), Color("05090d", 0.92))
+	draw_rect(progress_track, Color("26343a", 0.96))
+	var progress := clampf(float(context["progress"]), 0.0, 1.0)
+	if progress > 0.0:
+		draw_rect(Rect2(progress_track.position,
+				Vector2(progress_track.size.x * progress, progress_track.size.y)),
+				Color("c3a768", 0.98))
+	draw_rect(progress_track, Color("a9b8b9", 0.54), false, 1.0)
+
+	var shown_coins: int = game.coins if coin_shown < 0.0 else int(round(coin_shown))
+	var resource_values := [
+		_format_resource_count(shown_coins),
+		_format_resource_count(game.tokens),
+		_format_resource_count(game.gems),
+	]
+	var resource_icons: Array[Texture2D] = [ICONS["gold"], ICONS["summon"], ICONS["gems"]]
+	var resource_labels := ["COINS", "TOKENS", "GEMS"]
+	var resource_colors: Array[Color] = [Color("efd18c"), Color("8cdee1"), Color("cdb5e8")]
+	for index in range(resource_values.size()):
+		var slot := Rect2(1252.0 + float(index) * 204.0, 17.0, 194.0, 82.0)
+		_draw_world_resource_slot(slot, resource_icons[index], str(resource_values[index]),
+				str(resource_labels[index]), resource_colors[index])
 
 
 func _draw_desktop_header() -> void:
-	var map_context := modal == "" or modal == "campaign"
-	_draw_shared_shell_header(30.0 if map_context else 0.0)
+	if modal == "":
+		_draw_world_header()
+		return
+	_draw_shared_shell_header(30.0 if modal == "campaign" else 0.0)
 
 func _nav_rect(index: int) -> Rect2:
 	# Five primary destinations are evenly spaced before the overflow menu.
@@ -1817,7 +1878,125 @@ func _nav_utility_group_rect() -> Rect2:
 					maxf(MORE_MENU_BUTTON.size.y, AUDIO_SETTINGS_BUTTON.size.y)))
 
 
+func _draw_world_navigation() -> void:
+	# The World dock carries the riveted atlas treatment, while all hit boxes,
+	# focus stops, hotkeys, Menu, and Audio actions remain shared with the shell.
+	var dock := Rect2(0.0, 958.0, 1920.0, 122.0)
+	draw_rect(dock, Color("060b10", 0.98))
+	_nine_slice_flexible(WORLD_NAV_FRAME, Rect2(-8.0, 952.0, 1936.0, 136.0),
+			160.0, 78.0, Color(1.0, 1.0, 1.0, 0.94), 54.0, 27.0)
+	draw_line(Vector2(0.0, 960.0), Vector2(1920.0, 960.0), Color("9caeb3", 0.46), 1.0)
+	draw_line(Vector2(0.0, 1078.0), Vector2(1920.0, 1078.0), Color("03070a", 0.9), 2.0)
+
+	var active_index := _shell_current_navigation_index()
+	for index in range(NAV_ITEMS.size()):
+		var item: Dictionary = NAV_ITEMS[index]
+		var rect := _nav_rect(index)
+		var active := index == active_index
+		var hovered := _hovered(rect)
+		draw_rect(rect, Color("08121a", 0.82))
+		if active:
+			draw_rect(rect.grow(-9.0), Color("08616a", 0.24))
+		elif hovered:
+			draw_rect(rect.grow(-9.0), Color("71858d", 0.10))
+		var frame_tint := Color(0.72, 1.0, 0.98, 0.98) if active else Color(1.0, 1.0, 1.0, 0.88)
+		draw_texture_rect(WORLD_NAV_FRAME, rect, false, frame_tint)
+		if active:
+			draw_line(Vector2(rect.position.x + 34.0, rect.end.y - 8.0),
+					Vector2(rect.end.x - 35.0, rect.end.y - 8.0), Color("4de0d5", 0.92), 2.0)
+		var icon_tint := Color("93e9e3") if active else Color("d4dbd8", 0.92)
+		draw_texture_rect(NAV_ICONS[item["icon"]],
+				Rect2(rect.position.x + 19.0, rect.position.y + 17.0, 46.0, 46.0), false, icon_tint)
+		var nav_name := str(item["name"])
+		var subtitle := "THE ASHEN ROAD"
+		match str(item.get("id", "")):
+			"deck": subtitle = "FORMATION"
+			"summon": subtitle = "RECRUIT"
+			"shop": subtitle = "SUPPLIES"
+			"inventory": subtitle = "COLLECTION"
+		_text_fit(SERIF_BOLD, nav_name, Rect2(rect.position.x + 73.0,
+				rect.position.y + 17.0, 132.0, 25.0), 17, 13,
+				Color("f3ebd9") if active else Color("c4cece"))
+		_text(SANS, subtitle, Rect2(rect.position.x + 74.0,
+				rect.position.y + 45.0, 132.0, 15.0), 9,
+				Color("82d8d4") if active else Color("93a1a6"))
+		var key_rect := Rect2(rect.end.x - 34.0, rect.position.y + 48.0, 22.0, 19.0)
+		draw_circle(key_rect.get_center(), 12.0, Color("071018", 0.92))
+		draw_arc(key_rect.get_center(), 11.0, 0.0, TAU, 24,
+				Color("6cd7d2", 0.68) if active else Color("9aa8ab", 0.44), 1.0, true)
+		_text(SANS, str(item["key"]), key_rect, 9,
+				Color("a6f5eb") if active else Color("aab5b7"), HORIZONTAL_ALIGNMENT_CENTER)
+		if hovered and not active:
+			draw_rect(rect.grow(-5.0), Color("b4c8ca", 0.32), false, 1.0)
+		if shell_keyboard_focus and shell_focus_index == index:
+			draw_rect(rect.grow(3.0), Color("8ce6e0", 0.96), false, 2.0)
+
+	var utility_group := _nav_utility_group_rect()
+	draw_rect(utility_group, Color("08121a", 0.9))
+	_nine_slice_flexible(WORLD_NAV_FRAME, utility_group, 160.0, 78.0,
+			Color(1.0, 1.0, 1.0, 0.9), 40.0, 22.0)
+	var menu_hover := _hovered(MORE_MENU_BUTTON)
+	var audio_hover := _hovered(AUDIO_SETTINGS_BUTTON)
+	if menu_hover or more_menu_open:
+		draw_rect(MORE_MENU_BUTTON.grow(-7.0), Color("b88c48", 0.16))
+	if audio_hover or audio_settings_open:
+		draw_rect(AUDIO_SETTINGS_BUTTON.grow(-7.0), Color("55c9c8", 0.15))
+	var divider_x := (MORE_MENU_BUTTON.end.x + AUDIO_SETTINGS_BUTTON.position.x) * 0.5
+	draw_line(Vector2(divider_x, utility_group.position.y + 10.0),
+			Vector2(divider_x, utility_group.end.y - 10.0), Color("a9b8bc", 0.32), 1.0)
+
+	var menu_center := MORE_MENU_BUTTON.get_center()
+	var menu_tint := Color("efd18c") if menu_hover or more_menu_open else Color("c7d0d0")
+	for line_index in range(3):
+		var line_y := 993.0 + float(line_index) * 8.0
+		draw_line(Vector2(menu_center.x - 14.0, line_y), Vector2(menu_center.x + 14.0, line_y),
+				menu_tint, 2.2)
+	_text(SANS, "MENU", Rect2(MORE_MENU_BUTTON.position.x + 4.0, 1022.0,
+			MORE_MENU_BUTTON.size.x - 8.0, 17.0), 9, Color("e1e5df"), HORIZONTAL_ALIGNMENT_CENTER)
+	if game.can_claim_daily():
+		draw_circle(Vector2(MORE_MENU_BUTTON.end.x - 11.0, MORE_MENU_BUTTON.position.y + 10.0),
+				4.0, Color("e8bd67"))
+
+	var audio_center := AUDIO_SETTINGS_BUTTON.get_center()
+	var audio_icon_center := Vector2(audio_center.x, AUDIO_SETTINGS_BUTTON.position.y + 22.0)
+	var audio_color := Color("8cdee1") if audio_hover or audio_settings_open else Color("c1ced1")
+	var speaker := PackedVector2Array([
+		Vector2(audio_icon_center.x - 20.0, audio_icon_center.y - 5.0),
+		Vector2(audio_icon_center.x - 12.0, audio_icon_center.y - 5.0),
+		Vector2(audio_icon_center.x - 3.0, audio_icon_center.y - 13.0),
+		Vector2(audio_icon_center.x - 3.0, audio_icon_center.y + 13.0),
+		Vector2(audio_icon_center.x - 12.0, audio_icon_center.y + 5.0),
+		Vector2(audio_icon_center.x - 20.0, audio_icon_center.y + 5.0),
+	])
+	draw_colored_polygon(speaker, audio_color)
+	if AudioManager.muted:
+		draw_line(audio_icon_center + Vector2(4.0, -11.0), audio_icon_center + Vector2(22.0, 11.0),
+				Color("e6ad94"), 2.0)
+	else:
+		draw_arc(audio_icon_center + Vector2(-2.0, 0.0), 14.0, -0.82, 0.82, 16, audio_color, 2.0, true)
+		draw_arc(audio_icon_center + Vector2(-2.0, 0.0), 21.0, -0.56, 0.56, 16, audio_color, 2.0, true)
+	var audio_label := "MUTED" if AudioManager.muted else "AUDIO"
+	_text(SANS, audio_label, Rect2(AUDIO_SETTINGS_BUTTON.position.x + 4.0,
+			AUDIO_SETTINGS_BUTTON.end.y - 22.0, AUDIO_SETTINGS_BUTTON.size.x - 8.0, 16.0),
+			9, Color("e6ad94") if AudioManager.muted else Color("d9e0df"), HORIZONTAL_ALIGNMENT_CENTER)
+	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_MORE:
+		draw_rect(MORE_MENU_BUTTON.grow(3.0), Color("8ce6e0", 0.96), false, 2.0)
+	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_AUDIO:
+		draw_rect(AUDIO_SETTINGS_BUTTON.grow(3.0), Color("8ce6e0", 0.96), false, 2.0)
+	if _shell_keyboard_available():
+		_text(SANS, "TAB / D-PAD NAVIGATE  ·  ENTER / A OPEN", SHELL_KEYBOARD_HINT_RECT,
+				9, Color("98aab0"), HORIZONTAL_ALIGNMENT_CENTER)
+	if desktop_message != "":
+		_text_fit(SANS, desktop_message, Rect2(1600.0, 959.0, 270.0, 18.0),
+				10, 8, Color("eee5d5"), HORIZONTAL_ALIGNMENT_CENTER)
+	if more_menu_open:
+		_draw_more_menu()
+
+
 func _draw_desktop_navigation() -> void:
+	if modal == "":
+		_draw_world_navigation()
+		return
 	# The dock is a quiet, reusable surface. Hit targets and keyboard focus remain
 	# on the same rectangles as before; only the visual language is replaced.
 	var dock := Rect2(0, 958, 1920, 122)
@@ -2242,32 +2421,35 @@ func _draw_world_routes() -> void:
 			draw_polyline(points, Color(1.0, 0.88, 0.68, 0.68 * pulse), 1.0, true)
 
 func _draw_world_page_controls() -> void:
-	# One segmented control shows both pages and the current page at a glance.
-	# Visual tabs stay inside their existing hit rectangles, preserving the
-	# 15px non-interactive seam and every pointer target exactly as authored.
+	# Ornate map tabs remain exactly inside the established click rectangles.
 	var page := _world_page_index()
 	var group := Rect2(WORLD_PAGE_BACK.position,
 			Vector2(WORLD_PAGE_NEXT.end.x - WORLD_PAGE_BACK.position.x, WORLD_PAGE_BACK.size.y))
-	_draw_modern_surface(group, Color("0b151e", 0.88), Color("81939c", 0.48), 18, 1)
+	draw_rect(group.grow(3.0), Color("060c11", 0.9))
+	draw_rect(group.grow(3.0), Color("8b9ba0", 0.38), false, 1.0)
 	var segment_rects: Array[Rect2] = [WORLD_PAGE_BACK, WORLD_PAGE_NEXT]
 	var labels := ["WILDS", "SETTLEMENT"]
 	for index in range(segment_rects.size()):
 		var hit_rect: Rect2 = segment_rects[index]
 		var selected := index == page
 		var hovered := _hovered(hit_rect)
-		var visual_rect := hit_rect.grow(-4.0)
+		var visual_rect := hit_rect.grow(-3.0)
+		var button_texture: Texture2D = BUTTON_PRIMARY_ORNATE if selected else BUTTON_SECONDARY_ORNATE
+		var button_tint := Color(1.0, 1.0, 1.0, 0.98 if selected else 0.80)
+		if hovered and not selected:
+			button_tint = Color(0.90, 1.0, 1.0, 0.98)
+		_nine_slice_flexible(button_texture, visual_rect, 34.0, 14.0, button_tint)
 		if selected:
-			_draw_modern_surface(visual_rect, Color("1a3940", 0.98), Color(TEAL, 0.74), 13, 1)
-		elif hovered:
-			_draw_modern_surface(visual_rect, Color("182a33", 0.92), Color("8699a1", 0.48), 13, 1)
-		_text(SANS, labels[index], Rect2(hit_rect.position.x + 4.0, hit_rect.position.y + 19.0,
-				hit_rect.size.x - 8.0, 21.0), 12,
-				Color("e9f1ed") if selected else Color("a9b6bb"), HORIZONTAL_ALIGNMENT_CENTER)
+			draw_rect(visual_rect.grow(-14.0), Color("14676b", 0.22))
+			# A restrained teal rule balances the gold pressed-frame art.
+			draw_line(Vector2(visual_rect.position.x + 42.0, visual_rect.end.y - 8.0),
+					Vector2(visual_rect.end.x - 42.0, visual_rect.end.y - 8.0), Color("59d4cf", 0.84), 1.5)
+		_text(SERIF_BOLD, labels[index], Rect2(hit_rect.position.x + 8.0,
+				hit_rect.position.y + 18.0, hit_rect.size.x - 16.0, 24.0),
+				14, Color("f2e9d7") if selected else Color("c8d0ce"), HORIZONTAL_ALIGNMENT_CENTER)
 	var divider_x := (WORLD_PAGE_BACK.end.x + WORLD_PAGE_NEXT.position.x) * 0.5
-	draw_line(Vector2(divider_x, group.position.y + 17.0),
-			Vector2(divider_x, group.end.y - 17.0), Color("a0b0b5", 0.28), 1.0)
-	draw_line(Vector2(divider_x - 3.0, group.position.y + 24.0),
-			Vector2(divider_x + 3.0, group.position.y + 36.0), Color(TEAL, 0.78), 1.5)
+	draw_line(Vector2(divider_x, group.position.y + 13.0),
+			Vector2(divider_x, group.end.y - 13.0), Color("9caeb1", 0.32), 1.0)
 
 
 func _draw_world_page_indicator() -> void:
@@ -2429,6 +2611,42 @@ func _activate_world_expedition() -> void:
 	_navigate(destination)
 
 
+func _draw_world_framed_panel(rect: Rect2, accent: Color = GOLD) -> void:
+	draw_rect(Rect2(rect.position + Vector2(4.0, 7.0), rect.size), Color("020509", 0.82))
+	draw_rect(rect, Color("071018", 0.96))
+	_nine_slice_flexible(TEX_ORNATE_PANEL, rect, 112.0, 78.0,
+			Color(1.0, 1.0, 1.0, 0.96), 34.0, 32.0)
+	draw_rect(rect.grow(-8.0), Color("050b10", 0.22), false, 1.0)
+	draw_line(Vector2(rect.position.x + 14.0, rect.position.y + 7.0),
+			Vector2(rect.end.x - 14.0, rect.position.y + 7.0), Color(accent, 0.62), 1.0)
+	for corner in [
+		Vector2(rect.position.x + 17.0, rect.position.y + 17.0),
+		Vector2(rect.end.x - 17.0, rect.position.y + 17.0),
+		Vector2(rect.position.x + 17.0, rect.end.y - 17.0),
+		Vector2(rect.end.x - 17.0, rect.end.y - 17.0),
+	]:
+		draw_circle(corner, 3.0, Color("101820", 0.96))
+		draw_circle(corner, 1.35, Color(accent, 0.75))
+
+
+func _draw_world_expedition_button(rect: Rect2, label: String) -> void:
+	var hovered := _hovered(rect)
+	var pressed: bool = hovered and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var visual_rect := rect
+	if pressed:
+		visual_rect.position.y += 1.5
+	_nine_slice_flexible(BUTTON_PRIMARY_ORNATE, visual_rect, 38.0, 14.0,
+			Color(1.0, 1.0, 1.0, 1.0 if hovered else 0.94))
+	if hovered:
+		draw_rect(visual_rect.grow(-13.0), Color("4ed3c9", 0.11))
+	var label_rect := Rect2(rect.position.x + 15.0, rect.position.y + 13.0,
+			rect.size.x - 100.0, rect.size.y - 22.0)
+	_text_fit(SERIF_BOLD, label, label_rect, 15, 10,
+			Color("fff1cf") if hovered else Color("f2e4c4"), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(SERIF_BOLD, "›", Rect2(rect.end.x - 49.0, rect.position.y + 11.0, 25.0, 28.0),
+			23, Color("f3d58f"), HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func _draw_world_expedition_card() -> void:
 	if not _world_expedition_visible():
 		return
@@ -2439,16 +2657,19 @@ func _draw_world_expedition_card() -> void:
 	if has_frontier:
 		var stage_biome: Dictionary = info["biome"]
 		accent = Color(str(stage_biome.get("tint", "d9b978")))
-	_draw_modern_surface(panel, Color("08131c", 0.96), Color(accent, 0.68), 19, 1)
-	_draw_modern_surface(panel.grow(-5.0), Color("101e28", 0.36), Color("8b9da3", 0.18), 15, 1)
-	draw_rect(Rect2(panel.position + Vector2(1.0, 20.0), Vector2(3.0, panel.size.y - 40.0)),
-			Color(accent, 0.86))
+	_draw_world_framed_panel(panel, accent)
+	draw_rect(Rect2(panel.position + Vector2(4.0, 23.0), Vector2(3.0, panel.size.y - 46.0)),
+			Color(accent, 0.82))
+	var briefing_plate := Rect2(panel.position.x + 13.0, panel.position.y + 12.0, 261.0, 37.0)
+	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, briefing_plate, 32.0, 12.0,
+			Color(0.94, 1.0, 1.0, 0.88), 24.0, 11.0)
 	draw_texture_rect(ICONS["campaign"], Rect2(panel.position + Vector2(22.0, 18.0),
 			Vector2(30.0, 30.0)), false, Color(accent, 0.96))
 	_text(SANS, "FIELD BRIEFING", Rect2(panel.position.x + 62.0, panel.position.y + 20.0,
-			218.0, 18.0), 11, Color("a7bec1"))
+			210.0, 18.0), 11, Color("d2d9d4"))
 	var badge := Rect2(panel.end.x - 111.0, panel.position.y + 17.0, 88.0, 25.0)
-	_draw_modern_surface(badge, Color("0a151d", 0.90), Color(accent, 0.36), 9, 1)
+	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, badge, 26.0, 10.0,
+			Color(1.0, 0.94, 0.78, 0.88), 18.0, 8.0)
 	var next_index := int(info.get("index", -1))
 	var progress_label := "%02d / %02d" % [mini(next_index + 1, GAME_STATE.STAGES.size()), GAME_STATE.STAGES.size()]
 	if not has_frontier:
@@ -2518,13 +2739,22 @@ func _draw_world_expedition_card() -> void:
 	var action_label := "PLAN EXPEDITION" if ready else "BUILD YOUR FORMATION"
 	if not has_frontier:
 		action_label = "REVIEW CAMPAIGN MAP"
-	_draw_button(WORLD_EXPEDITION_BUTTON, action_label, true)
+	_draw_world_expedition_button(WORLD_EXPEDITION_BUTTON, action_label)
 	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_WORLD:
-		_draw_modern_surface(WORLD_EXPEDITION_BUTTON.grow(4.0), Color(0, 0, 0, 0), Color(TEAL, 0.98), 16, 2)
-	var enter_hint := Rect2(WORLD_EXPEDITION_BUTTON.end.x - 47.0,
-			WORLD_EXPEDITION_BUTTON.position.y + 17.0, 35.0, 18.0)
-	_draw_modern_surface(enter_hint, Color("071017", 0.66), Color("91a3a7", 0.28), 5, 1)
-	_text(SANS, "↵", enter_hint, 11, Color("d6e1df"), HORIZONTAL_ALIGNMENT_CENTER)
+		draw_rect(WORLD_EXPEDITION_BUTTON.grow(4.0), Color("6de5d8", 0.96), false, 2.0)
+	var enter_hint := Rect2(WORLD_EXPEDITION_BUTTON.end.x - 81.0,
+			WORLD_EXPEDITION_BUTTON.position.y + 17.0, 25.0, 18.0)
+	draw_rect(enter_hint, Color("071017", 0.74))
+	draw_rect(enter_hint, Color("dfc17d", 0.62), false, 1.0)
+	_text(SANS, "↵", enter_hint, 11, Color("f0dfb7"), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _world_medallion_points(center: Vector2, radius: float, rotation: float = -PI * 0.5) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for side in range(8):
+		var angle := rotation + TAU * float(side) / 8.0
+		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
+	return points
 
 
 func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
@@ -2533,59 +2763,79 @@ func _draw_world_marker(place: Dictionary, p: Vector2) -> void:
 	var available := _world_destination_is_live(destination)
 	var radius := 68.0 if featured else 58.0
 	var hovered := _world_marker_pointer_hovered(p)
-	var accent := Color("8cdee0") if featured else Color("d9c78f")
+	var accent := Color("79d8d2") if featured else Color("d7bd80")
 	if not available:
-		accent = Color("99a7a8")
+		accent = Color("95a0a1")
 	if hovered:
 		var pulse := 0.62 if game.reduced_motion else 0.50 + 0.20 * sin(_atmos_t * 2.0)
 		var halo := radius + 42.0
 		draw_texture_rect(WORLD_LIGHT,
 				Rect2(p - Vector2.ONE * halo, Vector2.ONE * halo * 2.0), false,
-				Color(accent, 0.10 + 0.06 * pulse))
-		draw_circle(p, radius + 10.0, Color(accent, 0.08 + 0.07 * pulse))
+				Color(accent, 0.12 + 0.07 * pulse))
+		draw_circle(p, radius + 12.0, Color(accent, 0.08 + 0.07 * pulse))
 		var orbit_start := 0.0 if game.reduced_motion else fposmod(_atmos_t * 0.56, TAU)
-		draw_arc(p, radius + 16.0, orbit_start, orbit_start + PI * 0.78, 48,
-				Color(accent, 0.62), 1.5, true)
+		draw_arc(p, radius + 17.0, orbit_start, orbit_start + PI * 0.78, 48,
+				Color(accent, 0.70), 1.7, true)
 
-	# Modern map pins: quiet dark faces, a thin readable rim and a small accent
-	# ring on the primary Campaign destination; no heavy medallion texture.
-	draw_circle(p + Vector2(0.0, 5.0), radius + 7.0, Color(0.006, 0.012, 0.017, 0.72))
-	draw_circle(p, radius, Color("0b151d", 0.96))
-	draw_circle(p, radius - 4.0, Color("172630", 0.98))
-	draw_arc(p, radius - 1.0, 0.0, TAU, 72, Color("9aabb0", 0.48), 1.3, true)
+	# A beveled octagonal brooch reads as a physical wayfinding marker on the
+	# atlas; only the Campaign sigil carries the brighter active teal edge.
+	var outer_points := _world_medallion_points(p + Vector2(0.0, 7.0), radius + 13.0)
+	var outer_closed := outer_points.duplicate()
+	outer_closed.append(outer_points[0])
+	draw_colored_polygon(outer_points, Color("03070a", 0.82))
+	var metal_points := _world_medallion_points(p, radius + 8.0)
+	var metal_closed := metal_points.duplicate()
+	metal_closed.append(metal_points[0])
+	draw_colored_polygon(metal_points, Color("38464a", 0.98))
+	draw_polyline(metal_closed, Color("c5b78d", 0.68) if featured else Color("a9b3b0", 0.62), 2.2, true)
+	var face_points := _world_medallion_points(p, radius + 1.0)
+	var face_closed := face_points.duplicate()
+	face_closed.append(face_points[0])
+	draw_colored_polygon(face_points, Color("09131a", 0.98))
+	draw_polyline(face_closed, Color(accent, 0.78 if featured else 0.42), 1.6, true)
+	draw_circle(p, radius - 9.0, Color("15242a", 0.98))
+	draw_arc(p, radius - 11.0, 0.0, TAU, 64, Color("9ca9a5", 0.34), 1.0, true)
 	if featured:
-		draw_arc(p, radius + 4.0, 0.0, TAU, 72, Color(GOLD, 0.68), 1.6, true)
+		draw_arc(p, radius - 2.0, 0.0, TAU, 72, Color(GOLD, 0.76), 1.8, true)
 		if not game.reduced_motion:
-			draw_arc(p, radius + 8.0, _atmos_t * 0.16, _atmos_t * 0.16 + PI * 0.66,
-					48, Color(TEAL, 0.52), 1.0, true)
+			draw_arc(p, radius + 3.0, _atmos_t * 0.16, _atmos_t * 0.16 + PI * 0.66,
+					48, Color(TEAL, 0.66), 1.2, true)
+	for screw_index in range(4):
+		var screw_angle := -PI * 0.25 + float(screw_index) * PI * 0.5
+		var screw := p + Vector2(cos(screw_angle), sin(screw_angle)) * (radius + 3.0)
+		draw_circle(screw, 2.6, Color("0a1115", 0.96))
+		draw_circle(screw, 1.2, Color("d2c49b", 0.78) if featured else Color("aeb9b7", 0.64))
+
 	var icon_size := 62.0 if featured else 54.0
-	var icon_tint := Color("a8e4e2") if featured else Color("e0dfd3")
+	var icon_tint := Color("a8eee8") if featured else Color("e1e1d8")
 	if not available:
 		icon_tint = Color("89999b")
 	draw_texture_rect(ICONS[destination],
 			Rect2(p - Vector2.ONE * icon_size * 0.5, Vector2.ONE * icon_size), false, icon_tint)
 
-	var label_height := 46.0 if not available else 36.0
+	var label_height := 46.0 if not available else 38.0
 	var label_rect := Rect2(p.x - 114.0, p.y + radius - 1.0, 228.0, label_height)
-	var label_border := Color(TEAL, 0.72) if featured else Color("83949b", 0.38)
+	var label_tint := Color(1.0, 1.0, 1.0, 0.95 if featured else 0.78)
 	if not available:
-		label_border = Color("879496", 0.52)
+		label_tint = Color(0.76, 0.82, 0.82, 0.74)
 	if hovered:
-		label_border = Color(GOLD, 0.78)
-	_draw_modern_surface(label_rect, Color("0b151e", 0.96), label_border, 10, 1)
-	var label_color := Color("e8dbb8") if featured else Color("e2e5e0")
+		label_tint = Color(1.0, 0.96, 0.83, 1.0)
+	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, label_rect, 31.0, 12.0, label_tint)
+	if featured:
+		draw_rect(label_rect.grow(-13.0), Color("0b5960", 0.18))
+	var label_color := Color("f0e3c5") if featured else Color("e0e2dc")
 	if not available:
-		label_color = Color("aab8b7")
+		label_color = Color("adb9b7")
 	if hovered:
-		label_color = Color("fff2ce")
+		label_color = Color("fff3d3")
 	_text_fit(SERIF_BOLD, str(place["label"]),
-			Rect2(label_rect.position.x + 5.0, label_rect.position.y + 5.0,
-					label_rect.size.x - 10.0, 18.0), 12 if not featured else 13, 10,
+			Rect2(label_rect.position.x + 6.0, label_rect.position.y + 4.0,
+					label_rect.size.x - 12.0, 20.0), 13 if featured else 12, 9,
 			label_color, HORIZONTAL_ALIGNMENT_CENTER)
 	if not available:
 		_text(SANS, "COMING SOON", Rect2(label_rect.position.x + 5.0,
-				label_rect.position.y + 26.0, label_rect.size.x - 10.0, 13.0),
-			8, Color("d2b783"), HORIZONTAL_ALIGNMENT_CENTER)
+				label_rect.position.y + 25.0, label_rect.size.x - 10.0, 14.0),
+			8, Color("d8bd83"), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _section_header(kicker: String, title: String, subtitle: String) -> void:
 	# Shared page heading: one quiet surface and a restrained teal rule replace
@@ -9026,16 +9276,20 @@ func _nine_slice_flexible(
 	rect: Rect2,
 	border_x: float,
 	border_y: float,
-	modulate: Color = Color.WHITE
+	modulate: Color = Color.WHITE,
+	target_border_x: float = -1.0,
+	target_border_y: float = -1.0
 ) -> void:
-	# Separate horizontal and vertical insets keep fine button rails crisp while
-	# letting the larger ornamental panel corners retain their shape.
+	# Separate source and destination insets retain detailed metal corners while
+	# allowing thin World-shell rails to frame a much wider content field.
 	if rect.size.x < 2.0 or rect.size.y < 2.0:
 		return
 	var sw := float(tex.get_width())
 	var sh := float(tex.get_height())
-	var bx := minf(border_x, rect.size.x * 0.5)
-	var by := minf(border_y, rect.size.y * 0.5)
+	var destination_x := border_x if target_border_x < 0.0 else target_border_x
+	var destination_y := border_y if target_border_y < 0.0 else target_border_y
+	var bx := minf(destination_x, rect.size.x * 0.5)
+	var by := minf(destination_y, rect.size.y * 0.5)
 	var sx := minf(border_x, sw * 0.5)
 	var sy := minf(border_y, sh * 0.5)
 	draw_texture_rect_region(tex, Rect2(rect.position, Vector2(bx, by)), Rect2(0.0, 0.0, sx, sy), modulate)

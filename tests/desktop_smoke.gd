@@ -74,6 +74,7 @@ func _run() -> void:
 		desktop.TEX_ORNATE_PANEL,
 		desktop.BUTTON_PRIMARY_ORNATE,
 		desktop.BUTTON_SECONDARY_ORNATE,
+		desktop.WORLD_NAV_FRAME,
 	]
 	var reference_led_shared_assets_loaded := true
 	for reference_asset in reference_led_shared_assets:
