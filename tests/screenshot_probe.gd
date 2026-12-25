@@ -648,6 +648,21 @@ func _capture_inventory() -> void:
 	var warden_banner_variance := _inventory_banner_portrait_blue_variance(warden_banner_image)
 	if warden_banner_variance <= 0.0025:
 		_fail("inventory Warden banner portrait lacks source-art detail (blue variance %.5f)" % warden_banner_variance)
+	var twelfth_relic_id := str(all_relics[mini(int(desktop.INVENTORY_PAGE_SIZE) - 1, all_relics.size() - 1)])
+	var focus_targets: Array[Dictionary] = desktop._inventory_keyboard_focus_targets()
+	var twelfth_equip_focus_index := -1
+	for focus_index in range(focus_targets.size()):
+		if str(focus_targets[focus_index].get("id", "")) == "equip:" + twelfth_relic_id:
+			twelfth_equip_focus_index = focus_index
+			break
+	_check(twelfth_equip_focus_index >= 0,
+			"the twelfth visible relic exposes an Equip focus target")
+	if twelfth_equip_focus_index >= 0:
+		desktop.inventory_keyboard_focus = true
+		desktop.inventory_focus_index = twelfth_equip_focus_index
+		await _capture("05-artifacts-twelfth-card-equip-keyboard-focus")
+		desktop.inventory_keyboard_focus = false
+		desktop.inventory_focus_index = 0
 	_set_inventory_owner("warden", all_relics, {"ash_blade": "warden", "ward_plate": "warden"})
 	await _capture("05-artifacts-selected-card-equipped-set-progress")
 	_set_inventory_owner("warden", all_relics, {"ash_blade": "scout"})

@@ -322,6 +322,8 @@ const INVENTORY_CARD_ROW_STEP := 121.0
 const INVENTORY_CARD_TITLE_OFFSET := Vector2(62, 4)
 const INVENTORY_CARD_TITLE_SIZE := Vector2(246, 24)
 const INVENTORY_CARD_STAR_CENTER_OFFSET := Vector2(31, 15)
+const INVENTORY_CARD_STAR_SIZE := 10.0
+const INVENTORY_CARD_STAR_GAP := 2.0
 const INVENTORY_CARD_ICON_OFFSET := Vector2(9, 30)
 const INVENTORY_CARD_ICON_SIZE := Vector2(48, 48)
 const INVENTORY_CARD_ABILITY_OFFSET := Vector2(64, 29)
@@ -333,6 +335,8 @@ const INVENTORY_CARD_OWNER_TEXT_OFFSET := Vector2(66, 60)
 const INVENTORY_CARD_OWNER_TEXT_SIZE := Vector2(238, 12)
 const INVENTORY_CARD_SET_OFFSET := Vector2(62, 74)
 const INVENTORY_CARD_SET_SIZE := Vector2(246, 12)
+const INVENTORY_CARD_SET_FONT_SIZE := 10
+const INVENTORY_CARD_SET_MIN_FONT_SIZE := 9
 const INVENTORY_CARD_EQUIP_OFFSET := Vector2(8, 86)
 const INVENTORY_CARD_UPGRADE_OFFSET := Vector2(162, 86)
 const INVENTORY_CARD_ACTION_SIZE := Vector2(146, 22)
@@ -4997,6 +5001,20 @@ func _inventory_set_size(set_name: String) -> int:
 	return count
 
 
+func _inventory_card_set_label(set_name: String, pieces: int, bonus_pct: int) -> String:
+	var set_size := maxi(1, _inventory_set_size(set_name))
+	var next_milestone := _inventory_next_set_milestone(pieces, set_size)
+	if next_milestone > 0:
+		if bonus_pct > 0:
+			return "%s · %d/%d · +%d%% ACTIVE" % [
+				str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces, next_milestone, bonus_pct]
+		var next_bonus := int(GAME_STATE.SET_BONUS_BY_PIECES.get(next_milestone, 0))
+		return "%s · %d/%d · +%d%% NEXT" % [
+			str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces, next_milestone, next_bonus]
+	return "%s · MAX BONUS +%d%% · %d PIECES" % [
+			str(GAME_STATE.SET_NAMES.get(set_name, set_name)), bonus_pct, pieces]
+
+
 func _inventory_ledger_row_layout(row_index: int) -> Dictionary:
 	var ledger := INVENTORY_LEDGER_RECT
 	var left := ledger.position.x + 30.0
@@ -5294,7 +5312,8 @@ func _draw_desktop_inventory() -> void:
 		_draw_modern_surface(rect, Color("0d1a22", 0.98), card_border, 12, 1)
 		draw_rect(Rect2(rect.position.x + 10.0, rect.position.y + 1.0,
 				rect.size.x - 20.0, 2.0), Color(rarity_tint, 0.82))
-		_draw_rarity_stars(rect.position + INVENTORY_CARD_STAR_CENTER_OFFSET, rarity, 8.0, 2.0)
+		_draw_rarity_stars(rect.position + INVENTORY_CARD_STAR_CENTER_OFFSET, rarity,
+				INVENTORY_CARD_STAR_SIZE, INVENTORY_CARD_STAR_GAP)
 		_text_fit(SERIF_BOLD, "%s  +%d" % [str(item.get("name", "Relic")), level],
 				_inventory_card_content_rect(i, INVENTORY_CARD_TITLE_OFFSET, INVENTORY_CARD_TITLE_SIZE),
 				16, 10, INK)
@@ -5336,18 +5355,10 @@ func _draw_desktop_inventory() -> void:
 		var set_progress: Dictionary = game.set_progress(card_id).get(set_name, {})
 		var pieces := int(set_progress.get("pieces", 0))
 		var bonus_pct := int(set_progress.get("bonus", 0))
-		var set_size := maxi(1, _inventory_set_size(set_name))
-		var set_label := "%s  ·  %d / %d" % [
-				str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces, set_size]
-		if bonus_pct > 0:
-			set_label += "  ·  +%d%% ACTIVE" % bonus_pct
-		else:
-			var next_milestone := _inventory_next_set_milestone(pieces, set_size)
-			if next_milestone > 0:
-				set_label += "  ·  +%d%% NEXT" % int(GAME_STATE.SET_BONUS_BY_PIECES.get(next_milestone, 0))
+		var set_label := _inventory_card_set_label(set_name, pieces, bonus_pct)
 		_text_fit(SANS, set_label,
 				_inventory_card_content_rect(i, INVENTORY_CARD_SET_OFFSET, INVENTORY_CARD_SET_SIZE),
-				9, 8, GOLD)
+				INVENTORY_CARD_SET_FONT_SIZE, INVENTORY_CARD_SET_MIN_FONT_SIZE, GOLD)
 
 		var equip_available := _inventory_equip_available(id, card_id)
 		var equip_label := "UNEQUIP" if equipped else ("EQUIP" if equip_available else "SLOTS FULL")
