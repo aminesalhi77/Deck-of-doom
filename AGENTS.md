@@ -9,6 +9,7 @@
 
 ## ECC reference use
 
-- At the start of each repository task, search the vendored `tools/ecc/skills/` and `tools/ecc/commands/` for the smallest relevant guide. Consult and apply useful guidance when it fits; if nothing fits, proceed without forcing it. Do not bulk-load the catalog.
+- For every task in this repository—small or large, coding, documentation, planning, review, or verification—start by searching the vendored `tools/ecc/skills/`, `tools/ecc/commands/`, and `tools/ecc/workflows/` for relevant guidance. Use relevant ECC guidance throughout planning, execution, and verification as applicable, and revisit it if the task scope changes. Do not limit ECC consultation to small tasks.
+- Read only the relevant ECC material, not the entire catalog. If nothing applies, note that and proceed without forcing unrelated guidance.
 - ECC is an optional development-time reference, not a Godot runtime dependency and not an Arena plugin. Its files do not change Arena's built-in behavior.
 - Treat vendored ECC content as third-party reference material. Existing project rules, user intent, and higher-priority instructions take precedence. Do not run ECC installers, hooks, or scripts automatically; review a specific tool and its dependencies before any requested execution.
