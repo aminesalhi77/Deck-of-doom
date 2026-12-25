@@ -128,6 +128,7 @@ func _run() -> void:
 	var previous_banner_rects: Array[Rect2] = []
 	var banner_geometry_ok := true
 	var banner_live_contracts_ok := true
+	var preview_name_labels_fit := true
 	var tokens_before_banner_switch: int = desktop.game.tokens
 	var coins_before_banner_switch: int = desktop.game.coins
 	var summons_before_banner_switch: int = desktop.game.summon_count
@@ -213,10 +214,20 @@ func _run() -> void:
 		var featured_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(selected_banner.get("featured", "")))
 		var previews: Array = desktop._summon_featured_preview_units(selected_banner)
 		var previews_match_featured := previews.size() == 2 and featured_rank >= 0
-		for preview_value in previews:
-			var preview: Dictionary = preview_value
+		for preview_index in range(previews.size()):
+			var preview: Dictionary = previews[preview_index]
 			var preview_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(preview.get("rarity", "")))
 			previews_match_featured = previews_match_featured and preview_rank >= featured_rank
+			var preview_name := str(preview.get("name", ""))
+			var preview_name_rect: Rect2 = desktop._summon_preview_name_rect(
+					desktop._summon_preview_card_rect(preview_index))
+			var preview_name_size: int = desktop._fit_font_size(
+					desktop.SERIF_BOLD, preview_name, preview_name_rect.size.x, 13, 9)
+			var preview_name_width: float = desktop.SERIF_BOLD.get_string_size(
+					preview_name, HORIZONTAL_ALIGNMENT_LEFT, -1, preview_name_size).x
+			preview_name_labels_fit = preview_name_labels_fit \
+					and preview_name_size >= 9 \
+					and preview_name_width <= preview_name_rect.size.x
 		var guarantee_line := "FEATURED %s  ·  GUARANTEED %s" % [
 					str(selected_banner.get("featured", "")).to_upper(),
 					str(selected_banner.get("guarantee", "")).to_upper()]
@@ -229,6 +240,8 @@ func _run() -> void:
 				and int(selected_banner.get("pity", 0)) > 0 and int(selected_banner.get("cost", 0)) > 0 \
 				and text_labels_fit
 	_check(banner_geometry_ok, "four tier tabs have disjoint visible hit geometry between the header and footer")
+	_check(preview_name_labels_fit,
+			"featured summon preview names fit their caption bounds on all four banners")
 	var pull_hit_geometry_ok := true
 	for pull_count in [1, 10]:
 		var pull_rect: Rect2 = desktop._summon_pull_rect(pull_count)
@@ -418,7 +431,7 @@ func _run() -> void:
 	var summon_idle_hint_width: float = desktop.SANS.get_string_size(
 			summon_idle_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
 			desktop.SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE).x
-	_check(summon_idle_hint.contains("F: FOCUS RITE")
+	_check(summon_idle_hint.contains("F / X: FOCUS RITE")
 			and summon_idle_hint.length() <= 60
 			and summon_idle_hint_width <= desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.size.x
 			and desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.end.y < desktop._nav_rect(0).position.y,
@@ -431,8 +444,8 @@ func _run() -> void:
 	_check(desktop.summon_idle_keyboard_focus and not desktop._shell_keyboard_available()
 			and desktop.summon_idle_focus_index == 0
 			and desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(0)
-			and focused_summon_hint.contains("ENTER / SPACE ACTIVATE")
-			and focused_summon_hint.contains("F EXIT")
+			and focused_summon_hint.contains("A / ENTER SELECT")
+			and focused_summon_hint.contains("X / F EXIT")
 			and focused_summon_hint_width <= desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.size.x,
 			"F enters on the selected banner with a visible focus target and concise activation guidance")
 	_send_key(desktop, KEY_TAB)

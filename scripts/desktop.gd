@@ -313,10 +313,29 @@ const STORE_SUPPLIES_RECT := Rect2(1415, 330, 475, 300)
 const STORE_BACK_RECT := Rect2(860, 700, 400, 56)
 const STORE_NOTICE_RECT := Rect2(500, 790, 1100, 24)
 const TOWN_NOTICE_RECT := Rect2(305, 926, 1545, 20)
-const INVENTORY_PAGE_SIZE := 3
+const INVENTORY_PAGE_SIZE := 12
+const INVENTORY_GRID_COLUMNS := 3
 const INVENTORY_CARD_ORIGIN := Vector2(210, 372)
-const INVENTORY_CARD_SIZE := Vector2(316, 488)
+const INVENTORY_CARD_SIZE := Vector2(316, 112)
 const INVENTORY_CARD_STEP := 344.0
+const INVENTORY_CARD_ROW_STEP := 121.0
+const INVENTORY_CARD_TITLE_OFFSET := Vector2(62, 4)
+const INVENTORY_CARD_TITLE_SIZE := Vector2(246, 24)
+const INVENTORY_CARD_STAR_CENTER_OFFSET := Vector2(31, 15)
+const INVENTORY_CARD_ICON_OFFSET := Vector2(9, 30)
+const INVENTORY_CARD_ICON_SIZE := Vector2(48, 48)
+const INVENTORY_CARD_ABILITY_OFFSET := Vector2(64, 29)
+const INVENTORY_CARD_BONUS_OFFSET := Vector2(64, 44)
+const INVENTORY_CARD_INFO_SIZE := Vector2(244, 14)
+const INVENTORY_CARD_OWNER_OFFSET := Vector2(62, 59)
+const INVENTORY_CARD_OWNER_SIZE := Vector2(246, 14)
+const INVENTORY_CARD_OWNER_TEXT_OFFSET := Vector2(66, 60)
+const INVENTORY_CARD_OWNER_TEXT_SIZE := Vector2(238, 12)
+const INVENTORY_CARD_SET_OFFSET := Vector2(62, 74)
+const INVENTORY_CARD_SET_SIZE := Vector2(246, 12)
+const INVENTORY_CARD_EQUIP_OFFSET := Vector2(8, 86)
+const INVENTORY_CARD_UPGRADE_OFFSET := Vector2(162, 86)
+const INVENTORY_CARD_ACTION_SIZE := Vector2(146, 22)
 const INVENTORY_LEDGER_RECT := Rect2(1245, 372, 735, 488)
 const INVENTORY_LEDGER_ICONS := ["inventory", "forge", "upgrade", "gold"]
 const INVENTORY_HEADER_LEFT := 210.0
@@ -364,6 +383,22 @@ const SPARRING_INFO_FOCUS_COUNT := 2
 const RESULTS_CONTINUE_RECT := Rect2(940, 800, 300, 56)
 const RESULTS_KEYBOARD_HINT_RECT := Rect2(880, 864, 420, 18)
 const BATTLE_KEYBOARD_HINT_RECT := Rect2(950, 474, 280, 30)
+const BATTLE_GUIDE_BODY_RECT := Rect2(650, 373, 620, 28)
+const BATTLE_GUIDE_BODY_LINE_STEP := 36.0
+const BATTLE_GUIDE_FIRST_HINT_RECT := Rect2(650, 754, 620, 18)
+const BATTLE_GUIDE_SECOND_HINT_RECT := Rect2(650, 776, 620, 18)
+const BATTLE_GUIDE_RULES := [
+	"HP is the only stat: it is both damage and health.",
+	"Press one of your cards, then press an enemy card to strike.",
+	"MELEE: contact — each side loses the opponent's pre-hit HP.",
+	"RANGED: free shot, the attacker takes nothing back.",
+	"FROZEN cards cannot act and cannot counter a melee hit.",
+	"Six cards fight per side; three reserves wait behind them.",
+	"When a card falls, a RANDOM reserve card fills its place.",
+	"Fire and poison: 2 damage at turn start for 2 turns each.",
+	"Lightning suppresses passives for 2 turns; matching elements are immune.",
+	"Wipe the enemy side to win. Lose every card and it is defeat."
+]
 
 # The two illustrated World pages fill the map field beneath the shared header
 # and above the persistent navigation rail; the atlas scroll remains continuous.
@@ -511,6 +546,17 @@ var battle_keyboard_last_player_slot := -1
 # Deck screen state
 var deck_filter := "all"
 var deck_page := 0
+var deck_keyboard_focus := false
+var deck_focus_index := 0
+var deck_focus_return_valid := false
+var deck_focus_return_index := 0
+var deck_focus_return_key := ""
+var controller_axis_x := 0.0
+var controller_axis_y := 0.0
+var controller_axis_direction := KEY_NONE
+var controller_repeat_direction := KEY_NONE
+var controller_repeat_source := ""
+var controller_repeat_timer := 0.0
 # Card info window (BDe CardInfoPopUp + SkillInfoPopUp + ArtifactInfoPopUp).
 var card_info_open := false
 var card_info_id := ""
@@ -781,6 +827,7 @@ const DECK_COLL_PAGE_BACK_RECT := Rect2(1400, 160, 36, 28)
 const DECK_COLL_PAGE_NEXT_RECT := Rect2(1442, 160, 36, 28)
 const DECK_VIEW_ARTIFACTS_RECT := Rect2(1090, 804, 150, 34)
 const DECK_VIEW_CAMPAIGN_RECT := Rect2(1256, 804, 262, 34)
+const DECK_KEYBOARD_HINT_RECT := Rect2(202, 936, 1320, 18)
 const COLL_ORIGIN := Vector2(202, 266)
 const COLL_CARD := Vector2(200, 246)
 const COLL_GAP := 14.0
@@ -1003,6 +1050,7 @@ func _finish_opening_intro() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_controller_update_repeat(delta)
 	_poll_async_textures()
 	if opening_intro_active:
 		_process_opening_intro(delta)
@@ -1625,6 +1673,7 @@ func _shell_keyboard_available() -> bool:
 			and not (modal == "summon" and (summon_pool_open or summon_phase != "idle" \
 				or summon_idle_keyboard_focus)) \
 			and not (modal == "inventory" and inventory_keyboard_focus) \
+			and not (modal == "deck" and deck_keyboard_focus) \
 			and not (modal == "sparring" and (sparring_info >= 0 or sparring_pick >= 0))
 
 
@@ -1797,7 +1846,7 @@ func _draw_desktop_navigation() -> void:
 	if shell_keyboard_focus and shell_focus_index == SHELL_FOCUS_AUDIO:
 		_draw_modern_surface(AUDIO_SETTINGS_BUTTON.grow(4.0), Color(0, 0, 0, 0), Color(TEAL, 0.96), 20, 2)
 	if _shell_keyboard_available():
-		_text(SANS, "TAB / SHIFT-TAB FOCUS  ·  ENTER OPEN", SHELL_KEYBOARD_HINT_RECT,
+		_text(SANS, "TAB / D-PAD NAVIGATE  ·  ENTER / A OPEN", SHELL_KEYBOARD_HINT_RECT,
 				9, Color("98aab0"), HORIZONTAL_ALIGNMENT_CENTER)
 	if desktop_message != "":
 		_text_fit(SANS, desktop_message, Rect2(1600, 959, 270, 18), 10, 8, INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1849,7 +1898,7 @@ func _draw_more_menu() -> void:
 		else:
 			_text(SANS, "›", Rect2(rect.end.x - 38, rect.position.y + 14, 24, 25), 18, TEAL,
 					HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "UP / DOWN SELECT  ·  ENTER OPEN",
+	_text(SANS, "D-PAD / UP-DOWN SELECT  ·  ENTER / A OPEN  ·  ESC / B CLOSE",
 			Rect2(MORE_MENU_PANEL.position.x + 20.0, MORE_MENU_PANEL.end.y - 32.0,
 					MORE_MENU_PANEL.size.x - 40.0, 18.0), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -1939,7 +1988,7 @@ func _draw_audio_settings() -> void:
 	_draw_button(AUDIO_TEST_BUTTON, "PREVIEW A SOUND", false)
 	_draw_button(AUDIO_DONE_BUTTON, "DONE", true)
 	_draw_audio_keyboard_focus()
-	_text(SANS, "TAB / UP-DOWN FOCUS  ·  LEFT/RIGHT ADJUST  ·  ENTER SELECT  ·  ESC CLOSE",
+	_text(SANS, "TAB / D-PAD FOCUS  ·  LEFT/RIGHT ADJUST  ·  ENTER / A SELECT  ·  ESC / B CLOSE",
 			Rect2(AUDIO_SETTINGS_PANEL.position.x + 20.0, AUDIO_SETTINGS_PANEL.end.y - 26.0,
 					AUDIO_SETTINGS_PANEL.size.x - 40.0, 14.0), 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -3558,6 +3607,176 @@ func _deck_attack_filter_rect(index: int) -> Rect2:
 			DECK_FILTER_CHIP_SIZE)
 
 
+func _deck_keyboard_focus_targets() -> Array[Dictionary]:
+	var targets: Array[Dictionary] = []
+	if modal != "deck" or card_info_open:
+		return targets
+	for slot in range(mini(8, _deck_lineup().size())):
+		var unit: Dictionary = _deck_lineup()[slot]
+		targets.append({
+			"key": "lineup:%s" % str(unit.get("id", "")),
+			"kind": "lineup_card",
+			"rect": _deck_grid_rect(slot),
+			"slot": slot,
+			"id": str(unit.get("id", "")),
+		})
+	var collection := _deck_filtered_units()
+	var page_count := _deck_page_count(collection)
+	deck_page = clampi(deck_page, 0, page_count - 1)
+	var page_start := deck_page * COLL_PAGE
+	var visible_count := mini(COLL_PAGE, maxi(0, collection.size() - page_start))
+	for slot in range(visible_count):
+		var unit: Dictionary = collection[page_start + slot]
+		targets.append({
+			"key": "collection:%s" % str(unit.get("id", "")),
+			"kind": "collection_card",
+			"rect": _deck_coll_rect(slot),
+			"slot": slot,
+			"id": str(unit.get("id", "")),
+		})
+	for index in range(3):
+		targets.append({
+			"key": "kind:%d" % index,
+			"kind": "kind_filter",
+			"rect": _deck_kind_filter_rect(index),
+			"index": index,
+		})
+		targets.append({
+			"key": "attack:%d" % index,
+			"kind": "attack_filter",
+			"rect": _deck_attack_filter_rect(index),
+			"index": index,
+		})
+	if deck_page > 0:
+		targets.append({
+			"key": "page:previous",
+			"kind": "page_previous",
+			"rect": DECK_COLL_PAGE_BACK_RECT,
+		})
+	if deck_page < page_count - 1:
+		targets.append({
+			"key": "page:next",
+			"kind": "page_next",
+			"rect": DECK_COLL_PAGE_NEXT_RECT,
+		})
+	targets.append({
+		"key": "view:artifacts",
+		"kind": "view_artifacts",
+		"rect": DECK_VIEW_ARTIFACTS_RECT,
+	})
+	targets.append({
+		"key": "view:campaign",
+		"kind": "view_campaign",
+		"rect": DECK_VIEW_CAMPAIGN_RECT,
+	})
+	return targets
+
+
+func _deck_keyboard_focus_begin() -> void:
+	var targets := _deck_keyboard_focus_targets()
+	if targets.is_empty():
+		deck_keyboard_focus = false
+		deck_focus_index = 0
+		return
+	shell_keyboard_focus = false
+	shell_focus_return_valid = false
+	deck_keyboard_focus = true
+	deck_focus_index = 0
+	deck_focus_return_valid = false
+
+
+func _deck_keyboard_focus_move(direction: int) -> void:
+	var targets := _deck_keyboard_focus_targets()
+	if targets.is_empty():
+		deck_keyboard_focus = false
+		deck_focus_index = 0
+		return
+	deck_focus_index = posmod(deck_focus_index + direction, targets.size())
+
+
+func _deck_keyboard_focus_restore(target_key: String, fallback_index: int) -> void:
+	if modal != "deck" or card_info_open:
+		deck_keyboard_focus = false
+		deck_focus_index = 0
+		return
+	var targets := _deck_keyboard_focus_targets()
+	if targets.is_empty():
+		deck_keyboard_focus = false
+		deck_focus_index = 0
+		return
+	deck_focus_index = clampi(fallback_index, 0, targets.size() - 1)
+	for index in range(targets.size()):
+		if str(targets[index].get("key", "")) == target_key:
+			deck_focus_index = index
+			break
+	deck_keyboard_focus = true
+
+
+func _deck_restore_keyboard_focus_after_detail() -> void:
+	if not deck_focus_return_valid:
+		return
+	var return_key := deck_focus_return_key
+	var return_index := deck_focus_return_index
+	deck_focus_return_valid = false
+	deck_focus_return_key = ""
+	_deck_keyboard_focus_restore(return_key, return_index)
+
+
+func _deck_keyboard_focus_activate() -> void:
+	var targets := _deck_keyboard_focus_targets()
+	if targets.is_empty():
+		deck_keyboard_focus = false
+		deck_focus_index = 0
+		return
+	deck_focus_index = clampi(deck_focus_index, 0, targets.size() - 1)
+	var target: Dictionary = targets[deck_focus_index]
+	var target_key := str(target.get("key", ""))
+	var target_rect: Rect2 = target.get("rect", Rect2())
+	var target_kind := str(target.get("kind", ""))
+	var previous_index := deck_focus_index
+	if target_kind in ["lineup_card", "collection_card"]:
+		deck_focus_return_valid = true
+		deck_focus_return_index = previous_index
+		deck_focus_return_key = target_key
+		_desktop_deck_click(target_rect.get_center())
+		if card_info_open:
+			deck_keyboard_focus = false
+			card_info_keyboard_focus = false
+			card_info_focus_index = 0
+		else:
+			deck_focus_return_valid = false
+			deck_focus_return_key = ""
+			_deck_keyboard_focus_restore(target_key, previous_index)
+		return
+	_desktop_deck_click(target_rect.get_center())
+	if modal == "deck":
+		_deck_keyboard_focus_restore(target_key, previous_index)
+
+
+func _deck_keyboard_focus_rect() -> Rect2:
+	var targets := _deck_keyboard_focus_targets()
+	if targets.is_empty():
+		return Rect2()
+	deck_focus_index = clampi(deck_focus_index, 0, targets.size() - 1)
+	return targets[deck_focus_index].get("rect", Rect2())
+
+
+func _deck_keyboard_hint_copy() -> String:
+	if deck_keyboard_focus:
+		return "D-PAD / ARROWS / TAB MOVE  ·  A / ENTER SELECT  ·  X / F EXIT"
+	return "F / CONTROLLER X: FOCUS FORMATION, COLLECTION AND FILTERS"
+
+
+func _draw_deck_keyboard_focus() -> void:
+	if not deck_keyboard_focus:
+		return
+	var focus_rect := _deck_keyboard_focus_rect()
+	if focus_rect.size.x <= 0.0 or focus_rect.size.y <= 0.0:
+		return
+	draw_rect(focus_rect.grow(5.0), Color("071119", 0.96), false, 4.0)
+	draw_rect(focus_rect.grow(3.0), Color(TEAL, 0.98), false, 2.0)
+
+
 # --- Card info window (pass-11 A): details, skill, equipment, upgrade ------
 # Black Deck CardInfoPopUp / SkillInfoPopUp / ArtifactUpgradeWindow concepts,
 # re-skinned: click a card -> window, click skill/relic -> info sub-popup.
@@ -4028,7 +4247,7 @@ func _draw_card_info_window() -> void:
 	else:
 		_text(SANS, "NOT IN LINEUP  \u00b7  %d / 8 SELECTED" % game.selected.size(), Rect2(776, 742, 758, 18), 13, MUTED)
 		_draw_button(_ci_lineup_add(), "ADD TO LINEUP", true)
-	_text_fit(SANS, "TAB / SHIFT-TAB FOCUS  ·  ENTER SELECT  ·  ESC BACK",
+	_text_fit(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A SELECT  ·  ESC / B BACK",
 			Rect2(372, 894, 360, 18), 9, 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if notice != "":
 		_text_fit(SANS, notice, Rect2(760, 894, 790, 20), 12, 9, Color("e6ad94"))
@@ -4085,7 +4304,7 @@ func _draw_card_info_skill() -> void:
 	_text(SANS, "PASSIVE SLOTS  " + pips + "   ·   EQUIPMENT FILLS THEM", Rect2(box.position.x + 40, box.position.y + 404, 760, 18), 12, TEAL)
 	if sname == "NONE":
 		_text(SANS, "This card relies on relics for extra power.", Rect2(box.position.x + 40, box.position.y + 448, 760, 18), 12, MUTED)
-	_text_fit(SANS, "TAB / SHIFT-TAB FOCUS  ·  ENTER SELECT  ·  ESC BACK",
+	_text_fit(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A SELECT  ·  ESC / B BACK",
 			Rect2(box.position.x + 40, box.end.y - 26.0, 760, 16), 9, 8, MUTED,
 			HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -4147,7 +4366,7 @@ func _draw_card_info_artifact() -> void:
 		_text(SANS, "COST %d COINS  \u00b7  YOU HOLD %d" % [cost, game.coins], Rect2(box.position.x + 40, box.position.y + 528, 760, 18), 12, GOLD if afford else Color("e6ad94"))
 	else:
 		_text(SANS, "THIS RELIC IS AT MAXIMUM LEVEL", Rect2(box.position.x + 40, box.position.y + 528, 760, 18), 12, MUTED)
-	_text_fit(SANS, "TAB / SHIFT-TAB FOCUS  ·  ENTER SELECT  ·  ESC BACK",
+	_text_fit(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A SELECT  ·  ESC / B BACK",
 			Rect2(box.position.x + 40, box.end.y - 26.0, 760, 16), 9, 8, MUTED,
 			HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -4446,9 +4665,13 @@ func _draw_desktop_deck() -> void:
 					rect.size.x - 12.0, 16.0), 9, 8, Color("91a2a8"), HORIZONTAL_ALIGNMENT_CENTER)
 		_deck_pop(pushed)
 
-	if notice != "":
-		_text_fit(SANS, notice, Rect2(202, 938, 1320, 24), 12, 9, Color("e6ad94"),
+	if notice != "" and not deck_keyboard_focus:
+		_text_fit(SANS, notice, DECK_KEYBOARD_HINT_RECT, 12, 9, Color("e6ad94"),
 				HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_text_fit(SANS, _deck_keyboard_hint_copy(), DECK_KEYBOARD_HINT_RECT,
+				10, 8, Color("aebfc5"), HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_deck_keyboard_focus()
 
 func _deck_grid_earlier_rect(rect: Rect2) -> Rect2:
 	return Rect2(rect.position + Vector2(102.0, 4.0), Vector2(18.0, 18.0))
@@ -4662,16 +4885,25 @@ func _inventory_page_count(relic_count: int) -> int:
 
 
 func _inventory_card_rect(index: int) -> Rect2:
-	var origin := INVENTORY_CARD_ORIGIN + Vector2(float(index) * INVENTORY_CARD_STEP, 0.0)
+	var column := posmod(index, INVENTORY_GRID_COLUMNS)
+	var row := int(floor(float(index) / float(INVENTORY_GRID_COLUMNS)))
+	var origin := INVENTORY_CARD_ORIGIN + Vector2(
+			float(column) * INVENTORY_CARD_STEP,
+			float(row) * INVENTORY_CARD_ROW_STEP
+	)
 	return Rect2(origin, INVENTORY_CARD_SIZE)
 
 
+func _inventory_card_content_rect(index: int, offset: Vector2, size: Vector2) -> Rect2:
+	return Rect2(_inventory_card_rect(index).position + offset, size)
+
+
 func _inventory_equip_rect(index: int) -> Rect2:
-	return Rect2(_inventory_card_rect(index).position + Vector2(18, 355), Vector2(280, 50))
+	return _inventory_card_content_rect(index, INVENTORY_CARD_EQUIP_OFFSET, INVENTORY_CARD_ACTION_SIZE)
 
 
 func _inventory_upgrade_rect(index: int) -> Rect2:
-	return Rect2(_inventory_card_rect(index).position + Vector2(18, 417), Vector2(280, 50))
+	return _inventory_card_content_rect(index, INVENTORY_CARD_UPGRADE_OFFSET, INVENTORY_CARD_ACTION_SIZE)
 
 
 func _inventory_equip_available(relic_id: String, card_id: String) -> bool:
@@ -4991,8 +5223,8 @@ func _inventory_keyboard_focus_activate() -> void:
 
 func _inventory_keyboard_hint_copy() -> String:
 	if inventory_keyboard_focus:
-		return "TAB / ARROWS MOVE  ·  ENTER / SPACE ACTIVATE  ·  F EXIT"
-	return "F: FOCUS LOADOUT  ·  TAB / ARROWS MOVE AFTER F"
+		return "D-PAD / ARROWS MOVE  ·  A / ENTER SELECT  ·  X / F EXIT"
+	return "F / X: FOCUS LOADOUT  ·  TAB / D-PAD TO NAVIGATE"
 
 
 func _draw_desktop_inventory() -> void:
@@ -5037,7 +5269,11 @@ func _draw_desktop_inventory() -> void:
 	var page_end := mini(page_start + INVENTORY_PAGE_SIZE, relics.size())
 	var page_relics: Array = relics.slice(page_start, page_end)
 	if page_relics.is_empty():
-		var empty_collection := Rect2(INVENTORY_CARD_ORIGIN, Vector2(1020.0, INVENTORY_CARD_SIZE.y))
+		var inventory_grid_size := Vector2(
+				float(INVENTORY_GRID_COLUMNS - 1) * INVENTORY_CARD_STEP + INVENTORY_CARD_SIZE.x,
+				INVENTORY_LEDGER_RECT.size.y
+		)
+		var empty_collection := Rect2(INVENTORY_CARD_ORIGIN, inventory_grid_size)
 		_draw_modern_surface(empty_collection, Color("0b171f", 0.86), Color("758992", 0.38), 16, 1)
 		_text(SERIF_BOLD, "NO RELICS RECOVERED",
 				Rect2(empty_collection.position.x + 40.0, empty_collection.position.y + 190.0,
@@ -5055,18 +5291,19 @@ func _draw_desktop_inventory() -> void:
 		var rarity := str(item.get("rarity", "common"))
 		var rarity_tint: Color = RARITY_COLORS.get(rarity, GOLD)
 		var card_border := Color(TEAL, 0.82) if equipped else (Color(GOLD, 0.58) if owner != "" else Color(rarity_tint, 0.48))
-		_draw_modern_surface(rect, Color("0d1a22", 0.98), card_border, 14, 1)
-		draw_rect(Rect2(rect.position.x + 16.0, rect.position.y + 1.0,
-				rect.size.x - 32.0, 3.0), Color(rarity_tint, 0.80))
-		_draw_rarity_stars(Vector2(rect.get_center().x, rect.position.y + 18.0), rarity, 18.0, 3.0)
-		var icon_rect := Rect2(rect.position + Vector2(88.0, 39.0), Vector2(140.0, 145.0))
-		_draw_modern_surface(icon_rect.grow(10.0), Color("09151c", 0.88), Color(rarity_tint, 0.46), 12, 1)
-		draw_texture_rect(_relic_icon(id, ICONS["forge"]), icon_rect, false)
-		var nameplate := Rect2(rect.position.x + 12.0, rect.position.y + 187.0, rect.size.x - 24.0, 50.0)
-		_draw_modern_surface(nameplate, Color("14242d", 0.98), Color(rarity_tint, 0.48), 10, 1)
+		_draw_modern_surface(rect, Color("0d1a22", 0.98), card_border, 12, 1)
+		draw_rect(Rect2(rect.position.x + 10.0, rect.position.y + 1.0,
+				rect.size.x - 20.0, 2.0), Color(rarity_tint, 0.82))
+		_draw_rarity_stars(rect.position + INVENTORY_CARD_STAR_CENTER_OFFSET, rarity, 8.0, 2.0)
 		_text_fit(SERIF_BOLD, "%s  +%d" % [str(item.get("name", "Relic")), level],
-				Rect2(nameplate.position.x + 8.0, nameplate.position.y + 7.0,
-						nameplate.size.x - 16.0, 34.0), 20, 12, INK, HORIZONTAL_ALIGNMENT_CENTER)
+				_inventory_card_content_rect(i, INVENTORY_CARD_TITLE_OFFSET, INVENTORY_CARD_TITLE_SIZE),
+				16, 10, INK)
+
+		var icon_rect := _inventory_card_content_rect(
+				i, INVENTORY_CARD_ICON_OFFSET, INVENTORY_CARD_ICON_SIZE)
+		_draw_modern_surface(icon_rect.grow(3.0), Color("09151c", 0.88), Color(rarity_tint, 0.46), 8, 1)
+		draw_texture_rect(_relic_icon(id, ICONS["forge"]), icon_rect, false)
+
 		var bonus := ""
 		if int(item.get("flat", 0)) > 0:
 			bonus = "+%d STRENGTH" % (int(item["flat"]) + level)
@@ -5074,21 +5311,27 @@ func _draw_desktop_inventory() -> void:
 			bonus = "+%d%% BASE STRENGTH" % (int(item["percent"]) + 5 * level)
 		else:
 			bonus = game.artifact_effect_label(item, level)
-		_text_fit(SANS, "%s  ·  %s" % [str(item.get("ability", "")), bonus],
-				Rect2(rect.position.x + 14.0, rect.position.y + 244.0, rect.size.x - 28.0, 20.0),
-				13, 10, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+		_text_fit(SANS, str(item.get("ability", "")),
+				_inventory_card_content_rect(i, INVENTORY_CARD_ABILITY_OFFSET, INVENTORY_CARD_INFO_SIZE),
+				11, 9, TEAL)
+		_text_fit(SANS, bonus,
+				_inventory_card_content_rect(i, INVENTORY_CARD_BONUS_OFFSET, INVENTORY_CARD_INFO_SIZE),
+				11, 9, INK)
+
 		var owner_label := "UNEQUIPPED"
 		if owner != "":
 			var owner_name := str(game.card_by_id(owner).get("name", "Unknown")).to_upper()
 			owner_label = "EQUIPPED: " + owner_name
-		var owner_badge := Rect2(rect.position.x + 14.0, rect.position.y + 268.0, rect.size.x - 28.0, 22.0)
+		var owner_badge := _inventory_card_content_rect(
+				i, INVENTORY_CARD_OWNER_OFFSET, INVENTORY_CARD_OWNER_SIZE)
 		var owner_badge_fill := Color("14343a", 0.92) if equipped else Color("101d25", 0.92)
 		var owner_badge_border := Color(TEAL, 0.60) if equipped else (Color(GOLD, 0.44) if owner != "" else Color("70838c", 0.30))
-		_draw_modern_surface(owner_badge, owner_badge_fill, owner_badge_border, 8, 1)
+		_draw_modern_surface(owner_badge, owner_badge_fill, owner_badge_border, 7, 1)
 		var owner_badge_color := Color("a0ded8") if equipped else (Color("dfc68e") if owner != "" else MUTED)
 		_text_fit(SANS, owner_label,
-				Rect2(owner_badge.position.x + 4.0, owner_badge.position.y + 3.0, owner_badge.size.x - 8.0, 16.0),
-				11, 9, owner_badge_color, HORIZONTAL_ALIGNMENT_CENTER)
+				_inventory_card_content_rect(i, INVENTORY_CARD_OWNER_TEXT_OFFSET, INVENTORY_CARD_OWNER_TEXT_SIZE),
+				10, 8, owner_badge_color, HORIZONTAL_ALIGNMENT_CENTER)
+
 		var set_name := str(item.get("set", ""))
 		var set_progress: Dictionary = game.set_progress(card_id).get(set_name, {})
 		var pieces := int(set_progress.get("pieces", 0))
@@ -5097,21 +5340,15 @@ func _draw_desktop_inventory() -> void:
 		var set_label := "%s  ·  %d / %d" % [
 				str(GAME_STATE.SET_NAMES.get(set_name, set_name)), pieces, set_size]
 		if bonus_pct > 0:
-			set_label += "  ·  +%d%%" % bonus_pct
+			set_label += "  ·  +%d%% ACTIVE" % bonus_pct
+		else:
+			var next_milestone := _inventory_next_set_milestone(pieces, set_size)
+			if next_milestone > 0:
+				set_label += "  ·  +%d%% NEXT" % int(GAME_STATE.SET_BONUS_BY_PIECES.get(next_milestone, 0))
 		_text_fit(SANS, set_label,
-				Rect2(rect.position.x + 14.0, rect.position.y + 296.0, rect.size.x - 28.0, 18.0),
-				11, 9, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		var set_ability := str(game.set_ability_label(set_name, pieces))
-		if set_ability != "":
-			_text_fit(SANS, set_ability,
-					Rect2(rect.position.x + 14.0, rect.position.y + 316.0, rect.size.x - 28.0, 16.0),
-					10, 8, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-		var set_track := Rect2(rect.position.x + 34.0, rect.position.y + 340.0, rect.size.x - 68.0, 4.0)
-		draw_rect(set_track, Color("081318"))
-		var set_fill := Rect2(set_track.position,
-				Vector2(set_track.size.x * clampf(float(pieces) / float(set_size), 0.0, 1.0), set_track.size.y))
-		if pieces > 0:
-			draw_rect(set_fill, TEAL)
+				_inventory_card_content_rect(i, INVENTORY_CARD_SET_OFFSET, INVENTORY_CARD_SET_SIZE),
+				9, 8, GOLD)
+
 		var equip_available := _inventory_equip_available(id, card_id)
 		var equip_label := "UNEQUIP" if equipped else ("EQUIP" if equip_available else "SLOTS FULL")
 		_draw_button(_inventory_equip_rect(i), equip_label, not equipped and equip_available)
@@ -5120,7 +5357,6 @@ func _draw_desktop_inventory() -> void:
 		var upgrade_label := "MAX LEVEL" if cost < 0 else ("UPGRADE  ·  %d COINS" % cost
 				if upgrade_available else "NEED %d COINS" % cost)
 		_draw_button(_inventory_upgrade_rect(i), upgrade_label, upgrade_available)
-
 	_draw_inventory_ledger(relics, card_id)
 	_draw_modern_surface(INVENTORY_FOOTER, Color("101e27", 0.97), Color("7e939b", 0.48), 14, 1)
 	draw_texture_rect(ICONS["gold"], Rect2(230.0, 902.0, 36.0, 36.0), false)
@@ -5214,23 +5450,23 @@ func _battle_keyboard_hint_copy() -> Dictionary:
 	if battle.result != "":
 		if battle_reward_pending:
 			return {
-				"first": "REWARD SAVE PENDING  ·  ENTER / SPACE RETRY",
-				"second": "ESC OPENS THE STAY / LEAVE CHOICE",
+				"first": "REWARD SAVE PENDING  ·  ENTER / A RETRY",
+				"second": "ESC / B OPENS THE STAY / LEAVE CHOICE",
 			}
-		return {"first": "BATTLE COMPLETE", "second": "REVIEW THE RESULT SUMMARY"}
+		return {"first": "BATTLE COMPLETE", "second": "ENTER / A RETURNS TO THE ROUTE"}
 	if battle_keyboard_focus and battle.selected >= 0:
 		return {
-			"first": "LEGAL TARGET  ·  ENTER / SPACE STRIKE",
-			"second": "BACKSPACE CHANGE ATTACKER  ·  B EXIT",
+			"first": "LEGAL TARGET  ·  ENTER / A STRIKE",
+			"second": "BACKSPACE CHANGE ATTACKER  ·  Y EXIT  ·  B RETREAT",
 		}
 	if battle_keyboard_focus:
 		return {
-			"first": "ENTER / SPACE READY ATTACKER",
-			"second": "ARROWS / TAB MOVE  ·  B EXIT",
+			"first": "ENTER / A READY ATTACKER",
+			"second": "D-PAD / ARROWS / TAB MOVE  ·  Y EXIT",
 		}
 	return {
 		"first": "MOUSE: SELECT ATTACKER, THEN TARGET",
-		"second": "B: KEYBOARD FOCUS  ·  ARROWS / TAB",
+		"second": "B / Y FOCUS  ·  D-PAD MOVE  ·  B / ESC RETREAT",
 	}
 
 
@@ -5477,7 +5713,7 @@ func _draw_desktop_town() -> void:
 		_draw_tab(_town_tab_rect(t), tabs[t], town_tab == t)
 	if town_keyboard_focus:
 		draw_rect(_town_tab_focus_rect().grow(3.0), Color(TEAL, 0.96), false, 1.5)
-	_text(SANS, "TAB / ARROWS FOCUS  ·  ENTER SELECT", Rect2(890, 309, 500, 18), 9, MUTED)
+	_text(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A SELECT", Rect2(890, 309, 500, 18), 9, MUTED)
 	if town_tab == 0:
 		_draw_town_services()
 	elif town_tab == 1:
@@ -7242,7 +7478,7 @@ func _draw_retreat_confirmation() -> void:
 	_draw_button(RETREAT_LEAVE_BUTTON, "LEAVE" if battle_reward_pending else "RETREAT", true)
 	if retreat_keyboard_focus:
 		draw_rect(_retreat_focus_rect().grow(4.0), Color(TEAL, 0.92), false, 1.5)
-	_text(SANS, "TAB / LEFT-RIGHT SELECT  ·  ENTER CONFIRM  ·  ESC CANCEL",
+	_text(SANS, "TAB / D-PAD SELECT  ·  ENTER / A CONFIRM  ·  ESC / B CANCEL",
 			Rect2(650, 635, 620, 18), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _battle_return_route() -> String:
@@ -7251,6 +7487,7 @@ func _battle_return_route() -> String:
 	return "arena" if battle_arena_tier >= 0 else "campaign"
 
 func _navigate(destination: String) -> void:
+	_controller_clear_navigation()
 	battle_keyboard_focus = false
 	battle_keyboard_focus_slot = -1
 	history_open = false
@@ -7271,6 +7508,11 @@ func _navigate(destination: String) -> void:
 	summon_idle_focus_index = 0
 	inventory_keyboard_focus = false
 	inventory_focus_index = 0
+	deck_keyboard_focus = false
+	deck_focus_index = 0
+	deck_focus_return_valid = false
+	deck_focus_return_index = 0
+	deck_focus_return_key = ""
 	more_menu_open = false
 	more_menu_keyboard_focus = false
 	more_menu_focus_index = 0
@@ -7361,6 +7603,155 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == active_touch:
 		_desktop_move(event.position)
 		accept_event()
+
+func _controller_uses_local_navigation() -> bool:
+	return audio_settings_open or confirm_retreat or results_open or history_open \
+			or battle_guide_open or card_info_open or more_menu_open \
+			or (modal == "deck" and deck_keyboard_focus) \
+			or (modal == "inventory" and inventory_keyboard_focus) \
+			or (modal == "summon" and (summon_pool_open or summon_phase != "idle" \
+				or summon_idle_keyboard_focus)) \
+			or (modal == "battle" and battle_keyboard_focus) \
+			or modal == "town" \
+			or (modal == "sparring" and (sparring_info >= 0 or sparring_pick >= 0))
+
+
+func _controller_button_keycode(button_index: int) -> int:
+	match button_index:
+		JOY_BUTTON_A:
+			return KEY_ENTER
+		JOY_BUTTON_B, JOY_BUTTON_BACK:
+			return KEY_ESCAPE
+		JOY_BUTTON_X:
+			if modal in ["deck", "inventory", "summon"]:
+				return KEY_F
+			return KEY_SPACE
+		JOY_BUTTON_Y:
+			return KEY_B if modal == "battle" else KEY_TAB
+		JOY_BUTTON_START, JOY_BUTTON_RIGHT_SHOULDER:
+			return KEY_TAB
+		JOY_BUTTON_LEFT_SHOULDER:
+			return KEY_TAB
+	return KEY_NONE
+
+
+func _controller_button_shifted(button_index: int) -> bool:
+	return button_index == JOY_BUTTON_LEFT_SHOULDER
+
+
+func _controller_direction_for_button(button_index: int) -> int:
+	match button_index:
+		JOY_BUTTON_DPAD_UP:
+			return KEY_UP
+		JOY_BUTTON_DPAD_DOWN:
+			return KEY_DOWN
+		JOY_BUTTON_DPAD_LEFT:
+			return KEY_LEFT
+		JOY_BUTTON_DPAD_RIGHT:
+			return KEY_RIGHT
+	return KEY_NONE
+
+
+func _controller_dispatch_key(keycode: int, shift_pressed: bool = false) -> void:
+	var key_event := InputEventKey.new()
+	key_event.keycode = keycode
+	key_event.pressed = true
+	key_event.shift_pressed = shift_pressed
+	_unhandled_key_input(key_event)
+
+
+func _controller_dispatch_direction(direction_key: int) -> void:
+	if not _controller_uses_local_navigation() and _shell_keyboard_available():
+		_controller_dispatch_key(KEY_TAB, direction_key in [KEY_LEFT, KEY_UP])
+		return
+	var mapped_key := direction_key
+	if more_menu_open or (results_open and modal == "battle") or (history_open and modal == "battle"):
+		if direction_key in [KEY_LEFT, KEY_UP]:
+			mapped_key = KEY_UP
+		else:
+			mapped_key = KEY_DOWN
+	_controller_dispatch_key(mapped_key)
+
+
+func _controller_axis_direction_key() -> int:
+	if maxf(absf(controller_axis_x), absf(controller_axis_y)) < 0.45:
+		return KEY_NONE
+	if absf(controller_axis_x) >= absf(controller_axis_y):
+		return KEY_LEFT if controller_axis_x < 0.0 else KEY_RIGHT
+	return KEY_UP if controller_axis_y < 0.0 else KEY_DOWN
+
+
+func _controller_set_repeat_direction(direction_key: int, source: String) -> void:
+	controller_repeat_direction = direction_key
+	controller_repeat_source = source
+	controller_repeat_timer = 0.34
+	_controller_dispatch_direction(direction_key)
+
+
+func _controller_clear_repeat_direction(source: String) -> void:
+	if controller_repeat_source != source:
+		return
+	controller_repeat_direction = KEY_NONE
+	controller_repeat_source = ""
+	controller_repeat_timer = 0.0
+
+
+func _controller_clear_navigation() -> void:
+	controller_axis_x = 0.0
+	controller_axis_y = 0.0
+	controller_axis_direction = KEY_NONE
+	controller_repeat_direction = KEY_NONE
+	controller_repeat_source = ""
+	controller_repeat_timer = 0.0
+
+
+func _controller_update_repeat(delta: float) -> void:
+	if controller_repeat_direction == KEY_NONE:
+		return
+	controller_repeat_timer -= delta
+	if controller_repeat_timer > 0.0:
+		return
+	_controller_dispatch_direction(controller_repeat_direction)
+	controller_repeat_timer = 0.13
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		var direction_key := _controller_direction_for_button(event.button_index)
+		if direction_key != KEY_NONE:
+			var direction_source := "button:%d:%d" % [event.device, event.button_index]
+			if event.pressed:
+				_controller_set_repeat_direction(direction_key, direction_source)
+			else:
+				_controller_clear_repeat_direction(direction_source)
+			get_viewport().set_input_as_handled()
+			return
+		if not event.pressed:
+			return
+		var keycode := _controller_button_keycode(event.button_index)
+		if keycode == KEY_NONE:
+			return
+		_controller_dispatch_key(keycode, _controller_button_shifted(event.button_index))
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventJoypadMotion:
+		return
+	if event.axis == JOY_AXIS_LEFT_X:
+		controller_axis_x = event.axis_value
+	elif event.axis == JOY_AXIS_LEFT_Y:
+		controller_axis_y = event.axis_value
+	else:
+		return
+	var axis_direction := _controller_axis_direction_key()
+	if axis_direction != controller_axis_direction:
+		controller_axis_direction = axis_direction
+		var axis_source := "axis:%d" % event.device
+		if axis_direction == KEY_NONE:
+			_controller_clear_repeat_direction(axis_source)
+		else:
+			_controller_set_repeat_direction(axis_direction, axis_source)
+	get_viewport().set_input_as_handled()
+
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -7453,7 +7844,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if battle_guide_open and modal == "battle":
-		if event.keycode in [KEY_ESCAPE, KEY_F1]:
+		if event.keycode in [KEY_ESCAPE, KEY_F1, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			battle_guide_open = false
 		queue_redraw()
 		get_viewport().set_input_as_handled()
@@ -7482,6 +7873,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					card_info_open = false
 					card_info_keyboard_focus = false
 					card_info_focus_return_valid = false
+					_deck_restore_keyboard_focus_after_detail()
 			KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 				var card_direction := -1 if event.shift_pressed or event.keycode in [KEY_LEFT, KEY_UP] else 1
 				_card_info_move_focus(card_direction)
@@ -7497,6 +7889,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				more_menu_keyboard_focus = false
 				more_menu_focus_index = 0
 				_shell_restore_return_focus()
+			KEY_TAB:
+				var menu_direction := -1 if event.shift_pressed else 1
+				if not more_menu_keyboard_focus:
+					more_menu_keyboard_focus = true
+					more_menu_focus_index = 0 if menu_direction > 0 else 3
+				else:
+					more_menu_focus_index = posmod(more_menu_focus_index + menu_direction, 4)
 			KEY_DOWN:
 				if not more_menu_keyboard_focus:
 					more_menu_keyboard_focus = true
@@ -7627,6 +8026,32 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
+	if modal == "deck" and event.keycode == KEY_F:
+		if deck_keyboard_focus:
+			deck_keyboard_focus = false
+			deck_focus_index = 0
+			deck_focus_return_valid = false
+			deck_focus_return_key = ""
+		else:
+			_deck_keyboard_focus_begin()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if modal == "deck" and deck_keyboard_focus \
+			and event.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN,
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		match event.keycode:
+			KEY_TAB:
+				_deck_keyboard_focus_move(-1 if event.shift_pressed else 1)
+			KEY_LEFT, KEY_UP:
+				_deck_keyboard_focus_move(-1)
+			KEY_RIGHT, KEY_DOWN:
+				_deck_keyboard_focus_move(1)
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_deck_keyboard_focus_activate()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if modal == "inventory" and event.keycode == KEY_F:
 		if inventory_keyboard_focus:
 			inventory_keyboard_focus = false
@@ -7751,9 +8176,14 @@ func _clear_keyboard_focus_for_pointer() -> void:
 	summon_results_keyboard_focus = false
 	summon_idle_keyboard_focus = false
 	inventory_keyboard_focus = false
+	deck_keyboard_focus = false
+	deck_focus_index = 0
+	deck_focus_return_valid = false
+	deck_focus_return_key = ""
 
 
 func _desktop_down(pos: Vector2) -> void:
+	_controller_clear_navigation()
 	_clear_keyboard_focus_for_pointer()
 	press_pos = pos
 	last_pos = pos
@@ -8783,6 +9213,7 @@ func _card_info_activate_focus() -> void:
 	elif not card_info_open:
 		card_info_keyboard_focus = false
 		card_info_focus_return_valid = false
+		_deck_restore_keyboard_focus_after_detail()
 	queue_redraw()
 
 
@@ -9103,23 +9534,17 @@ func _draw_battle_guide() -> void:
 	_draw_escape_hint(panel, _hg_close())
 	_text(SERIF_BOLD, "How battle works", Rect2(650, 292, 560, 35), 24, INK)
 	draw_line(Vector2(650, 345), Vector2(1270, 345), Color(GOLD, 0.35), 1)
-	var lines := [
-		"HP is the only stat: it is both damage and health.",
-		"Press one of your cards, then press an enemy card to strike.",
-		"MELEE: contact — each side loses the opponent's pre-hit HP.",
-		"RANGED: free shot, the attacker takes nothing back.",
-		"FROZEN cards cannot act and cannot counter a melee hit.",
-		"Six cards fight per side; three reserves wait behind them.",
-		"When a card falls, a RANDOM reserve card fills its place.",
-		"Fire and poison: 2 damage at turn start for 2 turns each.",
-		"Lightning suppresses passives for 2 turns; matching elements are immune.",
-		"Wipe the enemy side to win. Lose every card and it is defeat."
-	]
-	for i in range(lines.size()):
-		_text(SANS, lines[i], Rect2(650, 373 + i * 42, 620, 28), 13, INK)
-	_text_fit(SANS, "CLICK: SELECT  ·  CLICK ENEMY: STRIKE  ·  B: KEYBOARD  ·  H: HISTORY",
-			Rect2(650, 770, 620, 20), 11, 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_button(Rect2(790, 825, 340, 55), "CLOSE  [F1]", false)
+	for i in range(BATTLE_GUIDE_RULES.size()):
+		var rule_rect := Rect2(
+				BATTLE_GUIDE_BODY_RECT.position + Vector2(0.0, float(i) * BATTLE_GUIDE_BODY_LINE_STEP),
+				BATTLE_GUIDE_BODY_RECT.size
+		)
+		_text(SANS, str(BATTLE_GUIDE_RULES[i]), rule_rect, 13, INK)
+	_text_fit(SANS, "MOUSE: CLICK SELECT / STRIKE  ·  KEYBOARD B / PAD Y FOCUS  ·  H HISTORY",
+			BATTLE_GUIDE_FIRST_HINT_RECT, 10, 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SANS, "D-PAD / ARROWS MOVE  ·  ENTER / PAD A SELECT OR CLOSE  ·  ESC / PAD B BACK",
+			BATTLE_GUIDE_SECOND_HINT_RECT, 10, 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_button(Rect2(790, 825, 340, 55), "CLOSE  [ENTER / F1]", false)
 
 # --- Summon presentation ------------------------------------------------------
 # The transaction commits inside game_state before any of this runs; these
@@ -9407,6 +9832,19 @@ func _summon_reference_rect(screen_rect: Rect2) -> Rect2:
 	)
 
 
+func _summon_preview_card_rect(index: int) -> Rect2:
+	var reference_rect := Rect2(1174, 168, 132, 166)
+	if index == 1:
+		reference_rect = Rect2(1174, 399, 136, 181)
+	return _summon_reference_rect(reference_rect)
+
+
+func _summon_preview_name_rect(card_rect: Rect2) -> Rect2:
+	# Keep titles inside the ornate frame corners drawn over the caption.
+	return Rect2(card_rect.position.x + 28.0, card_rect.end.y - 47.0,
+			card_rect.size.x - 56.0, 20.0)
+
+
 func _summon_pull_rect(count: int) -> Rect2:
 	var reference_rect: Rect2 = SUMMON_PULL_TEN_REFERENCE_RECT if count >= 10 else SUMMON_PULL_ONE_REFERENCE_RECT
 	return _summon_reference_rect(reference_rect)
@@ -9455,9 +9893,9 @@ func _draw_desktop_summon() -> void:
 	_draw_summon_ritual()
 	var previews := _summon_featured_preview_units(selected)
 	if not previews.is_empty():
-		_draw_summon_preview_card(previews[0], _summon_reference_rect(Rect2(1174, 168, 132, 166)))
+		_draw_summon_preview_card(previews[0], _summon_preview_card_rect(0))
 	if previews.size() > 1:
-		_draw_summon_preview_card(previews[1], _summon_reference_rect(Rect2(1174, 399, 136, 181)))
+		_draw_summon_preview_card(previews[1], _summon_preview_card_rect(1))
 	_draw_summon_pity_dial(selected)
 
 	var rate_labels := PackedStringArray()
@@ -9503,7 +9941,7 @@ func _draw_desktop_summon() -> void:
 		_draw_summon_vault(selected)
 		if summon_pool_keyboard_focus:
 			draw_rect(SUMMON_POOL_CLOSE_RECT.grow(4.0), Color(TEAL, 0.96), false, 1.5)
-		_text(SANS, "TAB / ARROWS FOCUS  ·  ENTER CLOSE  ·  ESC BACK",
+		_text(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A CLOSE  ·  ESC / B BACK",
 				SUMMON_POOL_KEYBOARD_HINT_RECT, SUMMON_POOL_HINT_FONT_SIZE, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if summon_phase == "reveal":
 		_draw_summon_overlay()
@@ -9752,9 +10190,8 @@ func _draw_summon_preview_card(unit: Dictionary, rect: Rect2) -> void:
 			rect.position.y + rect.size.y * 0.69, rect.size.x - 10.0,
 			rect.size.y * 0.27)
 	draw_rect(caption, Color("07141b", 0.90))
-	_text(SERIF_BOLD, str(unit.get("name", "")),
-			Rect2(rect.position.x + 7.0, rect.end.y - 47.0, rect.size.x - 14.0, 20.0),
-			13, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SERIF_BOLD, str(unit.get("name", "")),
+			_summon_preview_name_rect(rect), 13, 9, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "%s  ·  %d STR" % [rarity.to_upper(), int(game.modified_card(unit).get("strength", 0))],
 			Rect2(rect.position.x + 7.0, rect.end.y - 27.0, rect.size.x - 14.0, 14.0),
 			9, glow, HORIZONTAL_ALIGNMENT_CENTER)
@@ -9848,8 +10285,8 @@ func _summon_idle_focus_activate() -> void:
 
 func _summon_idle_keyboard_hint_copy() -> String:
 	if summon_idle_keyboard_focus:
-		return "TAB / ARROWS MOVE  ·  ENTER / SPACE ACTIVATE  ·  F EXIT"
-	return "F: FOCUS RITE  ·  TAB / ARROWS MOVE AFTER F"
+		return "D-PAD / ARROWS / TAB MOVE  ·  A / ENTER SELECT  ·  X / F EXIT"
+	return "F / X: FOCUS RITE  ·  TAB / D-PAD TO NAVIGATE"
 
 
 func _draw_summon_ritual() -> void:
@@ -10839,7 +11276,7 @@ func _draw_sparring_info() -> void:
 	_draw_button(_sp_info_closebtn(), "CLOSE", true)
 	if sparring_info_keyboard_focus:
 		draw_rect(_sparring_info_focus_rect().grow(4.0), Color(TEAL, 0.92), false, 1.5)
-	_text(SANS, "TAB / ARROWS FOCUS  ·  ENTER SELECT  ·  ESC BACK",
+	_text(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A SELECT  ·  ESC / B BACK",
 			Rect2(box.position.x + 40.0, box.end.y - 28.0, box.size.x - 80.0, 18.0),
 			9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -10955,7 +11392,7 @@ func _draw_sparring_picker() -> void:
 		units.size(), units.size() - busy_count, busy_count
 	]
 	_text(SANS, picker_summary, Rect2(660, 350, 800, 18), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "TAB / ARROWS FOCUS  ·  ENTER SELECT  ·  ESC BACK",
+	_text(SANS, "TAB / D-PAD FOCUS  ·  ENTER / A SELECT  ·  ESC / B BACK",
 			SPARRING_PICKER_KEYBOARD_HINT_RECT, 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var page_count := _sparring_picker_page_count(units.size())
 	sparring_picker_page = clampi(sparring_picker_page, 0, page_count - 1)

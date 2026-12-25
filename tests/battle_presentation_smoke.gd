@@ -90,6 +90,7 @@ func _run() -> void:
 	desktop.game.reduced_motion = true
 	_check_reduced_ability_cue(desktop)
 	_check_battle_result_language(desktop)
+	_check_battle_guide_layout(desktop)
 
 	if failures == 0:
 		print("Battle presentation smoke tests passed")
@@ -445,6 +446,24 @@ func _check_ability_cues(desktop) -> void:
 		)
 
 
+func _check_battle_guide_layout(desktop) -> void:
+	var body_rect: Rect2 = desktop.BATTLE_GUIDE_BODY_RECT
+	var rules: Array = desktop.BATTLE_GUIDE_RULES
+	var final_rule_bottom: float = body_rect.position.y \
+			+ float(rules.size() - 1) * desktop.BATTLE_GUIDE_BODY_LINE_STEP \
+			+ body_rect.size.y
+	var first_hint: Rect2 = desktop.BATTLE_GUIDE_FIRST_HINT_RECT
+	var second_hint: Rect2 = desktop.BATTLE_GUIDE_SECOND_HINT_RECT
+	_check(
+		final_rule_bottom <= first_hint.position.y,
+		"Battle field-guide rules leave a gap before the controller/mouse hints"
+	)
+	_check(
+		first_hint.position.y + first_hint.size.y <= second_hint.position.y,
+		"Battle field-guide instruction hints do not overlap"
+	)
+
+
 func _check_battle_result_language(desktop) -> void:
 	var saved_result: String = desktop.battle.result
 	var saved_selection: int = desktop.battle.selected
@@ -470,7 +489,7 @@ func _check_battle_result_language(desktop) -> void:
 					and not hint_line.is_empty() \
 					and hint_width <= desktop.BATTLE_KEYBOARD_HINT_RECT.size.x
 	_check(str(hint_idle.get("first", "")).contains("MOUSE")
-			and str(hint_idle.get("second", "")).contains("B: KEYBOARD FOCUS")
+			and str(hint_idle.get("second", "")).contains("B / Y FOCUS")
 			and str(hint_attacker.get("first", "")).contains("READY ATTACKER")
 			and str(hint_target.get("first", "")).contains("LEGAL TARGET")
 			and str(hint_reward_retry.get("first", "")).contains("REWARD SAVE PENDING")
