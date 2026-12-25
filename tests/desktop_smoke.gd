@@ -1596,8 +1596,16 @@ func _run() -> void:
 		)
 		var inventory_title_rect: Rect2 = desktop._inventory_card_content_rect(
 				inventory_slot, desktop.INVENTORY_CARD_TITLE_OFFSET, desktop.INVENTORY_CARD_TITLE_SIZE)
+		var inventory_star_size: float = float(desktop.INVENTORY_CARD_STAR_SIZE)
+		var inventory_star_gap: float = float(desktop.INVENTORY_CARD_STAR_GAP)
+		var inventory_star_row_width := inventory_star_size * float(GAME.RARITY_ORDER.size()) \
+				+ inventory_star_gap * float(GAME.RARITY_ORDER.size() - 1)
+		var inventory_star_center: Vector2 = desktop.INVENTORY_CARD_STAR_CENTER_OFFSET
 		var inventory_star_rect := Rect2(
-				inventory_card_rect.position + Vector2(7.0, 11.0), Vector2(48.0, 8.0))
+				inventory_card_rect.position + Vector2(
+						inventory_star_center.x - inventory_star_row_width * 0.5 - 1.0,
+						inventory_star_center.y - inventory_star_size * 0.5 - 1.0),
+				Vector2(inventory_star_row_width + 2.0, inventory_star_size + 2.0))
 		var inventory_icon_rect: Rect2 = desktop._inventory_card_content_rect(
 				inventory_slot, desktop.INVENTORY_CARD_ICON_OFFSET, desktop.INVENTORY_CARD_ICON_SIZE)
 		var inventory_ability_rect: Rect2 = desktop._inventory_card_content_rect(
@@ -1638,6 +1646,24 @@ func _run() -> void:
 			inventory_geometry_ok = inventory_geometry_ok and not previous_inventory_card.intersects(inventory_card_rect)
 	_check(inventory_geometry_ok,
 			"12 compact relic cards, their labels and actions fit a four-row grid beside the ledger and above navigation")
+	var inventory_set_copy_ok: bool = desktop.INVENTORY_CARD_SET_FONT_SIZE >= 10 \
+			and desktop.INVENTORY_CARD_SET_MIN_FONT_SIZE >= 9
+	for set_name_value in GAME.SET_NAMES.keys():
+		var set_name := str(set_name_value)
+		var set_size: int = desktop._inventory_set_size(set_name)
+		for pieces in range(set_size + 1):
+			var bonus_pct := 0
+			for milestone in [2, 3, 4]:
+				if int(milestone) <= pieces and int(milestone) <= set_size:
+					bonus_pct = int(GAME.SET_BONUS_BY_PIECES.get(int(milestone), 0))
+			var set_label: String = desktop._inventory_card_set_label(set_name, pieces, bonus_pct)
+			var label_width: float = desktop.SANS.get_string_size(
+					set_label, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					desktop.INVENTORY_CARD_SET_MIN_FONT_SIZE).x
+			inventory_set_copy_ok = inventory_set_copy_ok \
+					and label_width <= desktop.INVENTORY_CARD_SET_SIZE.x
+	_check(inventory_set_copy_ok,
+			"all live set-progress labels fit the compact card at the 9-pixel design-size floor")
 	var inventory_cost_label := "UPGRADE  ·  1250 COINS"
 	var inventory_cost_button: Rect2 = desktop._inventory_upgrade_rect(0)
 	var inventory_cost_font_size: int = desktop._fit_font_size(
