@@ -242,6 +242,7 @@ const TEX_ORNATE_PANEL = preload("res://assets/ui/kit/ornate-panel-9.png")
 const RELIC_ICON_DIR := "res://assets/production/equipment/"
 const WORLD_WILDS = preload("res://assets/production/world/wilds-panel.png")
 const WORLD_SETTLEMENT = preload("res://assets/production/world/settlement-leading-fade.png")
+const WORLD_ATLAS_STAGE = preload("res://scripts/world_atlas_stage.gd")
 const OPENING_SETTLEMENT = preload("res://assets/production/world/settlement-panel.png")
 const OPENING_WIND = preload("res://assets/production/intro/ash-wind.png")
 const OPENING_SIGIL = preload("res://assets/production/intro/road-sigil.png")
@@ -767,6 +768,10 @@ var results_reduced_settled := false
 var results_reward_audio_played := false
 var town_viewport: SubViewport = null
 var town_medallion_spin: Node3D = null
+# Desktop World uses a lazy-rendered procedural 3D atlas below its 2D controls.
+var world_atlas_viewport: SubViewport = null
+var world_atlas_stage: Node = null
+var _world_atlas_last_scroll := -1.0
 # Arena screen: circuit totem viewport.
 var arena_viewport: SubViewport = null
 var arena_totem_spin: Node3D = null
@@ -1061,6 +1066,8 @@ func _process(delta: float) -> void:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _is_interactive(get_local_mouse_position()) else Control.CURSOR_ARROW
 		queue_redraw()
 		return
+	if modal == "" and world_atlas_viewport == null:
+		_build_world_atlas_viewport()
 	if fx != null:
 		position = fx.shake_offset()
 	_coin_roll(delta)
@@ -1073,6 +1080,7 @@ func _process(delta: float) -> void:
 	_expire_battle_fx_state()
 	_update_nav_slab(delta)
 	_update_bg_pan(delta)
+	_update_world_atlas_motion()
 	_update_results(delta)
 	_update_town(delta)
 	_update_arena(delta)
@@ -1149,6 +1157,9 @@ func _transition_to(destination: String) -> void:
 
 func _ensure_page_viewport(destination: String) -> void:
 	match destination:
+		"":
+			if world_atlas_viewport == null:
+				_build_world_atlas_viewport()
 		"summon":
 			if summon_viewport == null:
 				_build_summon_portal_viewport()
@@ -1164,6 +1175,44 @@ func _ensure_page_viewport(destination: String) -> void:
 		"shop":
 			if shop_tab == "relics" and shop_showcases.is_empty():
 				_build_shop_showcases()
+
+
+func _build_world_atlas_viewport() -> void:
+	if world_atlas_viewport != null:
+		return
+	# Keep the diorama lazy like the other destination viewports: it is built
+	# only after the opening sequence or when the player returns to World.
+	world_atlas_viewport = SubViewport.new()
+	world_atlas_viewport.name = "WorldAtlasViewport"
+	world_atlas_viewport.size = Vector2i(1600, 694)
+	world_atlas_viewport.own_world_3d = true
+	world_atlas_viewport.transparent_bg = false
+	world_atlas_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	world_atlas_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	add_child(world_atlas_viewport)
+	world_atlas_stage = WORLD_ATLAS_STAGE.new()
+	world_atlas_stage.name = "WorldAtlasStage"
+	world_atlas_viewport.add_child(world_atlas_stage)
+	world_atlas_stage.call("set_world_scroll", world_offset / 720.0)
+	world_atlas_stage.call("set_reduced_motion", game.reduced_motion)
+	world_atlas_stage.call("set_active", false)
+	_world_atlas_last_scroll = world_offset / 720.0
+	_viewport_sync_key = ""
+
+
+func _update_world_atlas_motion() -> void:
+	if world_atlas_stage == null or world_atlas_viewport == null:
+		return
+	var scroll := clampf(world_offset / 720.0, 0.0, 1.0)
+	if is_equal_approx(scroll, _world_atlas_last_scroll):
+		return
+	world_atlas_stage.call("set_world_scroll", scroll)
+	if game.reduced_motion and modal == "":
+		# UPDATE_ONCE stays set as a property after its one render; toggle through
+		# Disabled to re-arm a still frame when the player pans the world map.
+		world_atlas_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		world_atlas_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_world_atlas_last_scroll = scroll
 
 
 func _set_viewport_update(viewport: SubViewport, active: bool, animated: bool, rearm_once: bool = false) -> void:
@@ -1190,6 +1239,13 @@ func _sync_viewport_updates() -> void:
 	var rearm_static: bool = game.reduced_motion
 	_set_viewport_update(summon_viewport, modal == "summon", modal == "summon" and not game.reduced_motion, rearm_static)
 	_set_viewport_update(battle_arena, modal == "battle", modal == "battle" and not game.reduced_motion, rearm_static)
+	var world_active := modal == ""
+	_set_viewport_update(world_atlas_viewport, world_active, world_active and not game.reduced_motion, rearm_static)
+	if world_atlas_stage != null:
+		world_atlas_stage.call("set_active", world_active)
+		world_atlas_stage.call("set_reduced_motion", game.reduced_motion)
+		world_atlas_stage.call("set_world_scroll", clampf(world_offset / 720.0, 0.0, 1.0))
+		_world_atlas_last_scroll = clampf(world_offset / 720.0, 0.0, 1.0)
 	var town_active := modal == "town" and town_tab == 1
 	_set_viewport_update(town_viewport, town_active, town_active and not game.reduced_motion, rearm_static)
 	_set_viewport_update(arena_viewport, modal == "arena", modal == "arena" and not game.reduced_motion, rearm_static)
@@ -1207,10 +1263,10 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1920, 1080), Color("0a141a"))
 	if fx != null:
 		fx.set_sheen(Rect2(), null, false)
-	# Background texture remains separate from the two interactive world pages.
-	# Original wilds art grounds every page; the portrait-era concept textures
-	# (which carried foreign UI labels) are no longer displayed on PC.
-	draw_texture_rect_region(WORLD_WILDS, Rect2(0, 96, 1920, 862), Rect2(0, 130, 1376, 590), Color(0.19, 0.22, 0.23, 0.30))
+	# Preserve the painted backdrop on every destination page. The World hub
+	# fills its map band with the separate live 3D atlas below, never a screenshot.
+	if modal != "":
+		draw_texture_rect_region(WORLD_WILDS, Rect2(0, 96, 1920, 862), Rect2(0, 130, 1376, 590), Color(0.19, 0.22, 0.23, 0.30))
 	_draw_desktop_header()
 	# Directional wipe + content offset: screens travel as one connected
 	# world (oil-ui echo rule), backdrop pan rides along via bg_pan.
@@ -2224,26 +2280,18 @@ func _draw_world_page_indicator() -> void:
 			rect, 10, Color("d4dddc"), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_desktop_world() -> void:
-	_draw_world_segment(WORLD_WILDS, 0)
-	_draw_world_segment(WORLD_SETTLEMENT, 1)
-	_draw_water_glints()
-	draw_rect(WORLD_VIEW, Color(0.015, 0.025, 0.035, 0.22))
-	var atmosphere := _world_atmosphere_state()
-	# The source crop travels far enough to reveal the cloud shapes without
-	# running outside the texture bounds. A broad lower bank adds parallax depth.
-	var cloud_size := WORLD_CLOUDS.get_size()
-	var cloud_source := Rect2(112.0 + atmosphere.x, 0, 800.0, cloud_size.y)
-	draw_texture_rect_region(WORLD_CLOUDS, WORLD_VIEW, cloud_source, Color(1, 1, 1, 0.25))
-	var lower_motion := _world_atmosphere_state(_ambience_time() * 0.62 + 13.0, world_offset * 0.7)
-	var lower_bank := Rect2(WORLD_VIEW.position + Vector2(0, WORLD_VIEW.size.y * 0.60), Vector2(WORLD_VIEW.size.x, WORLD_VIEW.size.y * 0.32))
-	var lower_source := Rect2(112.0 + lower_motion.x, 0, 800.0, cloud_size.y)
-	draw_texture_rect_region(WORLD_CLOUDS, lower_bank, lower_source, Color(0.78, 0.86, 1.0, 0.12))
-	var rays_size := WORLD_RAYS.get_size()
-	var ray_source := Rect2(112.0 + atmosphere.y, 0, 800.0, rays_size.y)
-	draw_texture_rect_region(WORLD_RAYS, WORLD_VIEW, ray_source, Color(1, 1, 1, 0.23 * atmosphere.z))
-	_draw_world_wind()
-	_draw_world_lanterns()
-	_draw_world_embers()
+	var atlas_texture: Texture2D = null
+	if world_atlas_viewport != null:
+		atlas_texture = world_atlas_viewport.get_texture()
+	if atlas_texture != null:
+		draw_texture_rect(atlas_texture, WORLD_VIEW, false)
+	else:
+		# Loading fallback only; the normal desktop World presentation uses the
+		# generated 3D relief scene, not these 2D source plates.
+		_draw_world_segment(WORLD_WILDS, 0)
+		_draw_world_segment(WORLD_SETTLEMENT, 1)
+		_draw_world_lanterns()
+		_draw_water_glints()
 	_draw_world_routes()
 	for place in WORLD_PLACES:
 		var p: Vector2 = _world_marker_position(place)
