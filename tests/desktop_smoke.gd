@@ -14,6 +14,39 @@ func _send_key(desktop, keycode: Key, shift_pressed: bool = false) -> void:
 	event.shift_pressed = shift_pressed
 	desktop._unhandled_key_input(event)
 
+
+func _send_controller_button(desktop, button_index: int, pressed: bool = true) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button_index
+	event.pressed = pressed
+	desktop._unhandled_input(event)
+
+
+func _send_controller_axis(desktop, axis: int, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	desktop._unhandled_input(event)
+
+
+func _deck_focus_to_key(desktop, target_key: String) -> bool:
+	var targets: Array[Dictionary] = desktop._deck_keyboard_focus_targets()
+	if targets.is_empty() or not desktop.deck_keyboard_focus:
+		return false
+	var target_index := -1
+	for index in range(targets.size()):
+		if str(targets[index].get("key", "")) == target_key:
+			target_index = index
+			break
+	if target_index < 0:
+		return false
+	var current_index := clampi(desktop.deck_focus_index, 0, targets.size() - 1)
+	var forward_steps := posmod(target_index - current_index, targets.size())
+	for _step in range(forward_steps):
+		_send_key(desktop, KEY_TAB)
+	return desktop.deck_keyboard_focus and desktop.deck_focus_index == target_index
+
+
 func _run() -> void:
 	var desktop = load("res://scenes/desktop.tscn").instantiate()
 	root.add_child(desktop)
@@ -1283,10 +1316,26 @@ func _run() -> void:
 			+ desktop.PAGE_CENTER_OFFSET
 	var enemy_reserve_center: Vector2 = desktop._battle_reserve_icon_rect("enemy", 0).get_center() \
 			+ desktop.PAGE_CENTER_OFFSET
-	_check(battle_field_hitboxes_match and battle_reserve_clearance_ok
+	var battle_hint_copy: Dictionary = desktop._battle_keyboard_hint_copy()
+	var battle_hint_first_width: float = desktop.SANS.get_string_size(
+		str(battle_hint_copy.get("first", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var battle_hint_second_width: float = desktop.SANS.get_string_size(
+		str(battle_hint_copy.get("second", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var battle_keyboard_hint_fit: bool = (
+			desktop.BATTLE_KEYBOARD_HINT_RECT.end.y <= desktop.BATTLE_SECOND_ROW_Y
+			and desktop.BATTLE_KEYBOARD_HINT_RECT.position.x
+				> desktop._battle_slot_rect("player", 2).end.x
+			and desktop.BATTLE_KEYBOARD_HINT_RECT.end.x
+				< desktop._battle_slot_rect("enemy", 0).position.x
+			and battle_hint_first_width <= desktop.BATTLE_KEYBOARD_HINT_RECT.size.x
+			and battle_hint_second_width <= desktop.BATTLE_KEYBOARD_HINT_RECT.size.x
+			and str(battle_hint_copy.get("first", "")).contains("MOUSE")
+			and str(battle_hint_copy.get("second", "")).contains("B / Y FOCUS")
+	)
+	_check(battle_field_hitboxes_match and battle_reserve_clearance_ok and battle_keyboard_hint_fit
 			and not desktop._is_interactive(player_reserve_center)
 			and not desktop._is_interactive(enemy_reserve_center),
-			"field hitboxes align and reserve labels/icons stay below cards, above navigation, and display-only")
+			"field hitboxes align and reserve guidance stays centered between live cards above the footer")
 	desktop._desktop_click(Vector2(900, 723))
 	_check(desktop.battle_guide_open, "field guide opens")
 	var guide_history: int = desktop.battle.history.size()
@@ -1315,8 +1364,11 @@ func _run() -> void:
 	var empty_target_rng: int = desktop.battle.rng.state
 	var selected_attacker_hp: int = int(desktop.battle.player_card(0)["strength"])
 	desktop.battle.enemy_field[1] = null
+	var empty_target_not_interactive: bool = not desktop._is_interactive(Vector2(1500, 340))
+	_check(desktop._battle_target_is_legal(0) and not desktop._battle_target_is_legal(1),
+			"a readied attacker has explicit legal-target state only on a living enemy")
 	desktop._desktop_click(Vector2(1500, 340))
-	_check(desktop.battle.selected == 0
+	_check(empty_target_not_interactive and desktop.battle.selected == 0
 			and desktop.notice == "There is no card there."
 			and desktop.battle.history.size() == empty_target_history
 			and desktop.battle.rng.state == empty_target_rng
@@ -1326,6 +1378,58 @@ func _run() -> void:
 	desktop._desktop_click(Vector2(1240, 340))
 	_check(desktop.battle.selected == -1, "the legal strike clears the selection")
 	_check(desktop.battle.history.size() > guide_history, "attack events are kept in history")
+	var pointer_battle_model = desktop.battle
+	var keyboard_rng_state: int = desktop.game.rng.state
+	var keyboard_battle_model = load("res://scripts/battle.gd").new()
+	_check(keyboard_battle_model.start(desktop.game, 0), "isolated keyboard battle fixture starts")
+	desktop.battle = keyboard_battle_model
+	desktop.stage_index = 0
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
+	desktop.shell_keyboard_focus = false
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.shell_keyboard_focus and not desktop.battle_keyboard_focus,
+			"Tab still reaches persistent navigation before battlefield focus is requested")
+	_send_key(desktop, KEY_B)
+	_check(desktop.battle_keyboard_focus and not desktop.shell_keyboard_focus
+			and desktop.battle_keyboard_focus_side == "player"
+			and desktop.battle_keyboard_focus_slot == 0,
+			"B enters the field at the first live player card with a visible focus target")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop.battle_keyboard_focus_slot == 1,
+			"arrow navigation follows the player-card row")
+	var keyboard_history_before: int = desktop.battle.history.size()
+	var keyboard_target_card: Dictionary = desktop.battle.enemy_card(1)
+	var keyboard_enemy_before: int = int(keyboard_target_card.get("strength", 0))
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.battle.selected == 1 and desktop.battle_keyboard_focus_side == "enemy"
+			and desktop.battle_keyboard_focus_slot == 0
+			and desktop._battle_target_is_legal(0),
+			"Enter readies the focused attacker and moves focus to a legal enemy")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.battle_keyboard_focus_slot == 1,
+			"Tab cycles through living legal enemy targets while battlefield focus is active")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.battle.selected == -1 and desktop.battle.history.size() > keyboard_history_before
+			and int(keyboard_target_card.get("strength", 0)) < keyboard_enemy_before
+			and desktop.battle_keyboard_focus_side == "player",
+			"Enter commits the focused legal strike and returns focus to the next attacker step")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.battle.selected == 1 and desktop.battle_keyboard_focus_side == "enemy",
+			"keyboard flow can ready another live attacker without a pointer")
+	_send_key(desktop, KEY_BACKSPACE)
+	_check(desktop.battle.selected == -1 and desktop.battle_keyboard_focus_side == "player"
+			and desktop.battle_keyboard_focus_slot == 1,
+			"Backspace cancels target selection and returns to the previous attacker")
+	_send_key(desktop, KEY_B)
+	_check(not desktop.battle_keyboard_focus,
+			"B exits battlefield focus without changing combat state")
+	desktop.battle = pointer_battle_model
+	desktop.game.rng.state = keyboard_rng_state
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
+	desktop.shell_keyboard_focus = false
+	desktop.fx.clear_all()
 	desktop._desktop_click(Vector2(1020, 723))
 	_check(desktop.history_open, "battle history opens")
 	desktop._desktop_click(Vector2(1160, 840))
@@ -1430,13 +1534,17 @@ func _run() -> void:
 			and desktop._inventory_next_set_milestone(3, 4) == 4
 			and desktop._inventory_next_set_milestone(4, 4) == 0,
 			"set ledger milestones follow each live two-, three-, and four-piece bonus tier")
-	_check(desktop.INVENTORY_PAGE_SIZE == 3
+	_check(desktop.INVENTORY_PAGE_SIZE == 12 and desktop.INVENTORY_GRID_COLUMNS == 3
 			and desktop._inventory_page_count(0) == 1
 			and desktop._inventory_page_count(1) == 1
 			and desktop._inventory_page_count(3) == 1
-			and desktop._inventory_page_count(4) == 2
-			and desktop._inventory_page_count(5) == 2,
-			"inventory paging keeps a stable empty page and three reference-sized relic cards per page")
+			and desktop._inventory_page_count(12) == 1
+			and desktop._inventory_page_count(13) == 2
+			and desktop._inventory_page_count(24) == 2
+			and desktop._inventory_page_count(25) == 3
+			and desktop._inventory_page_count(70) == 6
+			and desktop._inventory_page_count(73) == 7,
+			"inventory paging keeps a stable empty page and shows a 3-by-4 relic grid")
 	var equip_screen_center: Vector2 = (
 		desktop._inventory_equip_rect(0).get_center() + desktop.PAGE_CENTER_OFFSET
 	)
@@ -1469,38 +1577,78 @@ func _run() -> void:
 				and not ledger_label_rect.intersects(ledger_value_rect)
 	_check(inventory_ledger_rows_ok,
 			"inventory ledger icon, label, and value columns fit without overlap")
-	var inventory_geometry_ok := true
+	var inventory_columns: int = desktop.INVENTORY_GRID_COLUMNS
+	var inventory_rows := ceili(float(desktop.INVENTORY_PAGE_SIZE) / float(inventory_columns))
+	var inventory_grid_rect := Rect2(
+			desktop.INVENTORY_CARD_ORIGIN,
+			Vector2(
+					float(inventory_columns - 1) * desktop.INVENTORY_CARD_STEP + desktop.INVENTORY_CARD_SIZE.x,
+					float(inventory_rows - 1) * desktop.INVENTORY_CARD_ROW_STEP + desktop.INVENTORY_CARD_SIZE.y
+			)
+	)
+	var inventory_geometry_ok: bool = inventory_columns == 3 and inventory_rows == 4 \
+			and inventory_grid_rect.end.x < desktop.INVENTORY_LEDGER_RECT.position.x
 	for inventory_slot in range(desktop.INVENTORY_PAGE_SIZE):
 		var inventory_card_rect: Rect2 = desktop._inventory_card_rect(inventory_slot)
 		var inventory_screen_rect := Rect2(
 				inventory_card_rect.position + desktop.PAGE_CENTER_OFFSET,
 				inventory_card_rect.size
 		)
+		var inventory_title_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_TITLE_OFFSET, desktop.INVENTORY_CARD_TITLE_SIZE)
+		var inventory_star_rect := Rect2(
+				inventory_card_rect.position + Vector2(7.0, 11.0), Vector2(48.0, 8.0))
+		var inventory_icon_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_ICON_OFFSET, desktop.INVENTORY_CARD_ICON_SIZE)
+		var inventory_ability_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_ABILITY_OFFSET, desktop.INVENTORY_CARD_INFO_SIZE)
+		var inventory_bonus_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_BONUS_OFFSET, desktop.INVENTORY_CARD_INFO_SIZE)
+		var inventory_owner_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_OWNER_OFFSET, desktop.INVENTORY_CARD_OWNER_SIZE)
+		var inventory_owner_text_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_OWNER_TEXT_OFFSET, desktop.INVENTORY_CARD_OWNER_TEXT_SIZE)
+		var inventory_set_rect: Rect2 = desktop._inventory_card_content_rect(
+				inventory_slot, desktop.INVENTORY_CARD_SET_OFFSET, desktop.INVENTORY_CARD_SET_SIZE)
 		var inventory_equip_rect: Rect2 = desktop._inventory_equip_rect(inventory_slot)
 		var inventory_upgrade_rect: Rect2 = desktop._inventory_upgrade_rect(inventory_slot)
-		inventory_geometry_ok = inventory_geometry_ok and inventory_screen_rect.position.x >= 0.0 \
-				and inventory_screen_rect.end.x <= 1920.0 \
+		inventory_geometry_ok = inventory_geometry_ok and inventory_grid_rect.encloses(inventory_card_rect) \
+				and inventory_screen_rect.position.x >= 0.0 and inventory_screen_rect.end.x <= 1920.0 \
 				and inventory_card_rect.end.y < desktop._nav_rect(0).position.y \
 				and not inventory_card_rect.intersects(desktop.INVENTORY_LEDGER_RECT) \
+				and inventory_card_rect.encloses(inventory_title_rect) \
+				and inventory_card_rect.encloses(inventory_star_rect) \
+				and inventory_card_rect.encloses(inventory_icon_rect) \
+				and inventory_card_rect.encloses(inventory_ability_rect) \
+				and inventory_card_rect.encloses(inventory_bonus_rect) \
+				and inventory_card_rect.encloses(inventory_owner_rect) \
+				and inventory_owner_rect.encloses(inventory_owner_text_rect) \
+				and inventory_card_rect.encloses(inventory_set_rect) \
 				and inventory_card_rect.encloses(inventory_equip_rect) \
 				and inventory_card_rect.encloses(inventory_upgrade_rect) \
+				and not inventory_star_rect.intersects(inventory_title_rect) \
+				and not inventory_icon_rect.intersects(inventory_ability_rect) \
+				and not inventory_ability_rect.intersects(inventory_bonus_rect) \
+				and not inventory_bonus_rect.intersects(inventory_owner_rect) \
+				and not inventory_owner_rect.intersects(inventory_set_rect) \
+				and not inventory_set_rect.intersects(inventory_equip_rect) \
 				and not inventory_equip_rect.intersects(inventory_upgrade_rect)
-		if inventory_slot > 0:
-			var previous_inventory_card: Rect2 = desktop._inventory_card_rect(inventory_slot - 1)
-			inventory_geometry_ok = inventory_geometry_ok \
-					and previous_inventory_card.end.x < inventory_card_rect.position.x
+		for previous_slot in range(inventory_slot):
+			var previous_inventory_card: Rect2 = desktop._inventory_card_rect(previous_slot)
+			inventory_geometry_ok = inventory_geometry_ok and not previous_inventory_card.intersects(inventory_card_rect)
 	_check(inventory_geometry_ok,
-			"inventory card/action rectangles fit beside the fixed ledger without colliding with navigation")
-	var inventory_cost_label := "UPGRADE  ·  999999999 COINS"
+			"12 compact relic cards, their labels and actions fit a four-row grid beside the ledger and above navigation")
+	var inventory_cost_label := "UPGRADE  ·  1250 COINS"
+	var inventory_cost_button: Rect2 = desktop._inventory_upgrade_rect(0)
 	var inventory_cost_font_size: int = desktop._fit_font_size(
-			desktop.SERIF_BOLD, inventory_cost_label, desktop._inventory_upgrade_rect(0).size.x - 52.0,
-			15, 10
+			desktop.SANS, inventory_cost_label, inventory_cost_button.size.x - 16.0, 12, 9
 	)
-	var inventory_cost_label_width: float = desktop.SERIF_BOLD.get_string_size(
+	var inventory_cost_label_width: float = desktop.SANS.get_string_size(
 			inventory_cost_label, HORIZONTAL_ALIGNMENT_LEFT, -1, inventory_cost_font_size
 	).x
-	_check(inventory_cost_label_width <= desktop._inventory_upgrade_rect(0).size.x - 52.0,
-			"live inventory upgrade prices shrink inside the drawn action control")
+	_check(inventory_cost_font_size >= 9
+			and inventory_cost_label_width <= inventory_cost_button.size.x - 16.0,
+			"dense inventory keeps the complete live coin price inside each upgrade action")
 	var inventory_cards_before: Array = desktop._inventory_cards()
 	var inventory_saved_artifacts: Array = desktop.game.artifacts_owned.duplicate()
 	var inventory_saved_equipment: Dictionary = desktop.game.equipment.duplicate(true)
@@ -1600,18 +1748,31 @@ func _run() -> void:
 	var full_inventory_relics: Array = desktop._inventory_relics()
 	var full_inventory_page_count: int = desktop._inventory_page_count(full_inventory_relics.size())
 	desktop.inventory_relic_page = 0
-	_check(full_inventory_relics.size() == GAME.ARTIFACTS.size() and full_inventory_page_count > 1
+	_check(full_inventory_relics.size() == GAME.ARTIFACTS.size() and full_inventory_page_count == 7
+			and desktop._inventory_page_count(70) == 6
 			and desktop._is_interactive(inventory_page_next.get_center() + desktop.PAGE_CENTER_OFFSET),
-			"full inventory exposes live multi-page collection navigation")
+			"full inventory keeps all 73 relics while 70 catalog relics paginate across six grid pages")
+	var saved_equipment_before_last_slot: Dictionary = desktop.game.equipment.duplicate(true)
+	var last_grid_relic_id: String = str(
+			full_inventory_relics[desktop.INVENTORY_PAGE_SIZE - 1].get("id", ""))
+	desktop.game.equipment.clear()
+	var last_grid_action_center: Vector2 = desktop._inventory_equip_rect(
+			desktop.INVENTORY_PAGE_SIZE - 1).get_center()
+	_check(desktop._is_interactive(last_grid_action_center + desktop.PAGE_CENTER_OFFSET),
+			"bottom-right card action remains a live hit target in the 12-item page")
+	desktop._desktop_inventory_click(last_grid_action_center)
+	_check(str(desktop.game.equipment.get(last_grid_relic_id, "")) == inventory_selected_card_id,
+			"bottom-right grid Equip targets the twelfth relic instead of a neighboring item")
+	desktop.game.equipment = saved_equipment_before_last_slot.duplicate(true)
 	for inventory_page_step in range(full_inventory_page_count - 1):
 		desktop._desktop_inventory_click(inventory_page_next.get_center())
 	var last_inventory_page_items: int = full_inventory_relics.size() \
 			- (full_inventory_page_count - 1) * desktop.INVENTORY_PAGE_SIZE
 	_check(desktop.inventory_relic_page == full_inventory_page_count - 1
-			and last_inventory_page_items > 0 and last_inventory_page_items <= desktop.INVENTORY_PAGE_SIZE
+			and last_inventory_page_items == 1
 			and not desktop._is_interactive(inventory_page_next.get_center() + desktop.PAGE_CENTER_OFFSET)
 			and desktop._is_interactive(inventory_page_back.get_center() + desktop.PAGE_CENTER_OFFSET),
-			"last inventory page exposes Back, hides Next, and retains every final relic")
+			"the seventh inventory page exposes Back, hides Next, and retains the final relic")
 	desktop._desktop_inventory_click(inventory_page_back.get_center())
 	_check(desktop.inventory_relic_page == full_inventory_page_count - 2,
 			"inventory Back returns to the preceding live-data page")
@@ -1704,6 +1865,8 @@ func _run() -> void:
 			"visible lineup card is interactive")
 	_check(desktop._is_interactive(desktop._deck_grid_earlier_rect(lineup_scout_rect).get_center()
 			+ desktop.PAGE_CENTER_OFFSET), "lineup reorder arrow shares its visible hit rectangle")
+	_check(desktop._is_interactive(desktop.DECK_VIEW_ARTIFACTS_RECT.get_center()
+			+ desktop.PAGE_CENTER_OFFSET), "Deck relic-preparation route matches its visible button")
 	_check(desktop._is_interactive(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center()
 			+ desktop.PAGE_CENTER_OFFSET), "Deck campaign route matches its visible button")
 	var hero_portrait_point: Vector2 = desktop.HERO_PANEL.position \
@@ -1746,7 +1909,9 @@ func _run() -> void:
 			and desktop.DECK_COLLECTION_HEADER.encloses(desktop.DECK_COLL_PAGE_BACK_RECT) \
 			and desktop.DECK_COLLECTION_HEADER.encloses(desktop.DECK_COLL_PAGE_NEXT_RECT) \
 			and desktop.DECK_LINEUP_PANEL.encloses(desktop.DECK_LINEUP_HEADER) \
+			and desktop.DECK_LINEUP_HEADER.encloses(desktop.DECK_VIEW_ARTIFACTS_RECT) \
 			and desktop.DECK_LINEUP_HEADER.encloses(desktop.DECK_VIEW_CAMPAIGN_RECT) \
+			and not desktop.DECK_VIEW_ARTIFACTS_RECT.intersects(desktop.DECK_VIEW_CAMPAIGN_RECT) \
 			and desktop.DECK_COLLECTION_PANEL.end.x + 20.0 <= desktop.HERO_PANEL.position.x
 	for lineup_slot in range(8):
 		var lineup_rect: Rect2 = desktop._deck_grid_rect(lineup_slot)
@@ -1804,6 +1969,185 @@ func _run() -> void:
 	desktop.game.save()
 	desktop._desktop_card_info_click(desktop._ci_close().get_center())
 	_check(not desktop.card_info_open, "Deck card detail closes through its visible close target")
+
+	# Deck's custom focus mode keeps the existing pointer actions reachable from
+	# both keyboard and controller input, including nested detail return focus.
+	var saved_deck_focus_kind: String = desktop.deck_kind
+	var saved_deck_focus_attack: String = desktop.deck_filter
+	var saved_deck_focus_page: int = desktop.deck_page
+	var saved_deck_focus_notice: String = desktop.notice
+	var saved_deck_focus_transitions: bool = desktop.transitions_enabled
+	desktop.transitions_enabled = false
+	desktop.deck_kind = "all"
+	desktop.deck_filter = "all"
+	desktop.deck_page = 0
+	desktop.deck_keyboard_focus = false
+	desktop.deck_focus_return_valid = false
+	_send_key(desktop, KEY_F)
+	var deck_focus_hint: String = desktop._deck_keyboard_hint_copy()
+	var deck_focus_hint_width: float = desktop.SANS.get_string_size(
+			deck_focus_hint, HORIZONTAL_ALIGNMENT_CENTER, -1, 10).x
+	_check(desktop.deck_keyboard_focus and not desktop._shell_keyboard_available()
+			and desktop.deck_focus_index == 0
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_grid_rect(0)
+			and deck_focus_hint.contains("D-PAD / ARROWS / TAB MOVE")
+			and deck_focus_hint.contains("A / ENTER SELECT")
+			and deck_focus_hint.contains("X / F EXIT")
+			and deck_focus_hint_width <= desktop.DECK_KEYBOARD_HINT_RECT.size.x,
+			"F enters Deck focus on the first formation card with a visible outline and fitted keyboard/controller guidance")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.deck_focus_index == 1
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_grid_rect(1),
+			"Tab advances Deck focus through the ordered formation")
+	_send_key(desktop, KEY_TAB, true)
+	_check(desktop.deck_focus_index == 0
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_grid_rect(0),
+			"Shift-Tab reverses Deck focus without leaving the formation")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.card_info_open and desktop.card_info_id == "warden"
+			and not desktop.deck_keyboard_focus and desktop.deck_focus_return_valid,
+			"Enter opens the focused formation card through the existing Card Info action")
+	_send_key(desktop, KEY_ESCAPE)
+	_check(not desktop.card_info_open and desktop.deck_keyboard_focus
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_grid_rect(0)
+			and not desktop.deck_focus_return_valid,
+			"closing Card Info with Escape restores Deck focus to the originating formation card")
+	_send_key(desktop, KEY_ENTER)
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.card_info_open and desktop.card_info_keyboard_focus
+			and desktop._card_info_focus_rect() == desktop._ci_close(),
+			"Deck Card Info exposes its close action to the keyboard focus loop")
+	_send_key(desktop, KEY_ENTER)
+	_check(not desktop.card_info_open and desktop.deck_keyboard_focus
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_grid_rect(0),
+			"activating the Card Info close target also restores the originating Deck focus")
+
+	# X toggles the Deck-specific focus mode; the D-pad and left stick then
+	# route into the same bounded keyboard focus order and A/B actions.
+	_send_key(desktop, KEY_F)
+	_send_controller_button(desktop, JOY_BUTTON_X)
+	_check(desktop.deck_keyboard_focus and desktop.deck_focus_index == 0,
+			"controller X enters Deck focus through the existing F shortcut")
+	_send_controller_button(desktop, JOY_BUTTON_DPAD_RIGHT)
+	_check(desktop.deck_focus_index == 1 and desktop.controller_repeat_direction == KEY_RIGHT,
+			"D-pad Right moves one Deck target immediately and arms held navigation")
+	desktop._controller_update_repeat(0.35)
+	_check(desktop.deck_focus_index == 2,
+			"held D-pad navigation repeats at the configured initial delay")
+	_send_controller_button(desktop, JOY_BUTTON_DPAD_RIGHT, false)
+	_check(desktop.controller_repeat_direction == KEY_NONE,
+			"releasing the D-pad stops its navigation repeat")
+	_send_controller_axis(desktop, JOY_AXIS_LEFT_Y, 0.2)
+	_check(desktop.deck_focus_index == 2 and desktop.controller_axis_direction == KEY_NONE,
+			"left-stick input below the deadzone does not move Deck focus")
+	_send_controller_axis(desktop, JOY_AXIS_LEFT_Y, 0.75)
+	_check(desktop.deck_focus_index == 3 and desktop.controller_axis_direction == KEY_DOWN,
+			"left-stick Down maps to the next Deck focus target")
+	_send_controller_axis(desktop, JOY_AXIS_LEFT_Y, 0.0)
+	for _reverse_step in range(3):
+		_send_controller_button(desktop, JOY_BUTTON_LEFT_SHOULDER)
+	_check(desktop.deck_focus_index == 0,
+			"left shoulder uses reverse Tab navigation to return to the first Deck target")
+	_send_controller_button(desktop, JOY_BUTTON_A)
+	_check(desktop.card_info_open and desktop.card_info_id == "warden"
+			and not desktop.deck_keyboard_focus,
+			"controller A activates the focused formation card")
+	_send_controller_button(desktop, JOY_BUTTON_B)
+	_check(not desktop.card_info_open and desktop.deck_keyboard_focus
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_grid_rect(0),
+			"controller B closes Card Info and restores the originating Deck focus")
+	_send_controller_button(desktop, JOY_BUTTON_X)
+	_check(not desktop.deck_keyboard_focus and desktop._shell_keyboard_available(),
+			"controller X exits Deck focus and returns navigation to the shell")
+	_send_controller_button(desktop, JOY_BUTTON_Y)
+	_check(desktop.shell_keyboard_focus,
+			"controller Y routes to the existing shell Tab navigation")
+	_send_key(desktop, KEY_F)
+	_check(desktop.deck_keyboard_focus and not desktop.shell_keyboard_focus,
+			"starting Deck focus transfers input ownership from the shell")
+	var deck_collection_focus_key := ""
+	var deck_collection_focus_id := ""
+	for deck_focus_target in desktop._deck_keyboard_focus_targets():
+		if str(deck_focus_target.get("kind", "")) == "collection_card" \
+				and str(deck_focus_target.get("id", "")) != str(GAME.HERO.get("id", "")):
+			deck_collection_focus_key = str(deck_focus_target.get("key", ""))
+			deck_collection_focus_id = str(deck_focus_target.get("id", ""))
+			break
+	var deck_collection_return_ok := deck_collection_focus_key != "" \
+			and _deck_focus_to_key(desktop, deck_collection_focus_key)
+	if deck_collection_return_ok:
+		_send_key(desktop, KEY_ENTER)
+		deck_collection_return_ok = desktop.card_info_open \
+				and desktop.card_info_id == deck_collection_focus_id
+	if deck_collection_return_ok:
+		_send_key(desktop, KEY_ESCAPE)
+		var restored_deck_target: Dictionary = desktop._deck_keyboard_focus_targets()[desktop.deck_focus_index]
+		deck_collection_return_ok = not desktop.card_info_open and desktop.deck_keyboard_focus \
+				and str(restored_deck_target.get("key", "")) == deck_collection_focus_key
+	_check(deck_collection_return_ok,
+			"closing collection-card details with Escape restores focus to that exact collection card")
+
+	var deck_keyboard_kind_found := _deck_focus_to_key(desktop, "kind:1")
+	_check(deck_keyboard_kind_found and desktop._deck_keyboard_focus_rect() == desktop._deck_kind_filter_rect(1),
+			"Tab focus includes the visible Deck kind filters")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.deck_kind == "hero" and desktop.deck_page == 0
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_kind_filter_rect(1),
+			"Enter selects the focused kind filter and keeps focus on that filter")
+	var deck_keyboard_kind_reset_found := _deck_focus_to_key(desktop, "kind:0")
+	_send_key(desktop, KEY_ENTER)
+	var deck_keyboard_attack_found := _deck_focus_to_key(desktop, "attack:1")
+	_check(deck_keyboard_kind_reset_found and deck_keyboard_attack_found
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_attack_filter_rect(1),
+			"Deck focus remains keyed to visible filter controls as the collection changes")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.deck_filter == "melee" and desktop.deck_page == 0
+			and desktop._deck_keyboard_focus_rect() == desktop._deck_attack_filter_rect(1),
+			"Enter applies the focused attack filter through Deck's existing filter action")
+	var deck_keyboard_attack_reset_found := _deck_focus_to_key(desktop, "attack:0")
+	_send_key(desktop, KEY_ENTER)
+	_check(deck_keyboard_attack_reset_found and desktop.deck_filter == "all",
+			"keyboard selection restores the all-attacks collection filter")
+
+	var deck_keyboard_paging_ok: bool = desktop._deck_page_count(desktop._deck_filtered_units()) > 1
+	if deck_keyboard_paging_ok:
+		deck_keyboard_paging_ok = _deck_focus_to_key(desktop, "page:next")
+		if deck_keyboard_paging_ok:
+			_send_key(desktop, KEY_ENTER)
+			deck_keyboard_paging_ok = desktop.deck_page == 1 \
+					and desktop._deck_keyboard_focus_rect() == desktop.DECK_COLL_PAGE_NEXT_RECT
+		if deck_keyboard_paging_ok:
+			deck_keyboard_paging_ok = _deck_focus_to_key(desktop, "page:previous")
+		if deck_keyboard_paging_ok:
+			_send_key(desktop, KEY_ENTER)
+			deck_keyboard_paging_ok = desktop.deck_page == 0 \
+					and desktop._deck_keyboard_focus_rect() == desktop.DECK_COLL_PAGE_NEXT_RECT
+	_check(deck_keyboard_paging_ok,
+			"keyboard focus can page the collection forward and back while following the available pager action")
+
+	var deck_keyboard_artifacts_route_ok := _deck_focus_to_key(desktop, "view:artifacts")
+	if deck_keyboard_artifacts_route_ok:
+		_send_key(desktop, KEY_ENTER)
+		deck_keyboard_artifacts_route_ok = desktop.modal == "inventory" and not desktop.deck_keyboard_focus
+	desktop._navigate("deck")
+	_send_key(desktop, KEY_F)
+	var deck_keyboard_campaign_route_ok := _deck_focus_to_key(desktop, "view:campaign")
+	if deck_keyboard_campaign_route_ok:
+		_send_key(desktop, KEY_ENTER)
+		deck_keyboard_campaign_route_ok = desktop.modal == "campaign" and not desktop.deck_keyboard_focus
+	_check(deck_keyboard_artifacts_route_ok and deck_keyboard_campaign_route_ok,
+			"keyboard selection activates both Deck view routes without bypassing their existing destinations")
+	desktop._navigate("deck")
+	desktop.deck_kind = saved_deck_focus_kind
+	desktop.deck_filter = saved_deck_focus_attack
+	desktop.deck_page = saved_deck_focus_page
+	desktop.deck_keyboard_focus = false
+	desktop.deck_focus_index = 0
+	desktop.deck_focus_return_valid = false
+	desktop.deck_focus_return_key = ""
+	desktop.notice = saved_deck_focus_notice
+	desktop.transitions_enabled = saved_deck_focus_transitions
+
 	# Empty decorative space remains inert; all meaningful lineup changes are explicit.
 	var hero_rail_gap_point: Vector2 = desktop.HERO_PANEL.position \
 			+ Vector2(desktop.HERO_PANEL.size.x * 0.5, desktop.HERO_PANEL.size.y * 0.89) \
@@ -1851,6 +2195,144 @@ func _run() -> void:
 	# Return to the deck (transitions still disabled) before the transition exercise.
 	desktop._navigate("deck")
 	_check(desktop.modal == "deck", "deck reopens immediately with transitions disabled")
+	var first_formation_unit_id: String = str(desktop.game.selected[0])
+	desktop._desktop_deck_click(desktop.DECK_VIEW_ARTIFACTS_RECT.get_center())
+	var prepared_cards: Array = desktop._inventory_cards()
+	var prepared_card_id: String = str(
+			prepared_cards[desktop.inventory_card_index].get("id", "")
+	)
+	_check(desktop.modal == "inventory" and prepared_card_id == first_formation_unit_id
+			and desktop._inventory_card_context_label(prepared_card_id) == "FORMATION MEMBER 1 / 8",
+			"Deck's Equip Relics action opens Artifacts on the first formation member")
+	var formation_for_context: Array = desktop.game.selected.duplicate()
+	desktop.game.selected.erase(first_formation_unit_id)
+	_check(
+		desktop._inventory_card_context_label(first_formation_unit_id) == "OWNED · NOT IN FORMATION"
+			and desktop._inventory_card_context_label(str(GAME.HERO.get("id", ""))) == "FIXED LEADER",
+		"Artifacts distinguishes bench-owned units from the fixed hero leader"
+	)
+	desktop.game.selected = formation_for_context
+	desktop._navigate("deck")
+	_send_key(desktop, KEY_E)
+	var keyboard_prepared_cards: Array = desktop._inventory_cards()
+	var keyboard_prepared_id: String = str(
+			keyboard_prepared_cards[desktop.inventory_card_index].get("id", "")
+	)
+	_check(desktop.modal == "inventory" and keyboard_prepared_id == first_formation_unit_id,
+			"visible Deck relic-preparation shortcut also works by keyboard")
+	var inventory_focus_hint: String = desktop._inventory_keyboard_hint_copy()
+	var inventory_focus_hint_width: float = desktop.SANS.get_string_size(
+			inventory_focus_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			desktop.INVENTORY_KEYBOARD_HINT_FONT_SIZE).x
+	var inventory_hint_coin_rect := Rect2(276.0, 906.0, 280.0, 26.0)
+	var inventory_hint_summary_rect := Rect2(1210.0, 908.0, 480.0, 22.0)
+	_check(inventory_focus_hint.contains("F / X: FOCUS LOADOUT")
+			and inventory_focus_hint_width <= desktop.INVENTORY_KEYBOARD_HINT_RECT.size.x
+			and desktop.INVENTORY_FOOTER.encloses(desktop.INVENTORY_KEYBOARD_HINT_RECT)
+			and not desktop.INVENTORY_KEYBOARD_HINT_RECT.intersects(inventory_hint_coin_rect)
+			and not desktop.INVENTORY_KEYBOARD_HINT_RECT.intersects(inventory_hint_summary_rect),
+			"Artifacts shows concise loadout-focus guidance within the footer without covering purse or ledger")
+	var loadout_equipment_before_keyboard: Dictionary = desktop.game.equipment.duplicate(true)
+	var loadout_upgrades_before_keyboard: Dictionary = desktop.game.upgrades.duplicate(true)
+	var loadout_coins_before_keyboard: int = desktop.game.coins
+	var loadout_owned_before_keyboard: Array = desktop.game.owned.duplicate()
+	var loadout_selected_before_keyboard: Array = desktop.game.selected.duplicate()
+	var loadout_artifacts_before_keyboard: Array = desktop.game.artifacts_owned.duplicate()
+	var loadout_start_index: int = desktop.inventory_card_index
+	var keyboard_relics: Array = desktop._inventory_relics()
+	var keyboard_relic_id: String = str(keyboard_relics[0].get("id", ""))
+	var keyboard_relic_cost: int = desktop.game.upgrade_cost(keyboard_relic_id)
+	desktop.game.equipment.erase(keyboard_relic_id)
+	desktop.game.upgrades[keyboard_relic_id] = 0
+	desktop.game.coins = maxi(desktop.game.coins, keyboard_relic_cost)
+	_send_key(desktop, KEY_F)
+	var focused_inventory_hint: String = desktop._inventory_keyboard_hint_copy()
+	_check(desktop.inventory_keyboard_focus and not desktop._shell_keyboard_available()
+			and desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_CARD_SELECT_PREVIOUS
+			and focused_inventory_hint.contains("A / ENTER SELECT")
+			and focused_inventory_hint.contains("X / F EXIT"),
+			"F focuses the loadout selector with a visible action outline and activation guidance")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_CARD_SELECT_NEXT,
+			"arrow navigation focuses the next owned-card selector")
+	var second_formation_unit_id: String = str(desktop.game.selected[1])
+	var second_formation_card_index := -1
+	for loadout_card_index in range(keyboard_prepared_cards.size()):
+		if str(keyboard_prepared_cards[loadout_card_index].get("id", "")) == second_formation_unit_id:
+			second_formation_card_index = loadout_card_index
+			break
+	var loadout_card_steps := 0
+	while str(desktop._inventory_cards()[desktop.inventory_card_index].get("id", "")) \
+			!= second_formation_unit_id and loadout_card_steps < keyboard_prepared_cards.size():
+		_send_key(desktop, KEY_ENTER)
+		loadout_card_steps += 1
+	var selected_loadout_card_id: String = str(
+			desktop._inventory_cards()[desktop.inventory_card_index].get("id", "")
+	)
+	_check(second_formation_card_index >= 0 and selected_loadout_card_id == second_formation_unit_id
+			and desktop._inventory_card_context_label(selected_loadout_card_id) == "FORMATION MEMBER 2 / 8",
+			"keyboard card selection traverses from the first to the second formation member with live context")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop._inventory_keyboard_focus_rect() == desktop._inventory_equip_rect(0),
+			"Tab moves from card selection to the first available relic Equip action")
+	_send_key(desktop, KEY_ENTER)
+	_check(str(desktop.game.equipment.get(keyboard_relic_id, "")) == selected_loadout_card_id,
+			"keyboard Equip assigns the live relic to the focused formation member")
+	_send_key(desktop, KEY_TAB)
+	var keyboard_coins_before_upgrade: int = desktop.game.coins
+	var keyboard_upgrade_cost: int = desktop.game.upgrade_cost(keyboard_relic_id)
+	_send_key(desktop, KEY_ENTER)
+	_check(int(desktop.game.upgrades.get(keyboard_relic_id, 0)) == 1
+			and desktop.game.coins == keyboard_coins_before_upgrade - keyboard_upgrade_cost,
+			"keyboard Upgrade uses the existing save-backed relic price and level")
+	for artifact_value in GAME.ARTIFACTS:
+		if desktop.game.artifacts_owned.size() > desktop.INVENTORY_PAGE_SIZE:
+			break
+		var additional_relic_id := str(artifact_value.get("id", ""))
+		if not desktop.game.artifacts_owned.has(additional_relic_id):
+			desktop.game.artifacts_owned.append(additional_relic_id)
+	var page_focus_targets: Array[Dictionary] = desktop._inventory_keyboard_focus_targets()
+	var page_next_focus_index := -1
+	for focus_target_index in range(page_focus_targets.size()):
+		if str(page_focus_targets[focus_target_index].get("id", "")) == "page_next":
+			page_next_focus_index = focus_target_index
+			break
+	var inventory_keyboard_paging_ok := page_next_focus_index >= 0
+	if inventory_keyboard_paging_ok:
+		var tabs_to_page_next := posmod(page_next_focus_index - desktop.inventory_focus_index,
+				page_focus_targets.size())
+		for _tab_step in range(tabs_to_page_next):
+			_send_key(desktop, KEY_TAB)
+		inventory_keyboard_paging_ok = desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_PAGE_NEXT
+		_send_key(desktop, KEY_ENTER)
+		inventory_keyboard_paging_ok = inventory_keyboard_paging_ok \
+				and desktop.inventory_relic_page == 1 \
+				and desktop._inventory_keyboard_focus_rect() == desktop.INVENTORY_PAGE_BACK
+		_send_key(desktop, KEY_ENTER)
+		inventory_keyboard_paging_ok = inventory_keyboard_paging_ok \
+				and desktop.inventory_relic_page == 0
+	_check(inventory_keyboard_paging_ok,
+			"keyboard Tab/Enter pages forward and back while keeping the visible focus target on the available action")
+	_send_key(desktop, KEY_F)
+	desktop.game.equipment = loadout_equipment_before_keyboard.duplicate(true)
+	desktop.game.upgrades = loadout_upgrades_before_keyboard.duplicate(true)
+	desktop.game.coins = loadout_coins_before_keyboard
+	desktop.game.owned = loadout_owned_before_keyboard.duplicate()
+	desktop.game.selected = loadout_selected_before_keyboard.duplicate()
+	desktop.game.artifacts_owned = loadout_artifacts_before_keyboard.duplicate()
+	desktop.game.save()
+	desktop.inventory_card_index = loadout_start_index
+	desktop.inventory_relic_page = 0
+	desktop.notice = ""
+	_check(not desktop.inventory_keyboard_focus and desktop._shell_keyboard_available()
+			and desktop.game.equipment == loadout_equipment_before_keyboard
+			and desktop.game.upgrades == loadout_upgrades_before_keyboard
+			and desktop.game.coins == loadout_coins_before_keyboard
+			and desktop.game.owned == loadout_owned_before_keyboard
+			and desktop.game.selected == loadout_selected_before_keyboard
+			and desktop.game.artifacts_owned == loadout_artifacts_before_keyboard,
+			"loadout keyboard review restores all saved ownership, formation, equipment, upgrade, and currency state")
+	desktop._navigate("deck")
 	desktop._desktop_deck_click(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center())
 	_check(desktop.modal == "campaign", "Deck's visible campaign button routes directly to Campaign")
 	desktop._navigate("deck")

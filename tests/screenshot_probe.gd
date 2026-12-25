@@ -402,6 +402,35 @@ func _capture_deck() -> void:
 	desktop.deck_page = 0
 	await _warm_page(4)
 	await _capture("03-deck-full-lineup-all-collection")
+
+	# Capture the custom Deck focus outline on each control family it can reach.
+	# This is visual evidence only; keyboard/controller routing is covered by
+	# desktop_smoke.gd using the same target list and click actions.
+	desktop.deck_keyboard_focus = true
+	var deck_focus_targets: Array[Dictionary] = desktop._deck_keyboard_focus_targets()
+	var focus_capture_keys := [
+		{"key": "lineup:warden", "label": "formation"},
+		{"key": "collection:wayfarer", "label": "collection"},
+		{"key": "kind:1", "label": "filter"},
+		{"key": "page:next", "label": "pager"},
+		{"key": "view:artifacts", "label": "view-route"},
+	]
+	for focus_capture_value in focus_capture_keys:
+		var focus_capture: Dictionary = focus_capture_value
+		var focus_index := -1
+		for index in range(deck_focus_targets.size()):
+			if str(deck_focus_targets[index].get("key", "")) == str(focus_capture["key"]):
+				focus_index = index
+				break
+		if focus_index < 0:
+			_fail("Deck focus capture target is missing: %s" % str(focus_capture["key"]))
+			continue
+		desktop.deck_focus_index = focus_index
+		await _capture("03-deck-focus-%s" % str(focus_capture["label"]),
+				"Visible focus outline on %s" % str(focus_capture["key"]))
+	desktop.deck_keyboard_focus = false
+	desktop.deck_focus_index = 0
+
 	desktop.deck_filter = "melee"
 	await _capture("03-deck-filter-melee")
 	desktop.deck_filter = "ranged"
@@ -624,6 +653,17 @@ func _capture_inventory() -> void:
 	_set_inventory_owner("warden", all_relics, {"ash_blade": "scout"})
 	await _capture("05-artifacts-selected-card-unequipped")
 
+	var final_inventory_page: int = int(desktop._inventory_page_count(all_relics.size())) - 1
+	var final_page_start: int = final_inventory_page * int(desktop.INVENTORY_PAGE_SIZE)
+	var final_page_items: int = mini(int(desktop.INVENTORY_PAGE_SIZE), all_relics.size() - final_page_start)
+	_check(all_relics.size() == 73 and final_inventory_page == 6 and final_page_items == 1,
+			"73-owned fixture reaches a seventh page with its final relic visible")
+	desktop.inventory_relic_page = final_inventory_page
+	desktop.queue_redraw()
+	await _wait_for_requested_textures()
+	await _capture("05-artifacts-final-page")
+	desktop.inventory_relic_page = 0
+
 func _capture_market_and_store() -> void:
 	# Inventory runs immediately beforehand in the full suite and intentionally
 	# owns every relic. Reset only the Shop fixture so these states still exercise
@@ -741,8 +781,20 @@ func _capture_battle_field_state() -> void:
 		return
 	var player_slot := int(player_slots[0])
 	var enemy_slot := int(enemy_slots[0])
+	desktop.battle_keyboard_focus = true
+	desktop.battle_keyboard_focus_side = "player"
+	desktop.battle_keyboard_focus_slot = player_slot
+	await _capture("09-battle-keyboard-attacker-focus")
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
 	desktop.battle.select_player(player_slot)
 	await _capture("09-battle-selected-attacker")
+	desktop.battle_keyboard_focus = true
+	desktop.battle_keyboard_focus_side = "enemy"
+	desktop.battle_keyboard_focus_slot = enemy_slot
+	await _capture("09-battle-keyboard-target-focus")
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
 	var target_page_rect: Rect2 = desktop._battle_slot_rect("enemy", enemy_slot)
 	var target_screen: Vector2 = target_page_rect.get_center() + desktop.PAGE_CENTER_OFFSET
 	_move_pointer_to_logical(target_screen)

@@ -89,6 +89,8 @@ func _run() -> void:
 	_check_committed_ability_metadata()
 	desktop.game.reduced_motion = true
 	_check_reduced_ability_cue(desktop)
+	_check_battle_result_language(desktop)
+	_check_battle_guide_layout(desktop)
 
 	if failures == 0:
 		print("Battle presentation smoke tests passed")
@@ -442,6 +444,92 @@ func _check_ability_cues(desktop) -> void:
 			second_label.position == stack_anchor + Vector2(0, -38),
 			"following abilities stack above the same card"
 		)
+
+
+func _check_battle_guide_layout(desktop) -> void:
+	var body_rect: Rect2 = desktop.BATTLE_GUIDE_BODY_RECT
+	var rules: Array = desktop.BATTLE_GUIDE_RULES
+	var final_rule_bottom: float = body_rect.position.y \
+			+ float(rules.size() - 1) * desktop.BATTLE_GUIDE_BODY_LINE_STEP \
+			+ body_rect.size.y
+	var first_hint: Rect2 = desktop.BATTLE_GUIDE_FIRST_HINT_RECT
+	var second_hint: Rect2 = desktop.BATTLE_GUIDE_SECOND_HINT_RECT
+	_check(
+		final_rule_bottom <= first_hint.position.y,
+		"Battle field-guide rules leave a gap before the controller/mouse hints"
+	)
+	_check(
+		first_hint.position.y + first_hint.size.y <= second_hint.position.y,
+		"Battle field-guide instruction hints do not overlap"
+	)
+
+
+func _check_battle_result_language(desktop) -> void:
+	var saved_result: String = desktop.battle.result
+	var saved_selection: int = desktop.battle.selected
+	var saved_reward_pending: bool = desktop.battle_reward_pending
+	var saved_keyboard_focus: bool = desktop.battle_keyboard_focus
+	var hint_idle: Dictionary = desktop._battle_keyboard_hint_copy()
+	desktop.battle_keyboard_focus = true
+	desktop.battle.selected = -1
+	var hint_attacker: Dictionary = desktop._battle_keyboard_hint_copy()
+	desktop.battle.selected = 0
+	var hint_target: Dictionary = desktop._battle_keyboard_hint_copy()
+	desktop.battle.result = "victory"
+	desktop.battle_reward_pending = true
+	var hint_reward_retry: Dictionary = desktop._battle_keyboard_hint_copy()
+	var hint_variants: Array = [hint_idle, hint_attacker, hint_target, hint_reward_retry]
+	var keyboard_hint_lines_fit := true
+	for hint_variant in hint_variants:
+		for hint_key in ["first", "second"]:
+			var hint_line := str(hint_variant.get(hint_key, ""))
+			var hint_width: float = desktop.SANS.get_string_size(
+					hint_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			keyboard_hint_lines_fit = keyboard_hint_lines_fit \
+					and not hint_line.is_empty() \
+					and hint_width <= desktop.BATTLE_KEYBOARD_HINT_RECT.size.x
+	_check(str(hint_idle.get("first", "")).contains("MOUSE")
+			and str(hint_idle.get("second", "")).contains("B / Y FOCUS")
+			and str(hint_attacker.get("first", "")).contains("READY ATTACKER")
+			and str(hint_target.get("first", "")).contains("LEGAL TARGET")
+			and str(hint_reward_retry.get("first", "")).contains("REWARD SAVE PENDING")
+			and keyboard_hint_lines_fit,
+			"Battle keyboard instructions track the actual action state and fit the shared field hint slot")
+	desktop.battle.result = saved_result
+	desktop.battle.selected = saved_selection
+	desktop.battle_reward_pending = saved_reward_pending
+	desktop.battle_keyboard_focus = saved_keyboard_focus
+	_check(
+		desktop._battle_campaign_result_status(2) == "THIS RUN: 2 / 3 STARS  ·  REWARD SAVED",
+		"Campaign victory states that its star reward is saved"
+	)
+	var saved_defeat_dungeon: String = desktop.battle_dungeon_id
+	var saved_defeat_arena: int = desktop.battle_arena_tier
+	desktop.battle_dungeon_id = ""
+	desktop.battle_arena_tier = -1
+	var defeat_copy: Dictionary = desktop._battle_defeat_copy()
+	_check(
+		str(defeat_copy.get("summary", "")).contains("COINS OR STARS")
+			and str(defeat_copy.get("next_step", "")).contains("Campaign to retry"),
+		"Campaign defeat states no reward was awarded and points to an available retry"
+	)
+	desktop.battle_dungeon_id = "vault_depths"
+	defeat_copy = desktop._battle_defeat_copy()
+	_check(
+		str(defeat_copy.get("summary", "")).contains("ROOM REWARD")
+			and str(defeat_copy.get("next_step", "")).contains("Dungeon"),
+		"Dungeon defeat names the room reward and keeps the room retry route"
+	)
+	desktop.battle_dungeon_id = ""
+	desktop.battle_arena_tier = 1
+	defeat_copy = desktop._battle_defeat_copy()
+	_check(
+		str(defeat_copy.get("summary", "")).contains("NO PURSE")
+			and str(defeat_copy.get("next_step", "")).contains("Arena"),
+		"Arena defeat avoids a false purse promise and keeps the bout available"
+	)
+	desktop.battle_dungeon_id = saved_defeat_dungeon
+	desktop.battle_arena_tier = saved_defeat_arena
 
 
 func _check_reduced_ability_cue(desktop) -> void:

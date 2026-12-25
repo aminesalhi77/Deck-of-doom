@@ -128,6 +128,7 @@ func _run() -> void:
 	var previous_banner_rects: Array[Rect2] = []
 	var banner_geometry_ok := true
 	var banner_live_contracts_ok := true
+	var preview_name_labels_fit := true
 	var tokens_before_banner_switch: int = desktop.game.tokens
 	var coins_before_banner_switch: int = desktop.game.coins
 	var summons_before_banner_switch: int = desktop.game.summon_count
@@ -213,10 +214,20 @@ func _run() -> void:
 		var featured_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(selected_banner.get("featured", "")))
 		var previews: Array = desktop._summon_featured_preview_units(selected_banner)
 		var previews_match_featured := previews.size() == 2 and featured_rank >= 0
-		for preview_value in previews:
-			var preview: Dictionary = preview_value
+		for preview_index in range(previews.size()):
+			var preview: Dictionary = previews[preview_index]
 			var preview_rank: int = desktop.GAME_STATE.RARITY_ORDER.find(str(preview.get("rarity", "")))
 			previews_match_featured = previews_match_featured and preview_rank >= featured_rank
+			var preview_name := str(preview.get("name", ""))
+			var preview_name_rect: Rect2 = desktop._summon_preview_name_rect(
+					desktop._summon_preview_card_rect(preview_index))
+			var preview_name_size: int = desktop._fit_font_size(
+					desktop.SERIF_BOLD, preview_name, preview_name_rect.size.x, 13, 9)
+			var preview_name_width: float = desktop.SERIF_BOLD.get_string_size(
+					preview_name, HORIZONTAL_ALIGNMENT_LEFT, -1, preview_name_size).x
+			preview_name_labels_fit = preview_name_labels_fit \
+					and preview_name_size >= 9 \
+					and preview_name_width <= preview_name_rect.size.x
 		var guarantee_line := "FEATURED %s  ·  GUARANTEED %s" % [
 					str(selected_banner.get("featured", "")).to_upper(),
 					str(selected_banner.get("guarantee", "")).to_upper()]
@@ -229,6 +240,8 @@ func _run() -> void:
 				and int(selected_banner.get("pity", 0)) > 0 and int(selected_banner.get("cost", 0)) > 0 \
 				and text_labels_fit
 	_check(banner_geometry_ok, "four tier tabs have disjoint visible hit geometry between the header and footer")
+	_check(preview_name_labels_fit,
+			"featured summon preview names fit their caption bounds on all four banners")
 	var pull_hit_geometry_ok := true
 	for pull_count in [1, 10]:
 		var pull_rect: Rect2 = desktop._summon_pull_rect(pull_count)
@@ -414,7 +427,72 @@ func _run() -> void:
 	pool_escape.pressed = true
 	desktop._unhandled_key_input(pool_escape)
 	_check(not desktop.summon_pool_open, "Escape dismisses the drop-rate window")
+	var summon_idle_hint: String = desktop._summon_idle_keyboard_hint_copy()
+	var summon_idle_hint_width: float = desktop.SANS.get_string_size(
+			summon_idle_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			desktop.SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE).x
+	_check(summon_idle_hint.contains("F / X: FOCUS RITE")
+			and summon_idle_hint.length() <= 60
+			and summon_idle_hint_width <= desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.size.x
+			and desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.end.y < desktop._nav_rect(0).position.y,
+			"idle rite gives concise, fitted keyboard-focus guidance above the navigation dock")
+	_send_key(desktop, KEY_F)
+	var focused_summon_hint: String = desktop._summon_idle_keyboard_hint_copy()
+	var focused_summon_hint_width: float = desktop.SANS.get_string_size(
+			focused_summon_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			desktop.SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE).x
+	_check(desktop.summon_idle_keyboard_focus and not desktop._shell_keyboard_available()
+			and desktop.summon_idle_focus_index == 0
+			and desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(0)
+			and focused_summon_hint.contains("A / ENTER SELECT")
+			and focused_summon_hint.contains("X / F EXIT")
+			and focused_summon_hint_width <= desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.size.x,
+			"F enters on the selected banner with a visible focus target and concise activation guidance")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(1),
+			"Tab advances keyboard focus to the next banner")
+	_send_key(desktop, KEY_TAB, true)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(0),
+			"Shift-Tab reverses the banner focus order")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(1),
+			"arrow navigation focuses the next banner")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_banner == "azure" and desktop.game.summon_count == 0
+			and desktop.summon_idle_keyboard_focus,
+			"Enter selects a banner without spending currency and preserves focus")
+	for _step in range(3):
+		_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_pull_rect(1),
+			"keyboard navigation reaches the one-pull action")
+	desktop.game.tokens = 0
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_phase == "idle" and desktop.game.summon_count == 0
+			and desktop.notice != "" and desktop.summon_idle_keyboard_focus,
+			"keyboard activation routes the one-pull action through the existing funds check")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_pull_rect(10),
+			"keyboard navigation reaches the ten-pull action")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_phase == "idle" and desktop.game.summon_count == 0,
+			"keyboard ten-pull activation preserves the existing insufficient-funds rule")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop.SUMMON_POOL_OPEN_RECT,
+			"keyboard navigation reaches the drop-rates and pool action")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_pool_open and not desktop.summon_idle_keyboard_focus,
+			"Enter opens the pool from the idle rite and transfers focus to its dialog")
+	_send_key(desktop, KEY_ESCAPE)
+	_send_key(desktop, KEY_F)
+	_send_key(desktop, KEY_LEFT)
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_banner == "verdant" and desktop.summon_idle_keyboard_focus,
+			"keyboard focus can return to the original banner after closing the pool")
+	_send_key(desktop, KEY_F)
+	_check(not desktop.summon_idle_keyboard_focus and desktop._shell_keyboard_available(),
+			"F exits idle-rite focus, restores shell guidance, and never navigates or commits a pull")
 	# Insufficient tokens: notice only, no commit.
+	desktop.fx.clear_all()
 	desktop.game.tokens = 0
 	_page_click(desktop, desktop._summon_pull_rect(1).get_center())
 	_check(desktop.notice != "" and desktop.summon_phase == "idle" and desktop.game.summon_count == 0, "insufficient funds refuses the rite")
@@ -463,6 +541,31 @@ func _run() -> void:
 	var reveal_caption: String = desktop._summon_reveal_caption()
 	var reveal_caption_width: float = desktop.SANS.get_string_size(
 		reveal_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var reveal_status: String = desktop._summon_reveal_status()
+	var reveal_status_width: float = desktop.SANS.get_string_size(
+		reveal_status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var receipt_banner: Dictionary = desktop.game.banner_by_id(desktop.summon_banner)
+	var receipt_pity: int = clampi(int(desktop.game.banner_pity.get(desktop.summon_banner, 0)),
+			0, int(receipt_banner.get("pity", 1)))
+	var receipt_pulls_remaining: int = int(receipt_banner.get("pity", 1)) - receipt_pity
+	var expected_guarantee_copy := "GUARANTEE READY"
+	if receipt_pulls_remaining > 0:
+		var receipt_pull_word := "PULL" if receipt_pulls_remaining == 1 else "PULLS"
+		expected_guarantee_copy = "%d %s TO GUARANTEED %s" % [receipt_pulls_remaining,
+			receipt_pull_word, str(receipt_banner.get("guarantee", "rare")).to_upper()]
+	var receipt_new_count := 0
+	var receipt_duplicate_count := 0
+	for receipt_entry in desktop.summon_receipt.get("results", []):
+		if bool(receipt_entry.get("dupe", false)):
+			receipt_duplicate_count += 1
+		else:
+			receipt_new_count += 1
+	var expected_receipt_summary := "%d NEW  ·  %d DUPLICATES" % [
+		receipt_new_count, receipt_duplicate_count,
+	]
+	var reveal_status_geometry_ok: bool = desktop.SUMMON_REVEAL_STATUS_RECT.end.y < 278.0 \
+			and desktop.SUMMON_REVEAL_STATUS_RECT.position.y > 218.0 \
+			and reveal_status_width <= desktop.SUMMON_REVEAL_STATUS_RECT.size.x
 	var committed_receipt: Dictionary = desktop.summon_receipt
 	desktop.summon_receipt = committed_receipt.duplicate(true)
 	desktop.summon_receipt["refunds"] = 25
@@ -474,6 +577,13 @@ func _run() -> void:
 			and reveal_caption.begins_with("10 TOKENS SPENT") and reveal_caption_width <= 1000.0
 			and refund_caption.contains("25 COINS REFUNDED") and refund_caption_width <= 1000.0,
 			"the reveal replaces spend/refund floaters with an exact, fitted receipt caption")
+	_check(reveal_status.begins_with("AFTER RITE")
+			and reveal_status.contains("PITY %d / %d" % [receipt_pity, int(receipt_banner.get("pity", 1))])
+			and reveal_status.contains(expected_guarantee_copy)
+			and reveal_status.contains(expected_receipt_summary)
+			and reveal_status_geometry_ok,
+			"the receipt shows live post-pull pity, guarantee distance, and new/duplicate totals " \
+			+ "without touching summon rules")
 	_check(desktop.summon_shock_t == 0.0, "portal burst starts with the reveal")
 	_check(desktop.summon_reveal_i >= 0 and desktop.summon_receipt.get("results", []).size() == 1, "reveal presents the committed receipt")
 	_check(not desktop.SUMMON_RESULTS_KEYBOARD_HINT_RECT.intersects(desktop.SUMMON_REVEAL_CLOSE_RECT.grow(4.0))
@@ -714,6 +824,13 @@ func _wait_for_summon_texture(desktop, path: String) -> Texture2D:
 
 func _page_click(desktop, page_position: Vector2) -> void:
 	desktop._desktop_click(page_position + desktop.PAGE_CENTER_OFFSET)
+
+func _send_key(desktop, keycode: Key, shift_pressed: bool = false) -> void:
+	var key_event := InputEventKey.new()
+	key_event.keycode = keycode
+	key_event.pressed = true
+	key_event.shift_pressed = shift_pressed
+	desktop._unhandled_key_input(key_event)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:
