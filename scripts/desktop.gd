@@ -378,6 +378,14 @@ const CAMPAIGN_ENEMY_PREVIEW_COLUMNS := 3
 const CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE := Vector2(116.0, 52.0)
 const CAMPAIGN_ENEMY_PREVIEW_COLUMN_GAP := 8.0
 const CAMPAIGN_ENEMY_PREVIEW_ROW_GAP := 5.0
+const CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE := 11
+const CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE := 11
+const CAMPAIGN_DETAIL_META_FONT_SIZE := 11
+const CAMPAIGN_DETAIL_BODY_FONT_SIZE := 12
+const CAMPAIGN_DETAIL_SUPPORT_FONT_SIZE := 11
+const CAMPAIGN_MAP_META_FONT_SIZE := 11
+const CAMPAIGN_MAP_NODE_NAME_FONT_SIZE := 12
+const CAMPAIGN_MAP_BIOME_NAME_FONT_SIZE := 13
 const CAMPAIGN_BACK_RECT := Rect2(206, 154, 180, 42)
 const CAMPAIGN_ENTER_RECT := Rect2(1568, 730, 364, 52)
 const CAMPAIGN_EVENT_AID_RECT := Rect2(1568, 730, 177, 52)
@@ -2487,7 +2495,8 @@ func _draw_campaign_biome_label(biome_index: int) -> void:
 	draw_colored_polygon(crest, Color(accent, 0.92 * marker_alpha))
 	draw_circle(marker_center, 2.4, Color("fff0c2", 0.92 * marker_alpha))
 	_text(SANS, "%02d" % (biome_index + 1),
-			Rect2(marker_center.x - 18.0, marker_center.y + 10.0, 36.0, 12.0), 8, INK,
+			Rect2(marker_center.x - 18.0, marker_center.y + 10.0, 36.0, 12.0),
+			CAMPAIGN_MAP_META_FONT_SIZE, INK,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	var plaque := Rect2(center.x - 125.0, center.y + 2.0, 250.0, 55.0)
 	_nine_slice_flexible(BUTTON_SECONDARY_ORNATE, plaque, 32.0, 11.0,
@@ -2498,13 +2507,13 @@ func _draw_campaign_biome_label(biome_index: int) -> void:
 			plaque.size.x - 48.0, 1.5), Color(accent, 0.62 if hovered else 0.28))
 	_text(SANS, "BIOME %02d  ·  %s" % [biome_index + 1, status],
 			Rect2(plaque.position.x + 10.0, plaque.position.y + 7.0, plaque.size.x - 20.0, 12.0),
-			8, status_tint, HORIZONTAL_ALIGNMENT_CENTER)
+			CAMPAIGN_MAP_META_FONT_SIZE, status_tint, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SERIF_BOLD, str(biome["name"]),
 			Rect2(plaque.position.x + 10.0, plaque.position.y + 20.0, plaque.size.x - 20.0, 17.0),
-			11, INK, HORIZONTAL_ALIGNMENT_CENTER)
+			CAMPAIGN_MAP_BIOME_NAME_FONT_SIZE, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(SANS, "%d / %d LEVELS CLEARED" % [cleared, GAME_STATE.CAMPAIGN_NODES_PER_BIOME],
 			Rect2(plaque.position.x + 10.0, plaque.position.y + 39.0, plaque.size.x - 20.0, 11.0),
-			8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			CAMPAIGN_MAP_META_FONT_SIZE, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _campaign_draw_world_routes() -> void:
 	for link_index in range(CAMPAIGN_BIOME_MAP_CENTERS.size() - 1):
@@ -2540,7 +2549,8 @@ func _draw_campaign_compass_rose(center: Vector2) -> void:
 	])
 	draw_colored_polygon(north, Color(GOLD, 0.96))
 	draw_colored_polygon(south, Color(TEAL, 0.72))
-	_text(SANS, "N", Rect2(center.x - 6.0, center.y - 39.0, 12.0, 11.0), 8, GOLD,
+	_text(SANS, "N", Rect2(center.x - 6.0, center.y - 39.0, 12.0, 11.0),
+			CAMPAIGN_MAP_META_FONT_SIZE, GOLD,
 			HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_campaign_overview_hud() -> void:
@@ -2551,23 +2561,28 @@ func _draw_campaign_overview_hud() -> void:
 	var text_x := panel.position.x + 112.0
 	var text_width := panel.size.x - 130.0
 	_text(SANS, "THE ASHEN ROAD  /  BIOME ATLAS",
-			Rect2(text_x, panel.position.y + 16.0, text_width, 16.0), 9, GOLD)
+			Rect2(text_x, panel.position.y + 16.0, text_width, 16.0),
+			CAMPAIGN_MAP_META_FONT_SIZE, GOLD)
 	if campaign_hover_biome >= 0 and campaign_hover_biome < GAME_STATE.CAMPAIGN_BIOMES.size():
 		var biome: Dictionary = GAME_STATE.CAMPAIGN_BIOMES[campaign_hover_biome]
 		var accent := Color(str(biome["tint"]))
 		_text(SERIF_BOLD, str(biome["name"]),
 				Rect2(text_x, panel.position.y + 39.0, text_width, 28.0), 19, INK)
 		_text_wrap(SANS, str(biome["subtitle"]),
-				Rect2(text_x, panel.position.y + 70.0, text_width, 28.0), 10, MUTED, 2)
+				Rect2(text_x, panel.position.y + 70.0, text_width, 36.0),
+			CAMPAIGN_DETAIL_BODY_FONT_SIZE, MUTED, 2)
 		_text(SANS, "CLICK TO EXPLORE  ·  %d / %d LEVELS CLEARED" % [
 				_campaign_biome_cleared_count(campaign_hover_biome), GAME_STATE.CAMPAIGN_NODES_PER_BIOME],
-				Rect2(text_x, panel.position.y + 119.0, text_width, 14.0), 8, accent)
+				Rect2(text_x, panel.position.y + 119.0, text_width, 14.0),
+			CAMPAIGN_MAP_META_FONT_SIZE, accent)
 	else:
 		_text(SERIF_BOLD, "Choose a region", Rect2(text_x, panel.position.y + 40.0, text_width, 25.0), 18, INK)
-		_text(SANS, "Ten biomes. One hundred levels. Your next frontier awaits.",
-				Rect2(text_x, panel.position.y + 72.0, text_width, 30.0), 10, MUTED)
+		_text_fit(SANS, "Ten biomes. One hundred levels. Your next frontier awaits.",
+				Rect2(text_x, panel.position.y + 72.0, text_width, 30.0),
+			CAMPAIGN_DETAIL_BODY_FONT_SIZE, CAMPAIGN_DETAIL_SUPPORT_FONT_SIZE, MUTED)
 		_text(SANS, "HOVER TO PREVIEW  ·  CLICK TO ENTER",
-				Rect2(text_x, panel.position.y + 119.0, text_width, 14.0), 8, GOLD)
+				Rect2(text_x, panel.position.y + 119.0, text_width, 14.0),
+			CAMPAIGN_MAP_META_FONT_SIZE, GOLD)
 
 func _campaign_stage_center(index: int) -> Vector2:
 	if index < 0 or index >= GAME_STATE.STAGES.size():
@@ -2776,7 +2791,8 @@ func _draw_campaign_node(index: int) -> void:
 	var number_color := INK if unlocked else Color("9aa1a0")
 	_text(SERIF_BOLD, "%02d" % (index + 1),
 			Rect2(center.x - radius, center.y + 11.0, radius * 2.0, 13.0),
-			9 if not boss else 10, number_color, HORIZONTAL_ALIGNMENT_CENTER)
+			CAMPAIGN_MAP_META_FONT_SIZE if not boss else CAMPAIGN_MAP_NODE_NAME_FONT_SIZE - 1,
+			number_color, HORIZONTAL_ALIGNMENT_CENTER)
 	var label_rect := Rect2(center.x - 100.0, center.y + radius + 7.0, 200.0, 50.0)
 	if CAMPAIGN_MAP_VIEW.encloses(label_rect):
 		var label_color := INK if unlocked else Color("9aa2a1")
@@ -2789,15 +2805,17 @@ func _draw_campaign_node(index: int) -> void:
 				Vector2(label_rect.end.x - 18.0, label_rect.position.y + 2.0), label_accent, 1.0, true)
 		_text(SERIF_BOLD, str(stage["name"]),
 				Rect2(label_rect.position.x + 5.0, label_rect.position.y + 4.0,
-						label_rect.size.x - 10.0, 13.0), 9, label_color, HORIZONTAL_ALIGNMENT_CENTER)
+						label_rect.size.x - 10.0, 13.0),
+				CAMPAIGN_MAP_NODE_NAME_FONT_SIZE, label_color, HORIZONTAL_ALIGNMENT_CENTER)
 		_text(SANS, "%s  ·  %s" % [GAME_STATE.CAMPAIGN_ROUTE_LABELS[route_slot], _campaign_kind_label(index)],
 				Rect2(label_rect.position.x + 5.0, label_rect.position.y + 20.0,
-						label_rect.size.x - 10.0, 12.0), 8,
+						label_rect.size.x - 10.0, 12.0),
+				CAMPAIGN_MAP_META_FONT_SIZE,
 				accent if unlocked else Color("788283"), HORIZONTAL_ALIGNMENT_CENTER)
 		var node_state := "CLEARED" if cleared else ("READY" if unlocked else "SEALED")
 		var state_tint := TEAL if cleared else (accent if unlocked else MUTED)
 		_text(SANS, node_state, Rect2(label_rect.position.x + 5.0, label_rect.position.y + 35.0,
-				label_rect.size.x - 10.0, 11.0), 7, state_tint, HORIZONTAL_ALIGNMENT_CENTER)
+				label_rect.size.x - 10.0, 11.0), 9, state_tint, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_campaign_map() -> void:
 	draw_rect(CAMPAIGN_MAP_VIEW, Color("091419"))
@@ -2907,6 +2925,34 @@ func _campaign_enemy_preview_role_icon(enemy: Dictionary) -> Texture2D:
 	return ICONS[role]
 
 
+func _campaign_enemy_preview_display_name(value: String) -> String:
+	# Preview tiles are deliberately compact. Keep proper compound-name breaks
+	# readable, and only omit a leading article or location prefix if needed to
+	# preserve the full identifying part within the two-line name well.
+	var max_width := CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 45.0
+	var candidate := value
+	if candidate.contains("-") and SANS.get_string_size(
+			candidate, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE).x > max_width:
+		candidate = candidate.replace("-", "- ")
+	if not bool(_wrap_text_layout(
+			SANS, candidate, max_width, CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE, 2).get("truncated", true)):
+		return candidate
+	if candidate.begins_with("The "):
+		candidate = candidate.trim_prefix("The ")
+	if not bool(_wrap_text_layout(
+			SANS, candidate, max_width, CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE, 2).get("truncated", true)):
+		return candidate
+	var words := candidate.split(" ", false)
+	while words.size() > 2:
+		words.remove_at(0)
+		var shortened := "… " + " ".join(words)
+		if not bool(_wrap_text_layout(
+				SANS, shortened, max_width, CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE, 2).get("truncated", true)):
+			return shortened
+	return candidate
+
+
 func _campaign_enemy_preview_tile_rect(enemy_index: int, top_y: float) -> Rect2:
 	var column := enemy_index % CAMPAIGN_ENEMY_PREVIEW_COLUMNS
 	var row := int(enemy_index / CAMPAIGN_ENEMY_PREVIEW_COLUMNS)
@@ -2946,8 +2992,10 @@ func _draw_campaign_enemy_roster(
 					leader_badge.size.x, 11.0), 8, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		var preview_text_rect := Rect2(
 				tile.position.x + 41.0, tile.position.y + 3.0, tile.size.x - 45.0, 30.0)
-		var display_name := str(enemy.get("name", "Enemy"))
-		_text_wrap(SANS, display_name, preview_text_rect, 9, INK, 2)
+		var display_name := _campaign_enemy_preview_display_name(
+				str(enemy.get("name", "Enemy")))
+		_text_wrap(SANS, display_name, preview_text_rect,
+				CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE, INK, 2)
 		draw_line(Vector2(preview_text_rect.position.x, tile.position.y + 33.0),
 				Vector2(preview_text_rect.end.x, tile.position.y + 33.0), Color(rarity_tint, 0.28), 1.0, true)
 		var stat_y := tile.position.y + 36.0
@@ -2955,7 +3003,9 @@ func _draw_campaign_enemy_roster(
 				Rect2(preview_text_rect.position.x, stat_y, 13.0, 13.0), false, Color(0.92, 0.90, 0.78))
 		_text_fit(SANS, "%d STR" % int(enemy.get("strength", 0)),
 				Rect2(preview_text_rect.position.x + 17.0, stat_y,
-						preview_text_rect.size.x - 17.0, 13.0), 9, 8, MUTED)
+						preview_text_rect.size.x - 17.0, 13.0),
+				CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE,
+				CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE, MUTED)
 
 func _draw_campaign_details(index: int) -> void:
 	var panel := CAMPAIGN_DETAIL_PANEL
@@ -2981,14 +3031,17 @@ func _draw_campaign_details(index: int) -> void:
 	draw_rect(banner, Color(accent, 0.17))
 	draw_rect(Rect2(banner.position.x, banner.position.y, banner.size.x, 1.0), Color(GOLD, 0.42))
 	_text(SANS, "BIOME %02d  ·  %s" % [biome_index + 1, str(biome["name"]).to_upper()],
-			Rect2(content_x, panel.position.y + 24.0, content_width, 16.0), 9, accent)
+			Rect2(content_x, panel.position.y + 24.0, content_width, 16.0),
+			CAMPAIGN_DETAIL_META_FONT_SIZE, accent)
 	_text(SANS, "LEVEL %02d / %02d  ·  %s" % [index + 1, GAME_STATE.STAGES.size(),
 			GAME_STATE.CAMPAIGN_ROUTE_LABELS[route_slot]],
-			Rect2(content_x, panel.position.y + 64.0, content_width, 16.0), 9, MUTED)
+			Rect2(content_x, panel.position.y + 64.0, content_width, 16.0),
+			CAMPAIGN_DETAIL_META_FONT_SIZE, MUTED)
 	_text(SERIF_BOLD, str(stage["name"]),
 			Rect2(content_x, panel.position.y + 88.0, content_width, 48.0), 22, INK)
 	_text_wrap(SANS, str(stage["subtitle"]),
-			Rect2(content_x, panel.position.y + 137.0, content_width, 48.0), 11, MUTED, 2)
+			Rect2(content_x, panel.position.y + 137.0, content_width, 48.0),
+			CAMPAIGN_DETAIL_BODY_FONT_SIZE, MUTED, 2)
 	var divider_y := panel.position.y + 224.0
 	draw_line(Vector2(content_x, divider_y), Vector2(content_x + content_width, divider_y), Color(GOLD, 0.30), 1.0)
 	var status := "CLEARED  ·  REPLAY FOR %d COINS" % GAME_STATE.REPLAY_REWARD if cleared and is_battle else ("ROUTE RESOLVED" if cleared else ("ROUTE OPEN  ·  YOUR CHOICE" if unlocked else "SEALED  ·  FOLLOW A CONNECTED PATH"))
@@ -2997,7 +3050,8 @@ func _draw_campaign_details(index: int) -> void:
 	draw_rect(status_rect, Color(status_color, 0.10))
 	draw_rect(status_rect, Color(status_color, 0.34), false, 1.0)
 	_text(SERIF_BOLD, status, Rect2(status_rect.position.x + 8.0, status_rect.position.y + 5.0,
-			status_rect.size.x - 16.0, 18.0), 11, status_color)
+			status_rect.size.x - 16.0, 18.0),
+		CAMPAIGN_DETAIL_BODY_FONT_SIZE, status_color)
 	var info_y := panel.position.y + 272.0
 	var enemies: Array = []
 	var team_line := ""
@@ -3015,15 +3069,19 @@ func _draw_campaign_details(index: int) -> void:
 		for parent in requirements:
 			route_names.append(str(GAME_STATE.STAGES[int(parent)]["name"]))
 		var requirement_text := "CLEAR: " + " OR ".join(route_names)
-		_text_wrap(SANS, requirement_text, Rect2(content_x, info_y, content_width, 28.0), 9, MUTED, 2)
+		_text_wrap(SANS, requirement_text, Rect2(content_x, info_y, content_width, 28.0),
+			CAMPAIGN_DETAIL_SUPPORT_FONT_SIZE, MUTED, 2)
 		if is_battle:
-			_text(SANS, team_line, Rect2(content_x, info_y + 22.0, content_width, 15.0), 8, MUTED)
+			_text(SANS, team_line, Rect2(content_x, info_y + 22.0, content_width, 15.0),
+				CAMPAIGN_DETAIL_SUPPORT_FONT_SIZE, MUTED)
 	else:
 		if is_battle:
-			_text(SANS, team_line, Rect2(content_x, info_y, content_width, 16.0), 9, MUTED)
+			_text(SANS, team_line, Rect2(content_x, info_y, content_width, 16.0),
+				CAMPAIGN_DETAIL_SUPPORT_FONT_SIZE, MUTED)
 		else:
 			var node_copy := "Choose aid or collect at this travel event." if kind == "event" else ("A sealed cache waits off the road." if kind == "treasure" else "A quiet camp offers time to rest and gather supplies.")
-			_text_wrap(SANS, node_copy, Rect2(content_x, info_y, content_width, 36.0), 10, MUTED, 2)
+			_text_wrap(SANS, node_copy, Rect2(content_x, info_y, content_width, 36.0),
+				CAMPAIGN_DETAIL_BODY_FONT_SIZE, MUTED, 2)
 	if is_battle:
 		_draw_campaign_enemy_roster(
 				enemies, _campaign_enemy_preview_portrait_ids, 466.0 if not unlocked else 448.0)
@@ -3043,13 +3101,16 @@ func _draw_campaign_details(index: int) -> void:
 	elif cleared:
 		reward_line = "FIRST VISIT REWARD  ·  CLAIMED"
 	var reward_y := 658.0 if is_battle else 574.0
-	_text(SANS, reward_line, Rect2(content_x, reward_y, content_width, 18.0), 9, accent)
+	_text(SANS, reward_line, Rect2(content_x, reward_y, content_width, 18.0),
+		CAMPAIGN_DETAIL_META_FONT_SIZE, accent)
 	if not is_battle:
 		var claim_note := "Choose one offer; a resolved event cannot be claimed again." if kind == "event" else "One-time coin claim; no battle is required."
-		_text_wrap(SANS, claim_note, Rect2(content_x, 607.0, content_width, 42.0), 9, MUTED, 2)
+		_text_wrap(SANS, claim_note, Rect2(content_x, 607.0, content_width, 42.0),
+			CAMPAIGN_DETAIL_SUPPORT_FONT_SIZE, MUTED, 2)
 	if is_battle:
 		var earned_stars := int(game.stars.get(str(stage["id"]), 0))
-		_text(SANS, "BEST SURVIVOR RATING", Rect2(content_x, 686.0, 190.0, 18.0), 9, MUTED)
+		_text(SANS, "BEST SURVIVOR RATING", Rect2(content_x, 686.0, 190.0, 18.0),
+			CAMPAIGN_DETAIL_META_FONT_SIZE, MUTED)
 		for star in range(3):
 			draw_texture_rect(STAR_ICON, Rect2(content_x + 210.0 + star * 34.0, 682.0, 27.0, 27.0), false,
 					Color(1, 1, 1, 1.0 if star < earned_stars else 0.18))
@@ -8501,6 +8562,23 @@ func _update_summon_portal(delta: float) -> void:
 			sprite.visible = false
 
 
+func _summon_spend_copy() -> String:
+	return "-%d TOKENS" % int(summon_receipt.get("price", 0))
+
+
+func _summon_refund_copy() -> String:
+	var refunds := int(summon_receipt.get("refunds", 0))
+	return "+%d COINS" % refunds if refunds > 0 else ""
+
+
+func _summon_reveal_caption() -> String:
+	var transaction_copy := "%d TOKENS SPENT" % int(summon_receipt.get("price", 0))
+	var refunds := int(summon_receipt.get("refunds", 0))
+	if refunds > 0:
+		transaction_copy += "  ·  %d COINS REFUNDED" % refunds
+	return "%s  ·  These results are the saved receipt; skipping only fast-forwards the reveal." % transaction_copy
+
+
 func _start_summon(count: int) -> void:
 	# Pass-10 C: pulls pay in tokens on the selected sigil banner.
 	var outcome: Dictionary = game.summon_on_banner(summon_banner, count)
@@ -8516,11 +8594,11 @@ func _start_summon(count: int) -> void:
 	if fx != null:
 		var receipt: Dictionary = summon_receipt
 		fx.float_text(_page_fx_pos(summon_button.get_center()),
-				"-%d TOKENS" % int(receipt.get("price", 0)), Color("df9d8b"), 17)
-		var coin_refund := int(receipt.get("refunds", 0))
-		if coin_refund > 0:
+				_summon_spend_copy(), Color("df9d8b"), 17)
+		var refund_copy := _summon_refund_copy()
+		if not refund_copy.is_empty():
 			fx.float_text(_page_fx_pos(summon_button.get_center() + Vector2(0, -30)),
-					"+%d COINS" % coin_refund, GOLD, 15)
+					refund_copy, GOLD, 15)
 	AudioManager.play_sfx("ui_click")
 	summon_results_keyboard_focus = false
 	summon_reveal_i = 0
@@ -8534,6 +8612,13 @@ func _start_summon(count: int) -> void:
 		summon_phase = "channel"
 
 func _begin_summon_reveal() -> void:
+	# The channel-only debit rises from the pull control. Once the modal takes
+	# focus, the exact committed cost is carried by the receipt caption instead.
+	if fx != null:
+		fx.clear_float_text(_summon_spend_copy())
+		var refund_copy := _summon_refund_copy()
+		if not refund_copy.is_empty():
+			fx.clear_float_text(refund_copy)
 	summon_phase = "reveal"
 	summon_results_keyboard_focus = false
 	summon_phase_t = 0.0
@@ -9155,7 +9240,8 @@ func _draw_summon_overlay() -> void:
 		draw_texture_rect(FX_SHOCKWAVE, Rect2(portal_center - Vector2.ONE * ring * 0.5, Vector2.ONE * ring), false, Color(1.0, 0.94, 0.78, 0.85 * (1.0 - sp)))
 		draw_texture_rect(WORLD_LIGHT, Rect2(portal_center - Vector2(420.0, 320.0), Vector2(840.0, 640.0)), true, Color(1.0, 0.88, 0.6, 0.5 * (1.0 - sp)))
 	_text(SERIF_BOLD, "THE RITE IS COMMITTED", Rect2(590, 150, 1000, 40), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(SANS, "These results are the saved receipt. Skipping only fast-forwards the reveal.", Rect2(590, 196, 1000, 22), 12, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SANS, _summon_reveal_caption(), Rect2(590, 196, 1000, 22),
+			12, 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var results: Array = summon_receipt.get("results", [])
 	# Arranged per rarity: common rows first, the legend waits at the
 	# bottom; face-down backs hold their slots until their moment.

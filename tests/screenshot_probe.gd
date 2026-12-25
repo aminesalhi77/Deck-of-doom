@@ -388,6 +388,13 @@ func _capture_campaign() -> void:
 	desktop.campaign_biome_open = true
 	await _capture("02-campaign-battle-detail")
 
+	_reset_campaign_fixture({"city_entry": true})
+	desktop.campaign_selected_biome = 0
+	desktop.campaign_selected_stage = 5
+	desktop.campaign_biome_open = true
+	await _capture("02-campaign-long-enemy-name-preview",
+			"Two-line detail preview for The Bellwright's Yard Keeper and live squad names")
+
 func _capture_deck() -> void:
 	_set_modal("deck")
 	desktop.deck_kind = "all"
@@ -448,6 +455,7 @@ func _capture_summon() -> void:
 			# The committed one-card receipt is put at a reproducible in-flight
 			# reveal pose. Smoke tests cover the actual phase timing and skip.
 			desktop.summon_phase = "reveal"
+			desktop.fx.clear_float_text(desktop._summon_spend_copy())
 			desktop.summon_reveal_i = 1
 			desktop.summon_arrivals = {0: 0.24}
 			desktop.summon_shock_t = desktop.SUMMON_SHOCK_TIME
@@ -617,6 +625,13 @@ func _capture_inventory() -> void:
 	await _capture("05-artifacts-selected-card-unequipped")
 
 func _capture_market_and_store() -> void:
+	# Inventory runs immediately beforehand in the full suite and intentionally
+	# owns every relic. Reset only the Shop fixture so these states still exercise
+	# an unowned market offer, rather than an owned item at zero coins.
+	desktop.game.artifacts_owned = desktop.game._starter_artifacts()
+	desktop.game.equipment.clear()
+	desktop.game.upgrades.clear()
+	desktop.game.tokens = 220
 	_set_modal("shop")
 	desktop.shop_tab = "relics"
 	desktop.shop_page = 0
@@ -821,6 +836,7 @@ func _capture_high_risk() -> void:
 	desktop._start_summon(1)
 	if motion_name == "normal":
 		desktop.summon_phase = "reveal"
+		desktop.fx.clear_float_text(desktop._summon_spend_copy())
 		desktop.summon_reveal_i = 1
 		desktop.summon_arrivals = {0: 0.24}
 	await _capture("04-summon-reveal")
