@@ -414,7 +414,71 @@ func _run() -> void:
 	pool_escape.pressed = true
 	desktop._unhandled_key_input(pool_escape)
 	_check(not desktop.summon_pool_open, "Escape dismisses the drop-rate window")
+	var summon_idle_hint: String = desktop._summon_idle_keyboard_hint_copy()
+	var summon_idle_hint_width: float = desktop.SANS.get_string_size(
+			summon_idle_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			desktop.SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE).x
+	_check(summon_idle_hint.contains("F: FOCUS RITE")
+			and summon_idle_hint.length() <= 60
+			and summon_idle_hint_width <= desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.size.x
+			and desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.end.y < desktop._nav_rect(0).position.y,
+			"idle rite gives concise, fitted keyboard-focus guidance above the navigation dock")
+	_send_key(desktop, KEY_F)
+	var focused_summon_hint: String = desktop._summon_idle_keyboard_hint_copy()
+	var focused_summon_hint_width: float = desktop.SANS.get_string_size(
+			focused_summon_hint, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			desktop.SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE).x
+	_check(desktop.summon_idle_keyboard_focus and desktop.summon_idle_focus_index == 0
+			and desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(0)
+			and focused_summon_hint.contains("ENTER / SPACE ACTIVATE")
+			and focused_summon_hint.contains("F EXIT")
+			and focused_summon_hint_width <= desktop.SUMMON_IDLE_KEYBOARD_HINT_RECT.size.x,
+			"F enters on the selected banner with a visible focus target and concise activation guidance")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(1),
+			"Tab advances keyboard focus to the next banner")
+	_send_key(desktop, KEY_TAB, true)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(0),
+			"Shift-Tab reverses the banner focus order")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_banner_rect(1),
+			"arrow navigation focuses the next banner")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_banner == "azure" and desktop.game.summon_count == 0
+			and desktop.summon_idle_keyboard_focus,
+			"Enter selects a banner without spending currency and preserves focus")
+	for _step in range(3):
+		_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_pull_rect(1),
+			"keyboard navigation reaches the one-pull action")
+	desktop.game.tokens = 0
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_phase == "idle" and desktop.game.summon_count == 0
+			and desktop.notice != "" and desktop.summon_idle_keyboard_focus,
+			"keyboard activation routes the one-pull action through the existing funds check")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop._summon_pull_rect(10),
+			"keyboard navigation reaches the ten-pull action")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_phase == "idle" and desktop.game.summon_count == 0,
+			"keyboard ten-pull activation preserves the existing insufficient-funds rule")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop._summon_idle_focus_rect(desktop.summon_idle_focus_index) == desktop.SUMMON_POOL_OPEN_RECT,
+			"keyboard navigation reaches the drop-rates and pool action")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_pool_open and not desktop.summon_idle_keyboard_focus,
+			"Enter opens the pool from the idle rite and transfers focus to its dialog")
+	_send_key(desktop, KEY_ESCAPE)
+	_send_key(desktop, KEY_F)
+	_send_key(desktop, KEY_LEFT)
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.summon_banner == "verdant" and desktop.summon_idle_keyboard_focus,
+			"keyboard focus can return to the original banner after closing the pool")
+	_send_key(desktop, KEY_F)
+	_check(not desktop.summon_idle_keyboard_focus,
+			"F exits idle-rite focus without navigating or committing a pull")
 	# Insufficient tokens: notice only, no commit.
+	desktop.fx.clear_all()
 	desktop.game.tokens = 0
 	_page_click(desktop, desktop._summon_pull_rect(1).get_center())
 	_check(desktop.notice != "" and desktop.summon_phase == "idle" and desktop.game.summon_count == 0, "insufficient funds refuses the rite")
@@ -746,6 +810,13 @@ func _wait_for_summon_texture(desktop, path: String) -> Texture2D:
 
 func _page_click(desktop, page_position: Vector2) -> void:
 	desktop._desktop_click(page_position + desktop.PAGE_CENTER_OFFSET)
+
+func _send_key(desktop, keycode: Key, shift_pressed: bool = false) -> void:
+	var key_event := InputEventKey.new()
+	key_event.keycode = keycode
+	key_event.pressed = true
+	key_event.shift_pressed = shift_pressed
+	desktop._unhandled_key_input(key_event)
 
 func _check(condition: bool, message: String) -> void:
 	if not condition:

@@ -45,7 +45,7 @@
 
 - Review banner rarity/guarantee, pity progress, pull cost, remaining token balance, and receipt as a single decision/result loop.
 - Distinguish a token pull from a coin purchase in the Market and Shop; show insufficiency and the missing amount before activation.
-- **Verified incremental changes in this branch, not completion of Pass 3:** priced relics, token packs, weekly bundles, and supply crates surface the live coin shortfall, with singular/plural copy. The committed Summon receipt now also shows post-rite pity, pulls remaining to the banner's guaranteed tier, and new-versus-duplicate counts; regression expectations are derived from the authoritative saved state/receipt. The banner-decision and reveal presentation still needs a full review.
+- **Verified incremental changes in this branch, not completion of Pass 3:** priced relics, token packs, weekly bundles, and supply crates surface the live coin shortfall, with singular/plural copy. The committed Summon receipt now also shows post-rite pity, pulls remaining to the banner's guaranteed tier, and new-versus-duplicate counts; regression expectations are derived from the authoritative saved state/receipt. The idle rite now has an explicit `F` focus mode with arrow/Tab movement and Enter/Space activation for banners, one-/ten-pulls, and the live pool; a visible 12 px hint and matching focus outline accompany it. Pull activation still goes through the existing funds/transaction path. The banner-decision and reveal presentation still needs a full review.
 - Do not alter drop rates, economy, inventory ownership, or save transactions as a visual-only task.
 
 ### Pass 4 — Battle and results

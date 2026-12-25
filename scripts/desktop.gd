@@ -201,6 +201,8 @@ const SUMMON_POOL_CHANCE_FONT_SIZE := 14
 const SUMMON_POOL_COUNT_FONT_SIZE := 12
 const SUMMON_POOL_HINT_FONT_SIZE := 12
 const SUMMON_POOL_SUMMARY_FONT_SIZE := 12
+const SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE := 12
+const SUMMON_IDLE_KEYBOARD_HINT_RECT := Rect2(610, 930, 1000, 18)
 # The Summon concept is authored at 1600 x 900. Map that reference space back
 # into this page's 1920 x 1080 design coordinates after PAGE_CENTER_OFFSET.
 const SUMMON_REFERENCE_SCALE := 1.2
@@ -528,6 +530,8 @@ var summon_phase_t := 0.0
 var summon_pool_open := false
 var summon_pool_keyboard_focus := false
 var summon_results_keyboard_focus := false
+var summon_idle_keyboard_focus := false
+var summon_idle_focus_index := 0
 var summon_banner := "verdant"          # selected sigil banner (pass-10 C)
 var sparring_pick := -1                 # slot awaiting a unit choice (-1 = closed)
 var sparring_info := -1                  # slot info popup open (BDe UpgradeSlotPopUp)
@@ -7157,6 +7161,8 @@ func _navigate(destination: String) -> void:
 	summon_pool_open = false
 	summon_pool_keyboard_focus = false
 	summon_results_keyboard_focus = false
+	summon_idle_keyboard_focus = false
+	summon_idle_focus_index = 0
 	more_menu_open = false
 	more_menu_keyboard_focus = false
 	more_menu_focus_index = 0
@@ -7435,6 +7441,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
+	if modal == "summon" and summon_phase == "idle" and event.keycode == KEY_F:
+		if summon_idle_keyboard_focus:
+			summon_idle_keyboard_focus = false
+		else:
+			_summon_idle_focus_begin()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if modal == "summon" and summon_phase == "idle" and summon_idle_keyboard_focus \
+			and event.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN,
+				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		match event.keycode:
+			KEY_TAB:
+				_summon_idle_focus_move(-1 if event.shift_pressed else 1)
+			KEY_LEFT, KEY_UP:
+				_summon_idle_focus_move(-1)
+			KEY_RIGHT, KEY_DOWN:
+				_summon_idle_focus_move(1)
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_summon_idle_focus_activate()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if sparring_info >= 0 and modal == "sparring":
 		match event.keycode:
 			KEY_ESCAPE:
@@ -7589,6 +7618,7 @@ func _clear_keyboard_focus_for_pointer() -> void:
 	sparring_picker_keyboard_focus = false
 	summon_pool_keyboard_focus = false
 	summon_results_keyboard_focus = false
+	summon_idle_keyboard_focus = false
 
 
 func _desktop_down(pos: Vector2) -> void:
@@ -9323,10 +9353,17 @@ func _draw_desktop_summon() -> void:
 	var pull_cost := int(selected.get("cost", 10))
 	_draw_button(_summon_pull_rect(1), "PULL x1  ·  %d TOK" % pull_cost, game.tokens >= pull_cost and idle)
 	_draw_button(_summon_pull_rect(10), "PULL x10  ·  %d TOK" % (pull_cost * 10), game.tokens >= pull_cost * 10 and idle)
+	if summon_idle_keyboard_focus:
+		draw_rect(_summon_idle_focus_rect(summon_idle_focus_index).grow(4.0),
+				Color(TEAL, 0.96), false, 1.7)
 	if summon_phase == "channel":
 		_text(SANS, "THE CIRCLE ANSWERS...", Rect2(750, 805, 600, 18), 12, TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	if notice != "":
 		_text(SANS, notice, Rect2(740, 911, 620, 18), 12, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+	if summon_phase == "idle" and not summon_pool_open:
+		_text_fit(SANS, _summon_idle_keyboard_hint_copy(), SUMMON_IDLE_KEYBOARD_HINT_RECT,
+				SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE, SUMMON_IDLE_KEYBOARD_HINT_FONT_SIZE,
+				MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	if summon_pool_open:
 		draw_rect(Rect2(130, 96, 1920, 862), Color(0.005, 0.012, 0.02, 0.76))
 		_draw_window_chrome(SUMMON_POOL_WINDOW, "LIVE DROP RATES & CARD POOL", SUMMON_POOL_CLOSE_RECT)
@@ -9624,6 +9661,63 @@ func _summon_banner_rect(i: int) -> Rect2:
 	# Four stacked tabs match the reference's left-side rarity rail. The visible
 	# hit geometry is still derived from the same selected banner index.
 	return _summon_reference_rect(Rect2(156.0, 147.0 + float(i) * 104.0, 344.0, 83.0))
+
+
+func _summon_idle_focus_count() -> int:
+	return GAME_STATE.SUMMON_BANNERS.size() + 3
+
+
+func _summon_idle_focus_rect(focus_index: int) -> Rect2:
+	var banner_count := GAME_STATE.SUMMON_BANNERS.size()
+	if focus_index >= 0 and focus_index < banner_count:
+		return _summon_banner_rect(focus_index)
+	match focus_index - banner_count:
+		0:
+			return _summon_pull_rect(1)
+		1:
+			return _summon_pull_rect(10)
+		2:
+			return SUMMON_POOL_OPEN_RECT
+	return Rect2()
+
+
+func _summon_selected_banner_index() -> int:
+	for index in range(GAME_STATE.SUMMON_BANNERS.size()):
+		if str(GAME_STATE.SUMMON_BANNERS[index].get("id", "")) == summon_banner:
+			return index
+	return 0
+
+
+func _summon_idle_focus_begin() -> void:
+	shell_keyboard_focus = false
+	shell_focus_return_valid = false
+	summon_idle_keyboard_focus = true
+	summon_idle_focus_index = _summon_selected_banner_index()
+
+
+func _summon_idle_focus_move(direction: int) -> void:
+	summon_idle_focus_index = posmod(
+			summon_idle_focus_index + direction, _summon_idle_focus_count())
+
+
+func _summon_idle_focus_activate() -> void:
+	var banner_count := GAME_STATE.SUMMON_BANNERS.size()
+	if summon_idle_focus_index < banner_count:
+		_desktop_summon_click(_summon_banner_rect(summon_idle_focus_index).get_center(), true)
+	elif summon_idle_focus_index == banner_count:
+		_desktop_summon_click(_summon_pull_rect(1).get_center(), true)
+	elif summon_idle_focus_index == banner_count + 1:
+		_desktop_summon_click(_summon_pull_rect(10).get_center(), true)
+	else:
+		_desktop_summon_click(SUMMON_POOL_OPEN_RECT.get_center(), true)
+	if summon_pool_open or summon_phase != "idle":
+		summon_idle_keyboard_focus = false
+
+
+func _summon_idle_keyboard_hint_copy() -> String:
+	if summon_idle_keyboard_focus:
+		return "TAB / ARROWS MOVE  ·  ENTER / SPACE ACTIVATE  ·  F EXIT"
+	return "F: FOCUS RITE  ·  TAB / ARROWS MOVE AFTER F"
 
 
 func _draw_summon_ritual() -> void:
