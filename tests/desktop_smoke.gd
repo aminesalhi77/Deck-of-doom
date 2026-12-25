@@ -1283,10 +1283,26 @@ func _run() -> void:
 			+ desktop.PAGE_CENTER_OFFSET
 	var enemy_reserve_center: Vector2 = desktop._battle_reserve_icon_rect("enemy", 0).get_center() \
 			+ desktop.PAGE_CENTER_OFFSET
-	_check(battle_field_hitboxes_match and battle_reserve_clearance_ok
+	var battle_hint_copy: Dictionary = desktop._battle_keyboard_hint_copy()
+	var battle_hint_first_width: float = desktop.SANS.get_string_size(
+		str(battle_hint_copy.get("first", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var battle_hint_second_width: float = desktop.SANS.get_string_size(
+		str(battle_hint_copy.get("second", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	var battle_keyboard_hint_fit: bool = (
+			desktop.BATTLE_KEYBOARD_HINT_RECT.end.y <= desktop.BATTLE_SECOND_ROW_Y
+			and desktop.BATTLE_KEYBOARD_HINT_RECT.position.x
+				> desktop._battle_slot_rect("player", 2).end.x
+			and desktop.BATTLE_KEYBOARD_HINT_RECT.end.x
+				< desktop._battle_slot_rect("enemy", 0).position.x
+			and battle_hint_first_width <= desktop.BATTLE_KEYBOARD_HINT_RECT.size.x
+			and battle_hint_second_width <= desktop.BATTLE_KEYBOARD_HINT_RECT.size.x
+			and str(battle_hint_copy.get("first", "")).contains("MOUSE")
+			and str(battle_hint_copy.get("second", "")).contains("B: KEYBOARD FOCUS")
+	)
+	_check(battle_field_hitboxes_match and battle_reserve_clearance_ok and battle_keyboard_hint_fit
 			and not desktop._is_interactive(player_reserve_center)
 			and not desktop._is_interactive(enemy_reserve_center),
-			"field hitboxes align and reserve labels/icons stay below cards, above navigation, and display-only")
+			"field hitboxes align and reserve guidance stays centered between live cards above the footer")
 	desktop._desktop_click(Vector2(900, 723))
 	_check(desktop.battle_guide_open, "field guide opens")
 	var guide_history: int = desktop.battle.history.size()
@@ -1315,8 +1331,11 @@ func _run() -> void:
 	var empty_target_rng: int = desktop.battle.rng.state
 	var selected_attacker_hp: int = int(desktop.battle.player_card(0)["strength"])
 	desktop.battle.enemy_field[1] = null
+	var empty_target_not_interactive: bool = not desktop._is_interactive(Vector2(1500, 340))
+	_check(desktop._battle_target_is_legal(0) and not desktop._battle_target_is_legal(1),
+			"a readied attacker has explicit legal-target state only on a living enemy")
 	desktop._desktop_click(Vector2(1500, 340))
-	_check(desktop.battle.selected == 0
+	_check(empty_target_not_interactive and desktop.battle.selected == 0
 			and desktop.notice == "There is no card there."
 			and desktop.battle.history.size() == empty_target_history
 			and desktop.battle.rng.state == empty_target_rng
@@ -1326,6 +1345,58 @@ func _run() -> void:
 	desktop._desktop_click(Vector2(1240, 340))
 	_check(desktop.battle.selected == -1, "the legal strike clears the selection")
 	_check(desktop.battle.history.size() > guide_history, "attack events are kept in history")
+	var pointer_battle_model = desktop.battle
+	var keyboard_rng_state: int = desktop.game.rng.state
+	var keyboard_battle_model = load("res://scripts/battle.gd").new()
+	_check(keyboard_battle_model.start(desktop.game, 0), "isolated keyboard battle fixture starts")
+	desktop.battle = keyboard_battle_model
+	desktop.stage_index = 0
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
+	desktop.shell_keyboard_focus = false
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.shell_keyboard_focus and not desktop.battle_keyboard_focus,
+			"Tab still reaches persistent navigation before battlefield focus is requested")
+	_send_key(desktop, KEY_B)
+	_check(desktop.battle_keyboard_focus and not desktop.shell_keyboard_focus
+			and desktop.battle_keyboard_focus_side == "player"
+			and desktop.battle_keyboard_focus_slot == 0,
+			"B enters the field at the first live player card with a visible focus target")
+	_send_key(desktop, KEY_RIGHT)
+	_check(desktop.battle_keyboard_focus_slot == 1,
+			"arrow navigation follows the player-card row")
+	var keyboard_history_before: int = desktop.battle.history.size()
+	var keyboard_target_card: Dictionary = desktop.battle.enemy_card(1)
+	var keyboard_enemy_before: int = int(keyboard_target_card.get("strength", 0))
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.battle.selected == 1 and desktop.battle_keyboard_focus_side == "enemy"
+			and desktop.battle_keyboard_focus_slot == 0
+			and desktop._battle_target_is_legal(0),
+			"Enter readies the focused attacker and moves focus to a legal enemy")
+	_send_key(desktop, KEY_TAB)
+	_check(desktop.battle_keyboard_focus_slot == 1,
+			"Tab cycles through living legal enemy targets while battlefield focus is active")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.battle.selected == -1 and desktop.battle.history.size() > keyboard_history_before
+			and int(keyboard_target_card.get("strength", 0)) < keyboard_enemy_before
+			and desktop.battle_keyboard_focus_side == "player",
+			"Enter commits the focused legal strike and returns focus to the next attacker step")
+	_send_key(desktop, KEY_ENTER)
+	_check(desktop.battle.selected == 1 and desktop.battle_keyboard_focus_side == "enemy",
+			"keyboard flow can ready another live attacker without a pointer")
+	_send_key(desktop, KEY_BACKSPACE)
+	_check(desktop.battle.selected == -1 and desktop.battle_keyboard_focus_side == "player"
+			and desktop.battle_keyboard_focus_slot == 1,
+			"Backspace cancels target selection and returns to the previous attacker")
+	_send_key(desktop, KEY_B)
+	_check(not desktop.battle_keyboard_focus,
+			"B exits battlefield focus without changing combat state")
+	desktop.battle = pointer_battle_model
+	desktop.game.rng.state = keyboard_rng_state
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
+	desktop.shell_keyboard_focus = false
+	desktop.fx.clear_all()
 	desktop._desktop_click(Vector2(1020, 723))
 	_check(desktop.history_open, "battle history opens")
 	desktop._desktop_click(Vector2(1160, 840))
@@ -1704,6 +1775,8 @@ func _run() -> void:
 			"visible lineup card is interactive")
 	_check(desktop._is_interactive(desktop._deck_grid_earlier_rect(lineup_scout_rect).get_center()
 			+ desktop.PAGE_CENTER_OFFSET), "lineup reorder arrow shares its visible hit rectangle")
+	_check(desktop._is_interactive(desktop.DECK_VIEW_ARTIFACTS_RECT.get_center()
+			+ desktop.PAGE_CENTER_OFFSET), "Deck relic-preparation route matches its visible button")
 	_check(desktop._is_interactive(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center()
 			+ desktop.PAGE_CENTER_OFFSET), "Deck campaign route matches its visible button")
 	var hero_portrait_point: Vector2 = desktop.HERO_PANEL.position \
@@ -1746,7 +1819,9 @@ func _run() -> void:
 			and desktop.DECK_COLLECTION_HEADER.encloses(desktop.DECK_COLL_PAGE_BACK_RECT) \
 			and desktop.DECK_COLLECTION_HEADER.encloses(desktop.DECK_COLL_PAGE_NEXT_RECT) \
 			and desktop.DECK_LINEUP_PANEL.encloses(desktop.DECK_LINEUP_HEADER) \
+			and desktop.DECK_LINEUP_HEADER.encloses(desktop.DECK_VIEW_ARTIFACTS_RECT) \
 			and desktop.DECK_LINEUP_HEADER.encloses(desktop.DECK_VIEW_CAMPAIGN_RECT) \
+			and not desktop.DECK_VIEW_ARTIFACTS_RECT.intersects(desktop.DECK_VIEW_CAMPAIGN_RECT) \
 			and desktop.DECK_COLLECTION_PANEL.end.x + 20.0 <= desktop.HERO_PANEL.position.x
 	for lineup_slot in range(8):
 		var lineup_rect: Rect2 = desktop._deck_grid_rect(lineup_slot)
@@ -1851,6 +1926,32 @@ func _run() -> void:
 	# Return to the deck (transitions still disabled) before the transition exercise.
 	desktop._navigate("deck")
 	_check(desktop.modal == "deck", "deck reopens immediately with transitions disabled")
+	var first_formation_unit_id: String = str(desktop.game.selected[0])
+	desktop._desktop_deck_click(desktop.DECK_VIEW_ARTIFACTS_RECT.get_center())
+	var prepared_cards: Array = desktop._inventory_cards()
+	var prepared_card_id: String = str(
+			prepared_cards[desktop.inventory_card_index].get("id", "")
+	)
+	_check(desktop.modal == "inventory" and prepared_card_id == first_formation_unit_id
+			and desktop._inventory_card_context_label(prepared_card_id) == "FORMATION MEMBER 1 / 8",
+			"Deck's Equip Relics action opens Artifacts on the first formation member")
+	var formation_for_context: Array = desktop.game.selected.duplicate()
+	desktop.game.selected.erase(first_formation_unit_id)
+	_check(
+		desktop._inventory_card_context_label(first_formation_unit_id) == "OWNED · NOT IN FORMATION"
+			and desktop._inventory_card_context_label(str(GAME.HERO.get("id", ""))) == "FIXED LEADER",
+		"Artifacts distinguishes bench-owned units from the fixed hero leader"
+	)
+	desktop.game.selected = formation_for_context
+	desktop._navigate("deck")
+	_send_key(desktop, KEY_E)
+	var keyboard_prepared_cards: Array = desktop._inventory_cards()
+	var keyboard_prepared_id: String = str(
+			keyboard_prepared_cards[desktop.inventory_card_index].get("id", "")
+	)
+	_check(desktop.modal == "inventory" and keyboard_prepared_id == first_formation_unit_id,
+			"visible Deck relic-preparation shortcut also works by keyboard")
+	desktop._navigate("deck")
 	desktop._desktop_deck_click(desktop.DECK_VIEW_CAMPAIGN_RECT.get_center())
 	_check(desktop.modal == "campaign", "Deck's visible campaign button routes directly to Campaign")
 	desktop._navigate("deck")

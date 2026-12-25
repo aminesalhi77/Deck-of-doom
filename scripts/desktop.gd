@@ -212,6 +212,7 @@ const SUMMON_POOL_CLOSE_RECT := Rect2(1941, 494, 42, 40)
 const SUMMON_POOL_KEYBOARD_HINT_RECT := Rect2(235, 810, 1710, 16)
 const SUMMON_REVEAL_SKIP_RECT := Rect2(1440, 866, 190, 50)
 const SUMMON_REVEAL_CLOSE_RECT := Rect2(940, 866, 300, 56)
+const SUMMON_REVEAL_STATUS_RECT := Rect2(590, 224, 1000, 20)
 const SUMMON_RESULTS_KEYBOARD_HINT_RECT := Rect2(660, 930, 800, 16)
 const SUMMON_PORTAL_VIEWPORT_SIZE := Vector2i(520, 520)
 const SUMMON_PORTAL_VIEW_CENTER := Vector2(260.0, 260.0)
@@ -358,6 +359,7 @@ const SPARRING_INFO_FOCUS_CLOSE := 1
 const SPARRING_INFO_FOCUS_COUNT := 2
 const RESULTS_CONTINUE_RECT := Rect2(940, 800, 300, 56)
 const RESULTS_KEYBOARD_HINT_RECT := Rect2(880, 864, 420, 18)
+const BATTLE_KEYBOARD_HINT_RECT := Rect2(950, 474, 280, 30)
 
 # The two illustrated World pages fill the map field beneath the shared header
 # and above the persistent navigation rail; the atlas scroll remains continuous.
@@ -498,6 +500,10 @@ var retreat_focus_index := RETREAT_FOCUS_STAY
 var pending_route := ""
 var history_open := false
 var battle_guide_open := false
+var battle_keyboard_focus := false
+var battle_keyboard_focus_side := "player"
+var battle_keyboard_focus_slot := -1
+var battle_keyboard_last_player_slot := -1
 # Deck screen state
 var deck_filter := "all"
 var deck_page := 0
@@ -765,6 +771,7 @@ const DECK_KIND_ROW := Rect2(214, 204, 334, 38)
 const DECK_ATTACK_ROW := Rect2(562, 204, 334, 38)
 const DECK_COLL_PAGE_BACK_RECT := Rect2(1400, 160, 36, 28)
 const DECK_COLL_PAGE_NEXT_RECT := Rect2(1442, 160, 36, 28)
+const DECK_VIEW_ARTIFACTS_RECT := Rect2(1090, 804, 150, 34)
 const DECK_VIEW_CAMPAIGN_RECT := Rect2(1256, 804, 262, 34)
 const COLL_ORIGIN := Vector2(202, 266)
 const COLL_CARD := Vector2(200, 246)
@@ -4406,6 +4413,7 @@ func _draw_desktop_deck() -> void:
 			else ("SELECT EXACTLY EIGHT  ·  %d / 8" % game.selected.size())
 	_text_fit(SANS, lineup_status, Rect2(460, 811, 620, 18), 11, 9,
 			Color("8fd9d3") if ready else Color("e59c84"))
+	_draw_button(DECK_VIEW_ARTIFACTS_RECT, "EQUIP RELICS  ·  E", false)
 	_draw_button(DECK_VIEW_CAMPAIGN_RECT, "VIEW CAMPAIGN", true)
 
 	var lineup := _deck_lineup()
@@ -4875,6 +4883,15 @@ func _draw_inventory_ledger(relics: Array, card_id: String) -> void:
 			11, 9, GOLD)
 
 
+func _inventory_card_context_label(card_id: String) -> String:
+	var formation_slot: int = game.selected.find(card_id)
+	if formation_slot >= 0:
+		return "FORMATION MEMBER %d / 8" % (formation_slot + 1)
+	if card_id == str(GAME_STATE.HERO.get("id", "")):
+		return "FIXED LEADER"
+	return "OWNED · NOT IN FORMATION"
+
+
 func _draw_desktop_inventory() -> void:
 	_draw_page_backdrop(_lazy_texture(ARTIFACT_ARCHIVE_BG_PATH, WORLD_WILDS), false)
 	var header_left := INVENTORY_HEADER_LEFT
@@ -4903,8 +4920,11 @@ func _draw_desktop_inventory() -> void:
 	_text(SANS, "%d STRENGTH  ·  %d / %d ARTIFACTS" % [
 			int(modified_card.get("strength", 0)), game.equipped_count(card_id),
 			game.MAX_ARTIFACTS_PER_CARD], Rect2(430.0, 303.0, 700.0, 20.0), 12, GOLD)
-	_text(SANS, "SELECT CARD", Rect2(1695.0, 285.0, 170.0, 22.0),
-			11, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var inventory_context := _inventory_card_context_label(card_id)
+	var inventory_context_color := TEAL if inventory_context.begins_with("FORMATION MEMBER") else (
+			GOLD if inventory_context == "FIXED LEADER" else MUTED)
+	_text_fit(SANS, inventory_context, Rect2(1636.0, 285.0, 230.0, 22.0),
+			12, 9, inventory_context_color, HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_button(INVENTORY_CARD_SELECT_NEXT, "›", false)
 
 	var relics := _inventory_relics()
@@ -5080,6 +5100,51 @@ func _update_results(delta: float) -> void:
 		_play_results_reward_audio()
 
 
+func _battle_keyboard_hint_copy() -> Dictionary:
+	if battle.result != "":
+		if battle_reward_pending:
+			return {
+				"first": "REWARD SAVE PENDING  ·  ENTER / SPACE RETRY",
+				"second": "ESC OPENS THE STAY / LEAVE CHOICE",
+			}
+		return {"first": "BATTLE COMPLETE", "second": "REVIEW THE RESULT SUMMARY"}
+	if battle_keyboard_focus and battle.selected >= 0:
+		return {
+			"first": "LEGAL TARGET  ·  ENTER / SPACE STRIKE",
+			"second": "BACKSPACE CHANGE ATTACKER  ·  B EXIT",
+		}
+	if battle_keyboard_focus:
+		return {
+			"first": "ENTER / SPACE READY ATTACKER",
+			"second": "ARROWS / TAB MOVE  ·  B EXIT",
+		}
+	return {
+		"first": "MOUSE: SELECT ATTACKER, THEN TARGET",
+		"second": "B: KEYBOARD FOCUS  ·  ARROWS / TAB",
+	}
+
+
+func _battle_campaign_result_status(stars: int) -> String:
+	return "THIS RUN: %d / 3 STARS  ·  REWARD SAVED" % clampi(stars, 0, 3)
+
+
+func _battle_defeat_copy() -> Dictionary:
+	if battle_dungeon_id != "":
+		return {
+			"summary": "NO ROOM REWARD AWARDED  ·  THIS ROOM REMAINS OPEN",
+			"next_step": "Return to the Dungeon and try this room again.",
+		}
+	if battle_arena_tier >= 0:
+		return {
+			"summary": "NO PURSE AWARDED  ·  THE BOUT REMAINS AVAILABLE",
+			"next_step": "Return to Arena to retry or change your formation.",
+		}
+	return {
+		"summary": "NO COINS OR STARS AWARDED  ·  THE NODE REMAINS OPEN",
+		"next_step": "Adjust your formation, then return to Campaign to retry.",
+	}
+
+
 func _draw_results_overlay() -> void:
 	var reveal_time := _results_time_for_presentation()
 	draw_rect(Rect2(130, 0, 1920, 1080), Color(0.005, 0.01, 0.015, 0.94))
@@ -5156,8 +5221,8 @@ func _draw_results_overlay() -> void:
 		elif arena_mode:
 			_text(SANS, "The circuit pays in full. No stars are kept here.", Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			var verdict := "The Ashen Road remembers." if stars >= 3 else ("The road takes its due." if stars == 2 else "Every scar is a lesson.")
-			_text(SANS, "%d / 3 STARS  ·  %s" % [stars, verdict], Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(SANS, _battle_campaign_result_status(stars),
+					Rect2(590, 516, 1000, 24), 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		if dungeon_mode:
 			var wing: Dictionary = _dungeon_data(battle_dungeon_id)
@@ -5175,7 +5240,11 @@ func _draw_results_overlay() -> void:
 		else:
 			_text(SERIF_BOLD, "THE ROAD CONTINUES", Rect2(590, 170, 1000, 48), 34, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
 			_text(SANS, "Defeat at Node %02d  ·  %s" % [stage_index + 1, str(GAME_STATE.STAGES[stage_index]["name"])], Rect2(590, 230, 1000, 24), 15, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(SANS, "Your deck will remember this. The circle still answers.", Rect2(590, 380, 1000, 26), 16, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		var defeat_copy := _battle_defeat_copy()
+		_text_fit(SANS, str(defeat_copy.get("summary", "")), Rect2(590, 368, 1000, 24),
+				15, 12, Color("df9d8b"), HORIZONTAL_ALIGNMENT_CENTER)
+		_text_fit(SANS, str(defeat_copy.get("next_step", "")), Rect2(590, 402, 1000, 24),
+				14, 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	# Survivor pips: nine cards (six field + three reserve), survivors lit.
 	var pip_start := 1090.0 - 9.0 * 44.0 * 0.5 + 22.0
 	for i in range(9):
@@ -5696,6 +5765,14 @@ func _draw_desktop_battle() -> void:
 		_text(SERIF_BOLD, result_label, Rect2(950, 352, 280, 70), 19, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	if notice != "":
 		_text(SANS, notice, Rect2(950, 428, 280, 44), 12, Color("e6ad94"), HORIZONTAL_ALIGNMENT_CENTER)
+	var battle_keyboard_hint := _battle_keyboard_hint_copy()
+	_text_fit(SANS, str(battle_keyboard_hint.get("first", "")),
+			Rect2(BATTLE_KEYBOARD_HINT_RECT.position, Vector2(BATTLE_KEYBOARD_HINT_RECT.size.x, 13)),
+			10, 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SANS, str(battle_keyboard_hint.get("second", "")),
+			Rect2(BATTLE_KEYBOARD_HINT_RECT.position + Vector2(0, 15),
+				Vector2(BATTLE_KEYBOARD_HINT_RECT.size.x, 13)),
+			10, 8, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	# Centre controls: guide + history only (battle has no action buttons).
 	if battle.result == "":
 		_draw_button(Rect2(975, 700, 110, 46), "GUIDE", false)
@@ -6603,6 +6680,16 @@ func _draw_desktop_card(card: Dictionary, rect: Rect2, hero: bool, side: String,
 	draw_texture_rect(frame, rect, false)
 	# Rarity beam travelling exactly along the frame (pass-10 A3).
 	_draw_frame_beam(rect, glow, _rarity_tier(rarity))
+	# Every living enemy is a legal target after an attacker is readied; the
+	# warm outline makes that rule visible before the click or keyboard action.
+	var target_hovered := side == "enemy" and _battle_target_is_legal(slot) and _hovered(rect)
+	if side == "enemy" and _battle_target_is_legal(slot):
+		draw_rect(rect.grow(5.0), Color(Color("df9d8b"), 0.88 if target_hovered else 0.42),
+				false, 2.0 if target_hovered else 1.2)
+	if battle_keyboard_focus and battle_keyboard_focus_side == side \
+			and battle_keyboard_focus_slot == slot:
+		draw_rect(rect.grow(8.0), Color(TEAL, 0.96), false, 3.0)
+		draw_rect(rect.grow(4.5), Color(TEAL, 0.34), false, 1.0)
 	# Selection ring (our ready card) / aim ring (hovered enemy under the cursor).
 	if side == "player" and battle.selected == slot and battle.result == "":
 		draw_rect(rect.grow(6.0), Color(GOLD, 0.95), false, 3)
@@ -7054,6 +7141,8 @@ func _battle_return_route() -> String:
 	return "arena" if battle_arena_tier >= 0 else "campaign"
 
 func _navigate(destination: String) -> void:
+	battle_keyboard_focus = false
+	battle_keyboard_focus_slot = -1
 	history_open = false
 	audio_settings_open = false
 	audio_keyboard_focus = false
@@ -7401,6 +7490,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
+	if modal == "deck" and event.keycode == KEY_E:
+		_open_formation_loadout()
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	if event.keycode == KEY_F1 and modal == "battle":
 		battle_guide_open = true
 		queue_redraw()
@@ -7409,6 +7503,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.keycode == KEY_H and modal == "battle":
 		history_open = true
 		history_offset = 0
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if _handle_battle_keyboard_input(event):
 		queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
@@ -7483,6 +7581,8 @@ func _clear_keyboard_focus_for_pointer() -> void:
 	card_info_focus_return_valid = false
 	retreat_keyboard_focus = false
 	results_keyboard_focus = false
+	battle_keyboard_focus = false
+	battle_keyboard_focus_slot = -1
 	sparring_info_keyboard_focus = false
 	if sparring_picker_keyboard_focus:
 		sparring_picker_focus_index = 0
@@ -7850,8 +7950,28 @@ func _desktop_campaign_click(pos: Vector2) -> void:
 			queue_redraw()
 			break
 
+func _open_formation_loadout() -> void:
+	var cards := _inventory_cards()
+	if cards.is_empty():
+		return
+	notice = ""
+	var lineup := _deck_lineup()
+	inventory_card_index = 0
+	if not lineup.is_empty():
+		var lead_unit_id := str(lineup[0].get("id", ""))
+		for card_index in range(cards.size()):
+			if str(cards[card_index].get("id", "")) == lead_unit_id:
+				inventory_card_index = card_index
+				break
+	inventory_relic_page = 0
+	_navigate("inventory")
+
+
 func _desktop_deck_click(pos: Vector2) -> void:
 	notice = ""
+	if DECK_VIEW_ARTIFACTS_RECT.has_point(pos):
+		_open_formation_loadout()
+		return
 	if DECK_VIEW_CAMPAIGN_RECT.has_point(pos):
 		_navigate("campaign")
 		return
@@ -8055,6 +8175,141 @@ func _desktop_battle_click(pos: Vector2) -> void:
 				AudioManager.play_sfx("battle_defeat")
 				_open_results(false)
 			return
+
+
+func _battle_target_is_legal(slot: int) -> bool:
+	if battle.result != "" or battle.selected < 0:
+		return false
+	var target: Dictionary = battle.enemy_card(slot)
+	return not target.is_empty() and int(target.get("strength", 0)) > 0
+
+
+func _battle_keyboard_focus_candidates(side: String) -> Array:
+	var candidates: Array = []
+	for slot in range(6):
+		if side == "enemy":
+			if _battle_target_is_legal(slot):
+				candidates.append(slot)
+			continue
+		var card: Dictionary = battle.player_card(slot)
+		if not card.is_empty() and int(card.get("strength", 0)) > 0:
+			candidates.append(slot)
+	return candidates
+
+
+func _battle_keyboard_focus_first(
+	side: String, preferred_slot: int = -1, reverse: bool = false
+) -> void:
+	var candidates := _battle_keyboard_focus_candidates(side)
+	if candidates.is_empty():
+		battle_keyboard_focus = false
+		battle_keyboard_focus_slot = -1
+		return
+	battle_keyboard_focus = true
+	battle_keyboard_focus_side = side
+	if candidates.has(preferred_slot):
+		battle_keyboard_focus_slot = preferred_slot
+	else:
+		battle_keyboard_focus_slot = int(candidates[-1] if reverse else candidates[0])
+
+
+func _battle_keyboard_focus_begin(reverse: bool = false) -> void:
+	shell_keyboard_focus = false
+	shell_focus_return_valid = false
+	var focus_side := "enemy" if battle.selected >= 0 else "player"
+	_battle_keyboard_focus_first(focus_side, -1, reverse)
+
+
+func _battle_keyboard_focus_move(keycode: int, direction: int = 0) -> void:
+	var candidates := _battle_keyboard_focus_candidates(battle_keyboard_focus_side)
+	if candidates.is_empty():
+		battle_keyboard_focus = false
+		battle_keyboard_focus_slot = -1
+		return
+	if keycode == KEY_TAB:
+		var current_index := candidates.find(battle_keyboard_focus_slot)
+		if current_index < 0:
+			current_index = -1 if direction > 0 else 0
+		battle_keyboard_focus_slot = int(candidates[posmod(current_index + direction, candidates.size())])
+		return
+	var row := int(battle_keyboard_focus_slot / 3)
+	var column := battle_keyboard_focus_slot % 3
+	var candidate_slot := battle_keyboard_focus_slot
+	match keycode:
+		KEY_LEFT:
+			candidate_slot = row * 3 + posmod(column - 1, 3)
+		KEY_RIGHT:
+			candidate_slot = row * 3 + posmod(column + 1, 3)
+		KEY_UP:
+			candidate_slot = (1 - row) * 3 + column
+		KEY_DOWN:
+			candidate_slot = (1 - row) * 3 + column
+	if candidates.has(candidate_slot):
+		battle_keyboard_focus_slot = candidate_slot
+
+
+func _battle_keyboard_focus_activate() -> void:
+	var slot := battle_keyboard_focus_slot
+	if battle_keyboard_focus_side == "player":
+		var attacker: Dictionary = battle.player_card(slot)
+		if attacker.is_empty() or int(attacker.get("strength", 0)) <= 0:
+			return
+		if battle.is_frozen(attacker):
+			notice = "%s is frozen solid and cannot act." % str(attacker.get("name", "This card"))
+			return
+		_desktop_battle_click(_battle_slot_rect("player", slot).get_center())
+		if battle.selected == slot:
+			battle_keyboard_last_player_slot = slot
+			_battle_keyboard_focus_first("enemy")
+		return
+	if not _battle_target_is_legal(slot):
+		return
+	_desktop_battle_click(_battle_slot_rect("enemy", slot).get_center())
+	if battle.result != "" or results_open:
+		battle_keyboard_focus = false
+		battle_keyboard_focus_slot = -1
+		return
+	_battle_keyboard_focus_first("player", battle_keyboard_last_player_slot)
+
+
+func _handle_battle_keyboard_input(event: InputEventKey) -> bool:
+	if modal != "battle":
+		return false
+	if event.keycode == KEY_ESCAPE:
+		battle_keyboard_focus = false
+		battle_keyboard_focus_slot = -1
+		return false
+	if battle.result != "":
+		if not results_open and battle_reward_pending \
+				and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			_desktop_battle_click(Rect2(970, 700, 240, 64).get_center())
+			return true
+		return false
+	var handled := true
+	if event.keycode == KEY_B:
+		if battle_keyboard_focus:
+			battle_keyboard_focus = false
+			battle_keyboard_focus_slot = -1
+		else:
+			_battle_keyboard_focus_begin(event.shift_pressed)
+	elif event.keycode == KEY_BACKSPACE and battle.selected >= 0:
+		battle_keyboard_last_player_slot = battle.selected
+		battle.clear_selection()
+		notice = ""
+		_battle_keyboard_focus_first("player", battle_keyboard_last_player_slot)
+	elif battle_keyboard_focus:
+		match event.keycode:
+			KEY_TAB:
+				_battle_keyboard_focus_move(KEY_TAB, -1 if event.shift_pressed else 1)
+			KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+				_battle_keyboard_focus_move(event.keycode)
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_battle_keyboard_focus_activate()
+			_:
+				handled = false
+	else:
+		handled = false
+	return handled
 
 
 func _hovered(rect: Rect2) -> bool:
@@ -8467,7 +8722,7 @@ func _is_interactive(pos: Vector2) -> bool:
 					if _campaign_node_visible(index) and _campaign_node_rect(index).has_point(pos):
 						return true
 		"deck":
-			if DECK_VIEW_CAMPAIGN_RECT.has_point(pos):
+			if DECK_VIEW_ARTIFACTS_RECT.has_point(pos) or DECK_VIEW_CAMPAIGN_RECT.has_point(pos):
 				return true
 			for i in range(3):
 				if _deck_kind_filter_rect(i).has_point(pos):
@@ -8638,9 +8893,11 @@ func _is_interactive(pos: Vector2) -> bool:
 				return true
 			if battle.result == "":
 				for slot in range(6):
-					if _battle_slot_rect("player", slot).has_point(pos):
+					if _battle_slot_rect("player", slot).has_point(pos) \
+							and not battle.player_card(slot).is_empty():
 						return true
-					if _battle_slot_rect("enemy", slot).has_point(pos):
+					if _battle_slot_rect("enemy", slot).has_point(pos) \
+							and not battle.enemy_card(slot).is_empty():
 						return true
 			return false
 		_:
@@ -8698,7 +8955,8 @@ func _draw_battle_guide() -> void:
 	]
 	for i in range(lines.size()):
 		_text(SANS, lines[i], Rect2(650, 373 + i * 42, 620, 28), 13, INK)
-	_text(SANS, "CLICK: SELECT  ·  CLICK ENEMY: STRIKE  ·   H: HISTORY", Rect2(650, 770, 620, 20), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SANS, "CLICK: SELECT  ·  CLICK ENEMY: STRIKE  ·  B: KEYBOARD  ·  H: HISTORY",
+			Rect2(650, 770, 620, 20), 11, 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_button(Rect2(790, 825, 340, 55), "CLOSE  [F1]", false)
 
 # --- Summon presentation ------------------------------------------------------
@@ -8859,6 +9117,27 @@ func _summon_reveal_caption() -> String:
 	if refunds > 0:
 		transaction_copy += "  ·  %d COINS REFUNDED" % refunds
 	return "%s  ·  These results are the saved receipt; skipping only fast-forwards the reveal." % transaction_copy
+
+
+func _summon_reveal_status() -> String:
+	var banner: Dictionary = game.banner_by_id(summon_banner)
+	var pity_cap := maxi(1, int(banner.get("pity", 1)))
+	var pity_now := clampi(int(game.banner_pity.get(summon_banner, 0)), 0, pity_cap)
+	var pulls_remaining := maxi(0, pity_cap - pity_now)
+	var guarantee := str(banner.get("guarantee", "rare")).to_upper()
+	var guarantee_copy := "GUARANTEE READY"
+	if pulls_remaining > 0:
+		var pull_word := "PULL" if pulls_remaining == 1 else "PULLS"
+		guarantee_copy = "%d %s TO GUARANTEED %s" % [pulls_remaining, pull_word, guarantee]
+	var new_units := 0
+	var duplicates := 0
+	for entry in summon_receipt.get("results", []):
+		if bool(entry.get("dupe", false)):
+			duplicates += 1
+		else:
+			new_units += 1
+	return "AFTER RITE  ·  PITY %d / %d  ·  %s  ·  %d NEW  ·  %d DUPLICATES" % [
+			pity_now, pity_cap, guarantee_copy, new_units, duplicates]
 
 
 func _start_summon(count: int) -> void:
@@ -9524,6 +9803,8 @@ func _draw_summon_overlay() -> void:
 	_text(SERIF_BOLD, "THE RITE IS COMMITTED", Rect2(590, 150, 1000, 40), 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_text_fit(SANS, _summon_reveal_caption(), Rect2(590, 196, 1000, 22),
 			12, 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text_fit(SANS, _summon_reveal_status(), SUMMON_REVEAL_STATUS_RECT,
+			12, 10, Color("a8d5c7"), HORIZONTAL_ALIGNMENT_CENTER)
 	var results: Array = summon_receipt.get("results", [])
 	# Arranged per rarity: common rows first, the legend waits at the
 	# bottom; face-down backs hold their slots until their moment.

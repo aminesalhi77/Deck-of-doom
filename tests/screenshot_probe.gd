@@ -741,8 +741,20 @@ func _capture_battle_field_state() -> void:
 		return
 	var player_slot := int(player_slots[0])
 	var enemy_slot := int(enemy_slots[0])
+	desktop.battle_keyboard_focus = true
+	desktop.battle_keyboard_focus_side = "player"
+	desktop.battle_keyboard_focus_slot = player_slot
+	await _capture("09-battle-keyboard-attacker-focus")
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
 	desktop.battle.select_player(player_slot)
 	await _capture("09-battle-selected-attacker")
+	desktop.battle_keyboard_focus = true
+	desktop.battle_keyboard_focus_side = "enemy"
+	desktop.battle_keyboard_focus_slot = enemy_slot
+	await _capture("09-battle-keyboard-target-focus")
+	desktop.battle_keyboard_focus = false
+	desktop.battle_keyboard_focus_slot = -1
 	var target_page_rect: Rect2 = desktop._battle_slot_rect("enemy", enemy_slot)
 	var target_screen: Vector2 = target_page_rect.get_center() + desktop.PAGE_CENTER_OFFSET
 	_move_pointer_to_logical(target_screen)

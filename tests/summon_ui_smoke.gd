@@ -463,6 +463,31 @@ func _run() -> void:
 	var reveal_caption: String = desktop._summon_reveal_caption()
 	var reveal_caption_width: float = desktop.SANS.get_string_size(
 		reveal_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var reveal_status: String = desktop._summon_reveal_status()
+	var reveal_status_width: float = desktop.SANS.get_string_size(
+		reveal_status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var receipt_banner: Dictionary = desktop.game.banner_by_id(desktop.summon_banner)
+	var receipt_pity: int = clampi(int(desktop.game.banner_pity.get(desktop.summon_banner, 0)),
+			0, int(receipt_banner.get("pity", 1)))
+	var receipt_pulls_remaining: int = int(receipt_banner.get("pity", 1)) - receipt_pity
+	var expected_guarantee_copy := "GUARANTEE READY"
+	if receipt_pulls_remaining > 0:
+		var receipt_pull_word := "PULL" if receipt_pulls_remaining == 1 else "PULLS"
+		expected_guarantee_copy = "%d %s TO GUARANTEED %s" % [receipt_pulls_remaining,
+			receipt_pull_word, str(receipt_banner.get("guarantee", "rare")).to_upper()]
+	var receipt_new_count := 0
+	var receipt_duplicate_count := 0
+	for receipt_entry in desktop.summon_receipt.get("results", []):
+		if bool(receipt_entry.get("dupe", false)):
+			receipt_duplicate_count += 1
+		else:
+			receipt_new_count += 1
+	var expected_receipt_summary := "%d NEW  ·  %d DUPLICATES" % [
+		receipt_new_count, receipt_duplicate_count,
+	]
+	var reveal_status_geometry_ok: bool = desktop.SUMMON_REVEAL_STATUS_RECT.end.y < 278.0 \
+			and desktop.SUMMON_REVEAL_STATUS_RECT.position.y > 218.0 \
+			and reveal_status_width <= desktop.SUMMON_REVEAL_STATUS_RECT.size.x
 	var committed_receipt: Dictionary = desktop.summon_receipt
 	desktop.summon_receipt = committed_receipt.duplicate(true)
 	desktop.summon_receipt["refunds"] = 25
@@ -474,6 +499,13 @@ func _run() -> void:
 			and reveal_caption.begins_with("10 TOKENS SPENT") and reveal_caption_width <= 1000.0
 			and refund_caption.contains("25 COINS REFUNDED") and refund_caption_width <= 1000.0,
 			"the reveal replaces spend/refund floaters with an exact, fitted receipt caption")
+	_check(reveal_status.begins_with("AFTER RITE")
+			and reveal_status.contains("PITY %d / %d" % [receipt_pity, int(receipt_banner.get("pity", 1))])
+			and reveal_status.contains(expected_guarantee_copy)
+			and reveal_status.contains(expected_receipt_summary)
+			and reveal_status_geometry_ok,
+			"the receipt shows live post-pull pity, guarantee distance, and new/duplicate totals " \
+			+ "without touching summon rules")
 	_check(desktop.summon_shock_t == 0.0, "portal burst starts with the reveal")
 	_check(desktop.summon_reveal_i >= 0 and desktop.summon_receipt.get("results", []).size() == 1, "reveal presents the committed receipt")
 	_check(not desktop.SUMMON_RESULTS_KEYBOARD_HINT_RECT.intersects(desktop.SUMMON_REVEAL_CLOSE_RECT.grow(4.0))

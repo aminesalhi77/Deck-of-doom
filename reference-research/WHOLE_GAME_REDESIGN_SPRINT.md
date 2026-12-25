@@ -39,18 +39,19 @@
 - Refine route overview and stage briefing so node state, encounter type, enemy lineup, formation readiness, and first-clear reward read in one scan.
 - Keep locked-route explanations, event choices, and the deck-edit escape path distinct from the battle-start action.
 - Review the 8-unit formation editor and artifact loadout as one preparation workflow. The count difference is reconciled without changing paging: 73 total artifacts = 70 priced Market offers + 3 zero-price starter relics. The Market now labels its priced list `RELICS FOR SALE` / `MARKET STOCK` and explains that starter relics are already in Inventory. Do not change paging or inventory semantics without a separate review.
-- **Verified incremental change in this branch, not completion of Pass 2:** Campaign battle details show live formation readiness; the battle CTA routes an incomplete formation to Deck. This does not change campaign or battle rules.
+- **Verified incremental changes in this branch, not completion of Pass 2:** Campaign battle details show live formation readiness; the battle CTA routes an incomplete formation to Deck. Deck now offers `EQUIP RELICS · E` (also `E` on the keyboard), opening Artifacts on the first formation member; the inventory context labels formation members, the fixed leader, and owned units outside the formation. These routes are smoke-tested and do not change campaign, battle, equipment, or ownership rules. Full formation-editor/loadout review remains open.
 
 ### Pass 3 — Summon, Market, and reward clarity
 
 - Review banner rarity/guarantee, pity progress, pull cost, remaining token balance, and receipt as a single decision/result loop.
 - Distinguish a token pull from a coin purchase in the Market and Shop; show insufficiency and the missing amount before activation.
-- **Verified incremental change in this branch, not completion of Pass 3:** priced relics, token packs, weekly bundles, and supply crates surface the live coin shortfall, with singular/plural copy; the Summon rarity/guarantee/pity/reveal loop remains future work.
+- **Verified incremental changes in this branch, not completion of Pass 3:** priced relics, token packs, weekly bundles, and supply crates surface the live coin shortfall, with singular/plural copy. The committed Summon receipt now also shows post-rite pity, pulls remaining to the banner's guaranteed tier, and new-versus-duplicate counts; regression expectations are derived from the authoritative saved state/receipt. The banner-decision and reveal presentation still needs a full review.
 - Do not alter drop rates, economy, inventory ownership, or save transactions as a visual-only task.
 
 ### Pass 4 — Battle and results
 
 - Strengthen team-side identity, selected attacker/target, legal target feedback, damage/status result readability, and reward-to-return flow.
+- **Verified incremental change in this branch, not completion of Pass 4:** Battle now has an explicit `B` keyboard-focus mode with arrows/Tab movement, Enter/Space activation, Backspace to change the readied attacker, a visible focus outline, and legal-target emphasis. Empty field slots no longer use the pointing-hand cursor. Result copy distinguishes a saved Campaign reward from a retryable no-reward loss and names the Dungeon/Arena route. Smoke coverage passes for the keyboard transaction, instruction fit, and outcome copy; new rendered captures and interactive review are still pending.
 - Respect reduced motion and keep persistent card stats legible beneath transient effects.
 - No new combat rules or balance changes in a UI pass.
 
@@ -69,8 +70,8 @@
 
 ## Current regression status
 
-- The 19 runnable smoke/probe scripts in `tests/` pass on the custom Godot 4.7 Vulkan/SwiftShader build, including Campaign, Deck, Market/Shop, Summon, Battle, Sparring, save-integrity, and all four previously skipped probes. The desktop headless pixel-signature assertion remains intentionally skipped because `frame_post_draw` is unavailable there; some scripts emit existing ObjectDB/resource leak warnings after reporting success.
-- The latest Campaign formation copy and Market stock/shortfall copy have focused regression assertions. No gameplay, save, economy, or progression authority was changed.
-- Reduced-motion captures are now present at both output sizes. Interactive scaled-desktop review and target-hardware visual/accessibility sign-off remain open; captures and smoke tests do not establish whole-game acceptance.
+- All 19 runnable smoke/probe scripts in `tests/` pass after the current edits on the custom Godot 4.7 headless runner, including the new Deck-to-Artifacts route/context labels, Summon post-rite receipt status, Battle keyboard flow, instruction fit, and result copy. The desktop pixel-signature assertion remains intentionally skipped because headless mode does not emit `frame_post_draw`; some scripts still report existing ObjectDB/resource cleanup warnings while exiting successfully.
+- The current code adds no changes to combat, summon, economy, save, ownership, or progression authority. The Battle/Summon UI assertions derive from live state and committed receipts.
+- Earlier software Vulkan/SwiftShader captures remain available at both output sizes and motion settings, but no fresh composed-render capture was generated for this newest keyboard/Summon/result increment. Interactive scaled-desktop review and target-hardware visual/accessibility sign-off remain open; automated tests and prior captures do not establish whole-game acceptance.
 
-**Status:** Pass 1 and the listed Campaign/Market clarity increments are implemented and regression-tested. Passes 2–5 remain active work; the whole-game redesign is not complete or globally accepted.
+**Status:** Pass 1 and the listed Campaign/Market/Deck/Summon/Battle clarity increments are implemented and smoke-tested. Passes 2–5 remain active work; the whole-game redesign is not complete or globally accepted.
