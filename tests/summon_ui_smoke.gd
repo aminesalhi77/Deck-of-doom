@@ -435,7 +435,7 @@ func _run() -> void:
 	for label in desktop.fx._texts:
 		if label.visible and label.text == "-10 TOKENS":
 			summon_spend_visible = true
-	_check(summon_spend_visible, "a committed pull shows its exact token spend")
+	_check(summon_spend_visible, "a committed pull shows its exact token spend during the channel")
 	# Advance the channel: C++ raises the portal's bounded sprite choreography.
 	var vortex_t0: float = desktop.summon_vortex_time
 	var ring_before: Vector3 = desktop.native_summon_portal_effect.sample_ring(0)
@@ -452,6 +452,28 @@ func _run() -> void:
 			"C++ portal glow remains in its low-energy bound throughout the channel")
 	_check(desktop.summon_vortex_time > vortex_t0, "portal choreography time advances with the rite")
 	_check(desktop.summon_phase == "reveal", "reveal follows the channel")
+	var summon_spend_covered := false
+	var summon_refund_covered := false
+	var refund_copy: String = desktop._summon_refund_copy()
+	for label in desktop.fx._texts:
+		if label.visible and label.text == "-10 TOKENS":
+			summon_spend_covered = true
+		if not refund_copy.is_empty() and label.visible and label.text == refund_copy:
+			summon_refund_covered = true
+	var reveal_caption: String = desktop._summon_reveal_caption()
+	var reveal_caption_width: float = desktop.SANS.get_string_size(
+		reveal_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var committed_receipt: Dictionary = desktop.summon_receipt
+	desktop.summon_receipt = committed_receipt.duplicate(true)
+	desktop.summon_receipt["refunds"] = 25
+	var refund_caption: String = desktop._summon_reveal_caption()
+	var refund_caption_width: float = desktop.SANS.get_string_size(
+		refund_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	desktop.summon_receipt = committed_receipt
+	_check(not summon_spend_covered and not summon_refund_covered
+			and reveal_caption.begins_with("10 TOKENS SPENT") and reveal_caption_width <= 1000.0
+			and refund_caption.contains("25 COINS REFUNDED") and refund_caption_width <= 1000.0,
+			"the reveal replaces spend/refund floaters with an exact, fitted receipt caption")
 	_check(desktop.summon_shock_t == 0.0, "portal burst starts with the reveal")
 	_check(desktop.summon_reveal_i >= 0 and desktop.summon_receipt.get("results", []).size() == 1, "reveal presents the committed receipt")
 	_check(not desktop.SUMMON_RESULTS_KEYBOARD_HINT_RECT.intersects(desktop.SUMMON_REVEAL_CLOSE_RECT.grow(4.0))
@@ -499,11 +521,17 @@ func _run() -> void:
 	_page_click(desktop, desktop._summon_pull_rect(1).get_center())
 	_check(desktop.summon_phase == "reveal" and desktop.summon_reveal_i == desktop.summon_receipt["results"].size(), "reduced motion reveals instantly")
 	_check(desktop.fx._ping_life.is_empty(), "reduced motion suppresses summon button pings")
-	var reduced_spend_static := false
+	var reduced_spend_visible := false
+	var reduced_refund_copy: String = desktop._summon_refund_copy()
+	var reduced_refund_visible := false
 	for label in desktop.fx._texts:
-		if label.visible and label.text == "-10 TOKENS" and label.rise == 0.0 and not label.pop:
-			reduced_spend_static = true
-	_check(reduced_spend_static, "reduced motion keeps the spend cue static")
+		if label.visible and label.text == "-10 TOKENS":
+			reduced_spend_visible = true
+		if not reduced_refund_copy.is_empty() and label.visible and label.text == reduced_refund_copy:
+			reduced_refund_visible = true
+	_check(not reduced_spend_visible and not reduced_refund_visible
+			and desktop._summon_reveal_caption().begins_with("10 TOKENS SPENT"),
+			"reduced motion keeps exact transaction feedback in the static receipt instead of overlaid floaters")
 	_check(desktop.summon_flash == 0.0, "reduced motion skips the flash")
 	_check(desktop.summon_shock_t >= desktop.SUMMON_SHOCK_TIME, "reduced motion skips the burst")
 	_check(desktop.summon_arrivals.size() == desktop.summon_receipt["results"].size(), "reduced motion lands cards instantly")

@@ -933,6 +933,61 @@ func _run() -> void:
 	_check(desktop._campaign_kind_label(21) == "TRAVEL EVENT" and desktop._campaign_kind_label(5) == "ELITE BATTLE"
 			and desktop._campaign_kind_label(9) == "BIOME GUARDIAN",
 			"map nodes distinguish events, elites and guardians")
+	var campaign_map_copy_fit := true
+	var plaque_copy_width := 230.0
+	for map_biome_index in range(GAME.CAMPAIGN_BIOMES.size()):
+		var map_biome: Dictionary = GAME.CAMPAIGN_BIOMES[map_biome_index]
+		var biome_title_width: float = desktop.SERIF_BOLD.get_string_size(
+				str(map_biome.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1,
+				desktop.CAMPAIGN_MAP_BIOME_NAME_FONT_SIZE).x
+		campaign_map_copy_fit = campaign_map_copy_fit and biome_title_width <= plaque_copy_width
+		for state_label in ["SEALED", "OPEN", "CURRENT ROUTE", "CLEARED"]:
+			var biome_state_copy := "BIOME %02d  ·  %s" % [map_biome_index + 1, state_label]
+			var biome_state_width: float = desktop.SANS.get_string_size(
+					biome_state_copy, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					desktop.CAMPAIGN_MAP_META_FONT_SIZE).x
+			campaign_map_copy_fit = campaign_map_copy_fit and biome_state_width <= plaque_copy_width
+		var completion_copy := "%d / %d LEVELS CLEARED" % [
+				GAME.CAMPAIGN_NODES_PER_BIOME, GAME.CAMPAIGN_NODES_PER_BIOME]
+		var completion_width: float = desktop.SANS.get_string_size(
+				completion_copy, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				desktop.CAMPAIGN_MAP_META_FONT_SIZE).x
+		campaign_map_copy_fit = campaign_map_copy_fit and completion_width <= plaque_copy_width
+	for map_stage_index in range(GAME.STAGES.size()):
+		var map_stage: Dictionary = GAME.STAGES[map_stage_index]
+		var node_name_width: float = desktop.SERIF_BOLD.get_string_size(
+				str(map_stage.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1,
+				desktop.CAMPAIGN_MAP_NODE_NAME_FONT_SIZE).x
+		var route_slot := map_stage_index % GAME.CAMPAIGN_NODES_PER_BIOME
+		var route_copy := "%s  ·  %s" % [
+				GAME.CAMPAIGN_ROUTE_LABELS[route_slot], desktop._campaign_kind_label(map_stage_index)]
+		var route_copy_width: float = desktop.SANS.get_string_size(
+				route_copy, HORIZONTAL_ALIGNMENT_LEFT, -1, desktop.CAMPAIGN_MAP_META_FONT_SIZE).x
+		campaign_map_copy_fit = campaign_map_copy_fit and node_name_width <= 190.0 \
+					and route_copy_width <= 190.0
+	_check(campaign_map_copy_fit,
+			"the 100-node Campaign map and all biome plaques fit their enlarged label sizes")
+	var all_campaign_enemy_names_fit := true
+	for source_stage_index in range(GAME.STAGES.size()):
+		var source_roster: Array = desktop.battle.campaign_enemy_sources(source_stage_index)
+		for source_enemy_value in source_roster:
+			var source_enemy: Dictionary = source_enemy_value
+			var preview_name: String = desktop._campaign_enemy_preview_display_name(
+					str(source_enemy.get("name", "Enemy")))
+			var preview_name_layout: Dictionary = desktop._wrap_text_layout(
+					desktop.SANS, preview_name,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 45.0,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE, 2)
+			all_campaign_enemy_names_fit = all_campaign_enemy_names_fit \
+					and not bool(preview_name_layout.get("truncated", true))
+			for preview_name_line_value in preview_name_layout.get("lines", []):
+				var preview_name_line_width: float = desktop.SANS.get_string_size(
+						str(preview_name_line_value), HORIZONTAL_ALIGNMENT_LEFT, -1,
+						desktop.CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE).x
+				all_campaign_enemy_names_fit = all_campaign_enemy_names_fit \
+						and preview_name_line_width <= desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 45.0
+	_check(all_campaign_enemy_names_fit,
+			"every live campaign battle roster name stays complete and readable in the two-line preview well")
 	desktop.transitions_enabled = true
 	desktop._desktop_click(desktop._campaign_biome_screen_point(2))
 	_check(
@@ -973,8 +1028,8 @@ func _run() -> void:
 	var campaign_preview_profiles_valid := true
 	var campaign_preview_names_fit := true
 	var campaign_preview_stats_fit := true
-	var minimum_preview_name_size := 9
-	var minimum_preview_stat_size := 9
+	var minimum_preview_name_size: int = desktop.CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE
+	var minimum_preview_stat_size: int = desktop.CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE
 	for preview_biome_index in range(GAME.CAMPAIGN_BIOMES.size()):
 		var preview_stage_index := -1
 		var preview_stage_start := preview_biome_index * GAME.CAMPAIGN_NODES_PER_BIOME
@@ -1003,19 +1058,23 @@ func _run() -> void:
 					campaign_preview_profiles_valid = false
 				unique_preview_portraits[portrait_id] = true
 			var enemy: Dictionary = preview_roster[enemy_index]
-			var display_name := str(enemy.get("name", "Enemy"))
+			var display_name: String = desktop._campaign_enemy_preview_display_name(
+					str(enemy.get("name", "Enemy")))
 			var name_width_limit: float = desktop.CAMPAIGN_ENEMY_PREVIEW_TILE_SIZE.x - 45.0
 			var name_layout: Dictionary = desktop._wrap_text_layout(
-					desktop.SANS, display_name, name_width_limit, 9, 2)
+					desktop.SANS, display_name, name_width_limit,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE, 2)
 			var name_lines: Array = name_layout.get("lines", [])
-			minimum_preview_name_size = mini(minimum_preview_name_size, 9)
+			minimum_preview_name_size = mini(
+					minimum_preview_name_size, desktop.CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE)
 			campaign_preview_names_fit = campaign_preview_names_fit \
 					and not bool(name_layout.get("truncated", true)) \
 					and name_lines.size() <= 2
 			for name_line_value in name_lines:
 				var name_line := str(name_line_value)
 				var name_line_width: float = desktop.SANS.get_string_size(
-						name_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+						name_line, HORIZONTAL_ALIGNMENT_LEFT, -1,
+						desktop.CAMPAIGN_ENEMY_PREVIEW_NAME_FONT_SIZE).x
 				campaign_preview_names_fit = campaign_preview_names_fit \
 						and name_line_width <= name_width_limit
 			var role := "ranged" if str(enemy.get("type", "melee")) == "ranged" else "melee"
@@ -1025,12 +1084,14 @@ func _run() -> void:
 			var stat_line := "%d STR" % int(enemy.get("strength", 0))
 			var stat_width_limit := name_width_limit - 17.0
 			var stat_font_size: int = desktop._fit_font_size(
-					desktop.SANS, stat_line, stat_width_limit, 9, 8)
+					desktop.SANS, stat_line, stat_width_limit,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE,
+					desktop.CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE)
 			var stat_width: float = desktop.SANS.get_string_size(
 					stat_line, HORIZONTAL_ALIGNMENT_LEFT, -1, stat_font_size).x
 			minimum_preview_stat_size = mini(minimum_preview_stat_size, stat_font_size)
 			campaign_preview_stats_fit = campaign_preview_stats_fit \
-					and stat_font_size >= 8 \
+					and stat_font_size >= desktop.CAMPAIGN_ENEMY_PREVIEW_STAT_FONT_SIZE \
 					and stat_width <= stat_width_limit
 		if unique_preview_portraits.size() != 8:
 			campaign_preview_profiles_valid = false
@@ -1065,8 +1126,8 @@ func _run() -> void:
 	_check(preview_tiles_fit_both_sizes,
 			"all nine three-column Campaign portrait tiles stay within the detail panel and above the footer at 1920x1080 and projected 1600x900")
 	_check(campaign_preview_names_fit and campaign_preview_stats_fit
-			and minimum_preview_name_size >= 9 and minimum_preview_stat_size >= 8,
-			"all Campaign portrait-tile names wrap cleanly and strength/role lines fit at the narrow reference-led width")
+			and minimum_preview_name_size >= 11 and minimum_preview_stat_size >= 11,
+			"all Campaign portrait-tile names wrap cleanly and strength/role lines retain an 11px design-size floor")
 	var enemy_preview: Array = desktop._campaign_enemy_preview_roster(0)
 	var enemy_source_unchanged := enemy_preview.size() == 9
 	for enemy in enemy_preview:

@@ -360,6 +360,14 @@ func float_text(pos: Vector2, text: String, color: Color, size := 22) -> void:
 	label.queue_redraw()
 
 
+func clear_float_text(text: String) -> void:
+	for label_value in _texts:
+		var label: FloatText = label_value
+		if label.visible and label.text == text:
+			label.visible = false
+			label.age = label.duration
+
+
 func coins(from: Vector2, to: Vector2, count: int, done: Callable = Callable()) -> void:
 	if count <= 0:
 		if done.is_valid():
