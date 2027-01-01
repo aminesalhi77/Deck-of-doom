@@ -270,7 +270,7 @@ public partial class Desktop : Hub
 	protected static readonly Rect2 SUMMON_REVEAL_CLOSE_RECT = new(940, 866, 300, 56);
 	protected static readonly Rect2 SUMMON_REVEAL_STATUS_RECT = new(590, 224, 1000, 20);
 	protected static readonly Rect2 SUMMON_RESULTS_KEYBOARD_HINT_RECT = new(660, 930, 800, 16);
-	protected static readonly Vector2i SUMMON_PORTAL_VIEWPORT_SIZE = new(520, 520);
+	protected static readonly Vector2I SUMMON_PORTAL_VIEWPORT_SIZE = new(520, 520);
 	protected static readonly Vector2 SUMMON_PORTAL_VIEW_CENTER = new(260.0f, 260.0f);
 	protected const float PREVIEW_SHADOW_BIAS = 0.04f;
 	protected const float PREVIEW_SHADOW_NORMAL_BIAS = 0.20f;
@@ -516,18 +516,18 @@ public partial class Desktop : Hub
 	// Hand-drawn screen regions follow the distinct terrain in ashen-road-worldmap.
 	// They are authored in source-image pixels so hit areas and glowing borders move
 	// together during the biome camera zoom.
-	protected static readonly PackedVector2Array[] CAMPAIGN_BIOME_POLYGONS =
+	protected static readonly Vector2[][] CAMPAIGN_BIOME_POLYGONS =
 	{
-		new PackedVector2Array(new[] { new Vector2(0, 238), new Vector2(148, 185), new Vector2(282, 197), new Vector2(365, 245), new Vector2(414, 327), new Vector2(379, 430), new Vector2(300, 500), new Vector2(151, 503), new Vector2(0, 473) }),
-		new PackedVector2Array(new[] { new Vector2(0, 0), new Vector2(410, 0), new Vector2(420, 93), new Vector2(378, 150), new Vector2(365, 245), new Vector2(282, 197), new Vector2(148, 185), new Vector2(0, 238) }),
-		new PackedVector2Array(new[] { new Vector2(410, 0), new Vector2(685, 0), new Vector2(760, 78), new Vector2(800, 210), new Vector2(748, 324), new Vector2(684, 371), new Vector2(548, 370), new Vector2(457, 326), new Vector2(414, 327), new Vector2(414, 245), new Vector2(378, 150), new Vector2(420, 93) }),
-		new PackedVector2Array(new[] { new Vector2(685, 0), new Vector2(1000, 0), new Vector2(1028, 80), new Vector2(1002, 127), new Vector2(934, 168), new Vector2(869, 222), new Vector2(800, 210), new Vector2(760, 78) }),
-		new PackedVector2Array(new[] { new Vector2(1000, 0), new Vector2(1376, 0), new Vector2(1376, 372), new Vector2(1240, 424), new Vector2(1118, 394), new Vector2(1043, 307), new Vector2(1002, 127), new Vector2(1028, 80) }),
-		new PackedVector2Array(new[] { new Vector2(0, 473), new Vector2(151, 503), new Vector2(300, 500), new Vector2(379, 430), new Vector2(450, 456), new Vector2(492, 531), new Vector2(522, 635), new Vector2(480, 768), new Vector2(0, 768) }),
-		new PackedVector2Array(new[] { new Vector2(379, 430), new Vector2(450, 456), new Vector2(492, 531), new Vector2(522, 635), new Vector2(480, 768), new Vector2(655, 768), new Vector2(730, 728), new Vector2(785, 659), new Vector2(852, 573), new Vector2(852, 488), new Vector2(800, 421), new Vector2(748, 371), new Vector2(684, 371), new Vector2(548, 370), new Vector2(457, 326), new Vector2(414, 327) }),
-		new PackedVector2Array(new[] { new Vector2(852, 488), new Vector2(952, 425), new Vector2(1060, 456), new Vector2(1128, 518), new Vector2(1120, 628), new Vector2(1060, 768), new Vector2(655, 768), new Vector2(730, 728), new Vector2(785, 659), new Vector2(852, 573) }),
-		new PackedVector2Array(new[] { new Vector2(1128, 518), new Vector2(1060, 456), new Vector2(1118, 394), new Vector2(1240, 424), new Vector2(1376, 372), new Vector2(1376, 610), new Vector2(1245, 634), new Vector2(1120, 628) }),
-		new PackedVector2Array(new[] { new Vector2(1120, 628), new Vector2(1245, 634), new Vector2(1376, 610), new Vector2(1376, 768), new Vector2(1060, 768) }),
+		new Vector2[](new[] { new Vector2(0, 238), new Vector2(148, 185), new Vector2(282, 197), new Vector2(365, 245), new Vector2(414, 327), new Vector2(379, 430), new Vector2(300, 500), new Vector2(151, 503), new Vector2(0, 473) }),
+		new Vector2[](new[] { new Vector2(0, 0), new Vector2(410, 0), new Vector2(420, 93), new Vector2(378, 150), new Vector2(365, 245), new Vector2(282, 197), new Vector2(148, 185), new Vector2(0, 238) }),
+		new Vector2[](new[] { new Vector2(410, 0), new Vector2(685, 0), new Vector2(760, 78), new Vector2(800, 210), new Vector2(748, 324), new Vector2(684, 371), new Vector2(548, 370), new Vector2(457, 326), new Vector2(414, 327), new Vector2(414, 245), new Vector2(378, 150), new Vector2(420, 93) }),
+		new Vector2[](new[] { new Vector2(685, 0), new Vector2(1000, 0), new Vector2(1028, 80), new Vector2(1002, 127), new Vector2(934, 168), new Vector2(869, 222), new Vector2(800, 210), new Vector2(760, 78) }),
+		new Vector2[](new[] { new Vector2(1000, 0), new Vector2(1376, 0), new Vector2(1376, 372), new Vector2(1240, 424), new Vector2(1118, 394), new Vector2(1043, 307), new Vector2(1002, 127), new Vector2(1028, 80) }),
+		new Vector2[](new[] { new Vector2(0, 473), new Vector2(151, 503), new Vector2(300, 500), new Vector2(379, 430), new Vector2(450, 456), new Vector2(492, 531), new Vector2(522, 635), new Vector2(480, 768), new Vector2(0, 768) }),
+		new Vector2[](new[] { new Vector2(379, 430), new Vector2(450, 456), new Vector2(492, 531), new Vector2(522, 635), new Vector2(480, 768), new Vector2(655, 768), new Vector2(730, 728), new Vector2(785, 659), new Vector2(852, 573), new Vector2(852, 488), new Vector2(800, 421), new Vector2(748, 371), new Vector2(684, 371), new Vector2(548, 370), new Vector2(457, 326), new Vector2(414, 327) }),
+		new Vector2[](new[] { new Vector2(852, 488), new Vector2(952, 425), new Vector2(1060, 456), new Vector2(1128, 518), new Vector2(1120, 628), new Vector2(1060, 768), new Vector2(655, 768), new Vector2(730, 728), new Vector2(785, 659), new Vector2(852, 573) }),
+		new Vector2[](new[] { new Vector2(1128, 518), new Vector2(1060, 456), new Vector2(1118, 394), new Vector2(1240, 424), new Vector2(1376, 372), new Vector2(1376, 610), new Vector2(1245, 634), new Vector2(1120, 628) }),
+		new Vector2[](new[] { new Vector2(1120, 628), new Vector2(1245, 634), new Vector2(1376, 610), new Vector2(1376, 768), new Vector2(1060, 768) }),
 	};
 	protected static readonly Vector2[] CAMPAIGN_BIOME_MAP_CENTERS =
 	{
@@ -2282,7 +2282,7 @@ public partial class Desktop : Hub
 		var audio_center = AUDIO_SETTINGS_BUTTON.GetCenter();
 		var audio_icon_center = new Vector2(audio_center.X, AUDIO_SETTINGS_BUTTON.Position.Y + 22.0f);
 		var audio_color = audio_hover || audio_settings_open ? new Color("8cdee1") : new Color("c1ced1");
-		var speaker = new PackedVector2Array(new[]
+		var speaker = new Vector2[](new[]
 		{
 			new Vector2(audio_icon_center.X - 20.0f, audio_icon_center.Y - 5.0f),
 			new Vector2(audio_icon_center.X - 12.0f, audio_icon_center.Y - 5.0f),
@@ -2391,7 +2391,7 @@ public partial class Desktop : Hub
 		var audio_center = AUDIO_SETTINGS_BUTTON.GetCenter();
 		var audio_icon_center = new Vector2(audio_center.X, AUDIO_SETTINGS_BUTTON.Position.Y + 22.0f);
 		var audio_color = audio_hover || audio_active ? new Color("8cdee1") : new Color("c1ced1");
-		var speaker = new PackedVector2Array(new[]
+		var speaker = new Vector2[](new[]
 		{
 			new Vector2(audio_icon_center.X - 20.0f, audio_icon_center.Y - 5.0f),
 			new Vector2(audio_icon_center.X - 12.0f, audio_icon_center.Y - 5.0f),
@@ -2795,12 +2795,12 @@ public partial class Desktop : Hub
 		}
 	}
 
-	protected PackedVector2Array _world_route_curve(Vector2 start, Vector2 finish, float bend)
+	protected Vector2[] _world_route_curve(Vector2 start, Vector2 finish, float bend)
 	{
 		var direction = finish - start;
 		var normal = new Vector2(-direction.Y, direction.X).Normalized();
 		var control = (start + finish) * 0.5f + normal * bend;
-		var points = new PackedVector2Array();
+		var points = new Vector2[]();
 		for (var segment = 0; segment < 33; segment++)
 		{
 			var t = segment / 32.0f;
@@ -3242,9 +3242,9 @@ public partial class Desktop : Hub
 
 public partial class Desktop : Hub
 {
-	protected PackedVector2Array _world_medallion_points(Vector2 center, float radius, float rotation = -Mathf.Pi * 0.5f)
+	protected Vector2[] _world_medallion_points(Vector2 center, float radius, float rotation = -Mathf.Pi * 0.5f)
 	{
-		var points = new PackedVector2Array();
+		var points = new Vector2[]();
 		for (var side = 0; side < 8; side++)
 		{
 			var angle = rotation + Mathf.Tau * side / 8.0f;
@@ -3582,9 +3582,9 @@ public partial class Desktop : Hub
 		}
 	}
 
-	protected PackedVector2Array _campaign_biome_shape_page(int biome_index)
+	protected Vector2[] _campaign_biome_shape_page(int biome_index)
 	{
-		var points = new PackedVector2Array();
+		var points = new Vector2[]();
 		if (biome_index < 0 || biome_index >= CAMPAIGN_BIOME_POLYGONS.Length)
 			return points;
 		foreach (var source_point in CAMPAIGN_BIOME_POLYGONS[biome_index])
@@ -3592,9 +3592,9 @@ public partial class Desktop : Hub
 		return points;
 	}
 
-	protected PackedVector2Array _campaign_route_curve(Vector2 start, Vector2 finish, float bend)
+	protected Vector2[] _campaign_route_curve(Vector2 start, Vector2 finish, float bend)
 	{
-		var points = new PackedVector2Array();
+		var points = new Vector2[]();
 		var direction = finish - start;
 		var normal = new Vector2(-direction.Y, direction.X).Normalized();
 		var control = (start + finish) * 0.5f + normal * bend;
@@ -3685,7 +3685,7 @@ public partial class Desktop : Hub
 		DrawCircle(marker_center, 27.0f, new Color("111b20", 0.96f));
 		DrawArc(marker_center, 26.0f, 0.0f, Mathf.Tau, 48, new Color(accent, 0.72f * marker_alpha), 2.0f, true);
 		DrawArc(marker_center, 20.0f, 0.0f, Mathf.Tau, 40, new Color(GOLD, 0.34f * marker_alpha), 1.0f, true);
-		var crest = new PackedVector2Array();
+		var crest = new Vector2[]();
 		crest.Append(marker_center + new Vector2(0, -10));
 		crest.Append(marker_center + new Vector2(7, -2));
 		crest.Append(marker_center + new Vector2(0, 6));
@@ -3744,12 +3744,12 @@ public partial class Desktop : Hub
 		DrawArc(center, 20.0f, 0.0f, Mathf.Tau, 40, new Color(INK, 0.24f), 1.0f, true);
 		DrawLine(center + new Vector2(-18, 0), center + new Vector2(18, 0), new Color(INK, 0.24f), 1.0f, true);
 		DrawLine(center + new Vector2(0, -18), center + new Vector2(0, 18), new Color(INK, 0.24f), 1.0f, true);
-		var north = new PackedVector2Array();
+		var north = new Vector2[]();
 		north.Append(center + new Vector2(0, -19));
 		north.Append(center + new Vector2(6, 1));
 		north.Append(center);
 		north.Append(center + new Vector2(-6, 1));
-		var south = new PackedVector2Array();
+		var south = new Vector2[]();
 		south.Append(center);
 		south.Append(center + new Vector2(6, 1));
 		south.Append(center + new Vector2(0, 19));
@@ -3853,7 +3853,7 @@ public partial class Desktop : Hub
 		QueueRedraw();
 	}
 
-	protected void _focus_campaign_frontier()
+	protected new void _focus_campaign_frontier()
 	{
 		var frontier = game.campaign_next_stage();
 		var target = frontier >= 0 ? frontier : GAME_STATE.STAGES.Count - 1;
@@ -3960,7 +3960,7 @@ public partial class Desktop : Hub
 		var glyph_center = center + new Vector2(0, -4);
 		if (kind == "boss")
 		{
-			var crown = new PackedVector2Array();
+			var crown = new Vector2[]();
 			crown.Append(glyph_center + new Vector2(-11, 7));
 			crown.Append(glyph_center + new Vector2(-9, -4));
 			crown.Append(glyph_center + new Vector2(-3, 2));
@@ -3990,7 +3990,7 @@ public partial class Desktop : Hub
 		}
 		else if (kind == "event")
 		{
-			var star = new PackedVector2Array();
+			var star = new Vector2[]();
 			star.Append(glyph_center + new Vector2(0, -11));
 			star.Append(glyph_center + new Vector2(3, -3));
 			star.Append(glyph_center + new Vector2(11, 0));
@@ -6241,9 +6241,9 @@ public partial class Desktop : Hub
 		return Mathf.Clamp(GAME_STATE.RARITY_ORDER.IndexOf(rarity) + 1, 1, GAME_STATE.RARITY_ORDER.Count);
 	}
 
-	protected PackedVector2Array _rarity_star_points(Vector2 center, float radius)
+	protected Vector2[] _rarity_star_points(Vector2 center, float radius)
 	{
-		var points = new PackedVector2Array();
+		var points = new Vector2[]();
 		for (var point_index = 0; point_index < 10; point_index++)
 		{
 			var angle = -Mathf.Pi * 0.5f + Mathf.Pi * point_index / 5.0f;
@@ -7282,6 +7282,7 @@ public partial class Desktop : Hub
 						_fx_page_reward(faction_point, faction_tint, "teal");
 					}
 				return;
+                                }
 			}
 		}
 	}
@@ -8425,9 +8426,9 @@ public partial class Desktop : Hub
 		summon_portal_profile_id = summon_banner;
 	}
 
-	protected AABB _node_bounds(Node3D node)
+	protected Aabb _node_bounds(Node3D node)
 	{
-		var bounds = new AABB();
+		var bounds = new Aabb();
 		var started = false;
 		var stack = new Stack<Node>();
 		stack.Push(node);

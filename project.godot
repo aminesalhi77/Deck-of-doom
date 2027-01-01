@@ -1,32 +1,45 @@
-; Deck of Doom — desktop layout
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
+
 config/name="Deck of Doom"
 run/main_scene="res://scenes/desktop.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.03, 0.04, 0.05, 1)
 config/icon="res://assets/ui/kit/icon.png"
 boot_splash/bg_image="res://assets/ui/kit/splash.png"
-boot_splash/bg_color=Color(0.03, 0.04, 0.05, 1)
-boot_splash/show_image=true
 
 [autoload]
+
 AudioManager="*res://scripts/audio_manager.gd"
 
 [display]
+
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+window/size/mode=2
 window/size/window_width_override=1600
 window/size/window_height_override=900
-window/size/mode=2
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+
+[dotnet]
+
+project/assembly_name="Deck of Doom"
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=false
 
 [rendering]
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.03, 0.04, 0.05, 1)
-
-[input_devices]
-pointing/emulate_touch_from_mouse=false
-pointing/emulate_mouse_from_touch=false

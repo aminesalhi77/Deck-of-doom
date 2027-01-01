@@ -1,0 +1,23 @@
+  Determining projects to restore...
+  Restored /home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj (in 64 ms).
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(12,20): error CS0246: The type or namespace name 'GameState' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(14,27): error CS0246: The type or namespace name 'WorldAtlasStage' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(13,26): error CS0246: The type or namespace name 'UiDesignSystem' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(11,21): error CS0246: The type or namespace name 'FxDirector' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Hub.cs(11,20): error CS0246: The type or namespace name 'GameState' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Hub.cs(9,16): error CS0246: The type or namespace name 'Battle' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Hub.cs(10,21): error CS0246: The type or namespace name 'FxDirector' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+
+Build FAILED.
+
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(12,20): error CS0246: The type or namespace name 'GameState' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(14,27): error CS0246: The type or namespace name 'WorldAtlasStage' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(13,26): error CS0246: The type or namespace name 'UiDesignSystem' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Desktop.cs(11,21): error CS0246: The type or namespace name 'FxDirector' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Hub.cs(11,20): error CS0246: The type or namespace name 'GameState' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Hub.cs(9,16): error CS0246: The type or namespace name 'Battle' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+/home/cheester/Projects/Deck-of-doom/scripts/Hub.cs(10,21): error CS0246: The type or namespace name 'FxDirector' could not be found (are you missing a using directive or an assembly reference?) [/home/cheester/Projects/Deck-of-doom/Deck of Doom.csproj]
+    0 Warning(s)
+    7 Error(s)
+
+Time Elapsed 00:00:02.48
